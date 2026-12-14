@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.ui.FileManagerApp
 import com.nikosm.filemanager.ui.clearOpenWithCache
+import com.nikosm.filemanager.ui.clearShareCache
 
 class MainActivity : ComponentActivity() {
 
@@ -15,6 +16,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         clearOpenWithCache(this)
+        clearShareCache(this)
         Prefs.init(this)
         val extras = intent
         val shortcutStorage = extras?.getStringExtra("shortcut_storage")

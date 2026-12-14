@@ -758,3 +758,28 @@ state: selection → clear it; else `path.parent != null` → `onNavigate(parent
 folder / Delete / picker) still consume Back themselves. Verified on test Redmi (Download/test/sub):
 Back 1→test, 2→Download, 3→Internal storage root, 4→Home. Version 1.0.5 / code 7;
 FileManager-1.0.5-release.apk (1.0.4 APK removed).
+
+## 2026-12-14 — Share via the system share sheet (1.0.6)
+
+Selection toolbar gets a Share button (Icons.Filled.Share), for single and multiple selection.
+Because six icons squeezed the "1 selected" title into two lines, the single-selection extras
+Open with and Add to home screen moved into an overflow (MoreVert) dropdown; the toolbar is now
+Share · Copy · Cut · Delete · More (More only for a single selection).
+
+`ui/Share.kt`: `launchShare(context, storageId, paths): Result<Int>` — same rules as Open with:
+a local file (localFileFor) is shared in place via FileProvider as a content:// URI, no copy;
+a remote file (SMB/SFTP) is copied to `cacheDir/share/<name>` first (the receiving app cannot read
+our Fs). One file → ACTION_SEND (EXTRA_STREAM + setType(mime)); several → ACTION_SEND_MULTIPLE
+with an ArrayList of URIs, type = the common mime or "*/*". Read grants travel through ClipData
+(newRawUri + items) plus FLAG_GRANT_READ_URI_PERMISSION. Name collisions inside one share become
+"name (2).ext" (and are copied rather than using localFileFor). Folders are skipped with a
+snackbar ("… folder(s) skipped — only files can be shared"; all folders → "Folders cannot be
+shared"). `res/xml/file_paths.xml` gained `<cache-path name="share" path="share/" />`;
+`clearShareCache()` is called in MainActivity.onCreate beside clearOpenWithCache.
+Still: folders cannot be shared; big remote files are copied to cache first (no streaming share).
+
+Verified on test Redmi (b63): hello.txt in Download → Share → chooser (hello.txt title, targets
+incl. Quick Share/Telegram/VLC/Bluetooth/File Manager +); NAS filemanager-test video.mp4 (1.9 MB,
+SMB) → Share → chooser; cache/share/video.mp4 = 2,013,992 B; picking a target (TikTok composer)
+loaded the shared video from the content URI, Back went straight back to the app. Version 1.0.6 / code 8;
+FileManager-1.0.6-release.apk (1.0.5 APK removed).

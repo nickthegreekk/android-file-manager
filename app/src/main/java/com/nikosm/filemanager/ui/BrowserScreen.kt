@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -299,22 +300,26 @@ fun BrowserScreen(
                 actions = {
                     if (selected.isNotEmpty()) {
                         val single = selected.size == 1
-                        if (single) {
-                            IconButton(onClick = {
-                                val entry = entries.firstOrNull { it.path in selected && !it.isDirectory } ?: return@IconButton
-                                scope.launch {
-                                    launchOpenWith(context, storageId, entry.path).onFailure { e ->
-                                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+                        IconButton(onClick = {
+                            val chosen = entries.filter { it.path in selected }
+                            val files = chosen.filter { !it.isDirectory }.map { it.path }
+                            selected = emptySet()
+                            if (files.isEmpty()) {
+                                scope.launch { snack.showSnackbar("Folders cannot be shared") }
+                            } else {
+                                val skipped = chosen.size - files.size
+                                if (skipped > 0) {
+                                    scope.launch {
+                                        snack.showSnackbar("$skipped folder(s) skipped — only files can be shared")
                                     }
                                 }
-                            }) { Icon(Icons.Filled.OpenInNew, "Open with") }
-                            IconButton(onClick = {
-                                val entry = entries.firstOrNull { it.path in selected } ?: return@IconButton
-                                if (!pinFileShortcut(context, storageId, entry.path)) {
-                                    scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+                                scope.launch {
+                                    launchShare(context, storageId, files).onFailure { e ->
+                                        snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
+                                    }
                                 }
-                            }) { Icon(Icons.Filled.AddToHomeScreen, "Add to home screen") }
-                        }
+                            }
+                        }) { Icon(Icons.Filled.Share, "Share") }
                         IconButton(onClick = {
                             val picked = entries
                                 .filter { it.path in selected }
@@ -340,6 +345,40 @@ fun BrowserScreen(
                             }
                         }) { Icon(Icons.Filled.ContentCut, "Cut") }
                         IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                        if (single) {
+                            // With Share added there is no room for two more icons; the single-item
+                            // extras live in an overflow menu.
+                            var more by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                                DropdownMenu(more, onDismissRequest = { more = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Open with") },
+                                        onClick = {
+                                            more = false
+                                            val entry = entries.firstOrNull { it.path in selected && !it.isDirectory }
+                                            if (entry != null) {
+                                                scope.launch {
+                                                    launchOpenWith(context, storageId, entry.path).onFailure { e ->
+                                                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Add to home screen") },
+                                        onClick = {
+                                            more = false
+                                            val entry = entries.firstOrNull { it.path in selected }
+                                            if (entry != null && !pinFileShortcut(context, storageId, entry.path)) {
+                                                scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         if (clip.isNotEmpty()) {
                             IconButton(
