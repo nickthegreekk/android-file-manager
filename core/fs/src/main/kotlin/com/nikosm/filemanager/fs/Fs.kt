@@ -1,5 +1,7 @@
 package com.nikosm.filemanager.fs
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -29,9 +31,14 @@ sealed class FsException(message: String, cause: Throwable? = null) : Exception(
  * One filesystem. Implemented by a local directory, by an SMB share, and later by a SAF tree.
  *
  * Everything above this interface (browsers, viewers, the sync engine) is written once. Every
- * method may block and is called from whatever dispatcher the backend chooses internally, so
- * callers must treat them as suspend and cancel-safe; [InputStream]/[OutputStream] returned here
- * belong to the caller and must be closed.
+ * method may block; the backend hops to its own dispatcher internally, so any caller may invoke
+ * them from any coroutine.
+ *
+ * The exception is the two stream factories: a returned [InputStream]/[OutputStream] belongs to the
+ * caller, must be closed, and must be **used on an IO thread** — the backend is no longer dispatching
+ * for it. On Android a socket read on the main thread throws NetworkOnMainThreadException, which is
+ * exactly how the SMB backend's first device run failed. [readAllBytes]/[writeAllBytes] already hop
+ * to IO, so whole-file work from any dispatcher is safe.
  */
 interface Fs {
     /** Short scheme used in logs and in the UI: "file", "smb", "saf". */
@@ -56,6 +63,10 @@ interface Fs {
     suspend fun setMtime(path: FsPath, mtimeMillis: Long)
 }
 
-suspend fun Fs.readAllBytes(path: FsPath): ByteArray = openRead(path).use { it.readBytes() }
+suspend fun Fs.readAllBytes(path: FsPath): ByteArray = withContext(Dispatchers.IO) {
+    openRead(path).use { it.readBytes() }
+}
 
-suspend fun Fs.writeAllBytes(path: FsPath, bytes: ByteArray) = openWrite(path).use { it.write(bytes) }
+suspend fun Fs.writeAllBytes(path: FsPath, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
+    openWrite(path).use { it.write(bytes) }
+}

@@ -47,3 +47,29 @@ is unreliable" flag.
 2. **Distribution.** Play (all-files access needs a declaration), F-Droid, or sideload. Decides how
    much SAF has to be supported.
 3. **Two-way conflicts.** Currently: keep both, never delete. Needs a UI story.
+
+## 2026-12-14 — first device run (Redmi Note 9 Pro, LineageOS, Android 13 / SDK 33)
+
+`SmbFs` verified end to end against Samba at `192.168.2.60` share `hdd320`, from the phone:
+connect, list (27 entries), mkdir, write 34 B to `smoke-<ts>.part`, stat, rename `.part` → `.txt`,
+setMtime, read back byte-identical, delete. smbj and Bouncy Castle need no extra setup on Android —
+no `NoClassDefFoundError`, nothing R8-related (debug build, no shrinking).
+
+What the run proved, and what it changed:
+
+- **SMB2 index numbers come back as `fileId`** (12845059 in that run). That is what lets the sync
+  engine tell a rename from delete+create.
+- **Samba honours `setMtime` exactly** (asked `stamp-86400000`, got `stamp-86400000`). So the cheap
+  (size, mtime) change detector stands, and the "mtime is unreliable" flag becomes per-share config
+  for FAT/coarse-granularity shares only — not something every share needs.
+- **Rename-on-an-open-handle works** with `AccessMask.DELETE`, so the `.part` → final commit path is
+  usable on this server.
+- **Streams are not dispatching for you.** The first run failed at `write` with
+  `NetworkOnMainThreadException`: `openWrite` correctly did its own `withContext(IO)`, but the
+  `write()` happened after it returned, on Compose's main dispatcher. `readAllBytes`/`writeAllBytes`
+  now hop to IO themselves, and the `Fs` contract says a raw stream belongs to the caller and must
+  be consumed on an IO thread. Every future viewer path (media3, PdfRenderer) inherits that rule.
+
+The harness that did this is `app/…/ui/SmbTestScreen.kt`, opened by
+`adb shell am start -e host … -e share … -e user …`; it touches only `<dir>/smoke-*`. It is
+development scaffolding and should not ship in a release build.
