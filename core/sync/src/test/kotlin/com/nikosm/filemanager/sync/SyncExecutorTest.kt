@@ -168,11 +168,44 @@ class SyncExecutorTest {
     }
 
     @Test
+    fun `a server that ignores setMtime still converges`(): Unit = runBlocking {
+        val (local, realRemote) = newRoots()
+        val remote = object : Fs by realRemote {
+            override suspend fun setMtime(path: FsPath, mtimeMillis: Long) = Unit // the server drops it
+        }
+        local.writeAllBytes(FsPath.of("a.txt"), "alpha".toByteArray())
+        val index = InMemorySyncIndex()
+
+        val first = executor.run(pair(local, remote), index)
+        assertEquals(1, first.transferredFiles)
+
+        val second = executor.run(pair(local, remote), index)
+        assertTrue("must converge without mtime support, planned ${second.actions}", second.actions.isEmpty())
+    }
+
+    @Test
+    fun `the index records what each side reports, not what we asked for`(): Unit = runBlocking {
+        val (local, realRemote) = newRoots()
+        val remote = object : Fs by realRemote {
+            override suspend fun setMtime(path: FsPath, mtimeMillis: Long) = Unit
+        }
+        local.writeAllBytes(FsPath.of("a.txt"), "alpha".toByteArray())
+        local.setMtime(FsPath.of("a.txt"), 1_600_000_000_000L)
+        val index = InMemorySyncIndex()
+
+        executor.run(pair(local, remote), index)
+
+        val row = index.entries().single()
+        assertEquals(1_600_000_000_000L, row.local.mtimeMillis)
+        assertTrue("remote must hold what Samba actually reported", row.remote.mtimeMillis != row.local.mtimeMillis)
+    }
+
+    @Test
     fun `a listing failure aborts the run instead of treating files as deleted`(): Unit = runBlocking {
         val (local, remote) = newRoots()
         local.writeAllBytes(FsPath.of("keep/a.txt"), "alpha".toByteArray())
         remote.writeAllBytes(FsPath.of("keep/a.txt"), "alpha".toByteArray())
-        val index = InMemorySyncIndex(listOf(SyncIndexEntry(FsPath.of("keep/a.txt"), 5, 0)))
+        val index = InMemorySyncIndex(listOf(SyncIndexEntry(FsPath.of("keep/a.txt"), SyncSide(5, 0), SyncSide(5, 0))))
 
         val partlyUnreadable = object : Fs by local {
             override suspend fun list(path: FsPath): List<FsStat> =

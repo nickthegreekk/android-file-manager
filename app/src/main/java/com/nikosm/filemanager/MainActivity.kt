@@ -7,26 +7,36 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.nikosm.filemanager.ui.BrowserScreen
 import com.nikosm.filemanager.ui.SmbTestScreen
+import com.nikosm.filemanager.ui.SyncTestScreen
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // `adb shell am start ... -e host 192.168.2.60 -e share hdd320 -e user nikos` opens the
-        // SMB harness prefilled, so the only thing typed on the device is the password.
-        val host = intent?.getStringExtra("host")
+        // Harnesses are opened from the shell, prefilled, so only the password is typed on device:
+        //   -e sync true -e host ... -e share ... -e user ... -e local sync-local -e remote filemanager-test
+        //   -e host ... (without -e sync) opens the single-file SMB smoke test
+        val extras = intent
+        val sync = extras?.getStringExtra("sync") != null
+        val host = extras?.getStringExtra("host")
         setContent {
             MaterialTheme {
-                if (host != null) {
-                    SmbTestScreen(
-                        initialHost = host,
-                        initialShare = intent?.getStringExtra("share") ?: "",
-                        initialUser = intent?.getStringExtra("user") ?: "",
-                        initialDir = intent?.getStringExtra("dir") ?: "filemanager-smoketest",
+                when {
+                    sync -> SyncTestScreen(
+                        initialHost = host ?: "",
+                        initialShare = extras?.getStringExtra("share") ?: "",
+                        initialUser = extras?.getStringExtra("user") ?: "",
+                        initialLocal = extras?.getStringExtra("local") ?: "sync-local",
+                        initialRemote = extras?.getStringExtra("remote") ?: "filemanager-test",
                     )
-                } else {
-                    BrowserScreen()
+                    host != null -> SmbTestScreen(
+                        initialHost = host,
+                        initialShare = extras?.getStringExtra("share") ?: "",
+                        initialUser = extras?.getStringExtra("user") ?: "",
+                        initialDir = extras?.getStringExtra("dir") ?: "filemanager-smoketest",
+                    )
+                    else -> BrowserScreen()
                 }
             }
         }

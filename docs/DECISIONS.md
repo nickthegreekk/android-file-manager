@@ -70,6 +70,33 @@ actions still execute. Only the listing gap aborts, because only that one is amb
 lands with the persistence milestone. `fileId` is already carried through for rename detection, but
 the planner does not consume it yet.
 
+## 2026-12-14 — what the first real 200 MB sync run changed
+
+The device run killed Wi-Fi mid-upload on purpose; that part worked (see below). It also exposed two
+bugs that only a real device could:
+
+1. **FUSE and Samba disagree about mtime.** For the same transfer the phone reported `.377` and
+   Samba `…000`; the index stored one mtime per path, so `377 ms ≠ 0` made the engine re-upload a
+   200 MB file on every run.
+2. **Samba dropped the mtime we set on a 200 MB upload** (it kept the completion time), which made
+   the *other* side look changed and produced a conflict where none existed.
+
+Both come from one wrong assumption: **that the two sides can be made to report the same mtime**.
+They cannot, so the index now records each side separately (`SyncSide` for local and remote, what
+each side *actually reports after the transfer* via `snapshot()`, not what we asked `setMtime` to
+set). Change detection compares each side against its own row. `mtime` also compares with a 2 s
+slack (FAT granularity), and **`Adopt`** records a path that both sides already agree on with no
+history, instead of treating it as a conflict.
+
+Cost: a schema change (SQLite v2; the migration copies the old single row into both sides) and one
+extra stat per side per transfer. Benefit: the pair converges even against a server that ignores
+`setMtime` entirely — covered by a test with a wrapping `Fs` whose `setMtime` is a no-op.
+
+**Measured on the device, also worth keeping:** killing Wi-Fi mid-transfer left a 32 MiB `.part` on
+the share; the next run resumed from it and read only the tail (progress started at 48 MiB, not
+16 MiB), then SHA-256 of both sides matched. `svc wifi disable` cut the link but `svc wifi enable`
+did **not** bring it back — `cmd wifi set-wifi-enabled enabled` did.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

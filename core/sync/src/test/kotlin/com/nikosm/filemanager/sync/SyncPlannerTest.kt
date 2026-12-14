@@ -10,27 +10,21 @@ class SyncPlannerTest {
     private fun e(path: String, size: Long = 10, mtime: Long = 100) =
         SyncEntry(FsPath.of(path), size, mtime)
 
-    private fun ix(path: String, size: Long = 10, mtime: Long = 100) =
-        SyncIndexEntry(FsPath.of(path), size, mtime)
+    private fun ix(path: String, localMtime: Long = 100, remoteMtime: Long = 100, size: Long = 10) =
+        SyncIndexEntry(FsPath.of(path), SyncSide(size, localMtime), SyncSide(size, remoteMtime))
 
-    private fun twoWay(propagateDeletes: Boolean = false) = SyncPlanner(SyncMode.TWO_WAY, propagateDeletes)
+    private fun twoWay() = SyncPlanner(SyncMode.TWO_WAY)
     private fun upload() = SyncPlanner(SyncMode.UPLOAD)
     private fun download() = SyncPlanner(SyncMode.DOWNLOAD)
 
     @Test
     fun `a file created locally is uploaded`() {
-        assertEquals(
-            listOf(SyncAction.Upload(FsPath.of("a.txt"))),
-            twoWay().plan(listOf(e("a.txt")), emptyList(), emptyList()),
-        )
+        assertEquals(listOf(SyncAction.Upload(FsPath.of("a.txt"))), twoWay().plan(listOf(e("a.txt")), emptyList(), emptyList()))
     }
 
     @Test
     fun `a file created on the share is downloaded`() {
-        assertEquals(
-            listOf(SyncAction.Download(FsPath.of("a.txt"))),
-            twoWay().plan(emptyList(), listOf(e("a.txt")), emptyList()),
-        )
+        assertEquals(listOf(SyncAction.Download(FsPath.of("a.txt"))), twoWay().plan(emptyList(), listOf(e("a.txt")), emptyList()))
     }
 
     @Test
@@ -50,7 +44,7 @@ class SyncPlannerTest {
     fun `a remotely modified file is downloaded`() {
         assertEquals(
             listOf(SyncAction.Download(FsPath.of("a.txt"))),
-            twoWay().plan(listOf(e("a.txt")), listOf(e("a.txt", mtime = 200)), listOf(ix("a.txt"))),
+            twoWay().plan(listOf(e("a.txt")), listOf(e("a.txt", mtime = 10_000)), listOf(ix("a.txt"))),
         )
     }
 
@@ -88,7 +82,7 @@ class SyncPlannerTest {
         assertTrue(twoWay().plan(local, emptyList(), index).isEmpty())
         assertEquals(
             listOf(SyncAction.DeleteLocal(FsPath.of("a.txt"))),
-            twoWay(propagateDeletes = true).plan(local, emptyList(), index),
+            SyncPlanner(SyncMode.TWO_WAY, propagateDeletes = true).plan(local, emptyList(), index),
         )
     }
 
@@ -99,11 +93,41 @@ class SyncPlannerTest {
 
     @Test
     fun `actions come back in path order`() {
-        val actions = twoWay().plan(
-            listOf(e("z.txt"), e("a/b.txt"), e("m.txt")),
-            emptyList(),
-            emptyList(),
-        )
+        val actions = twoWay().plan(listOf(e("z.txt"), e("a/b.txt"), e("m.txt")), emptyList(), emptyList())
         assertEquals(listOf("a/b.txt", "m.txt", "z.txt"), actions.map { it.path.toString().removePrefix("/") })
+    }
+
+    @Test
+    fun `each side is compared against its own recorded mtime`() {
+        // measured on the phone: FUSE reports .377, Samba .000 for the same file - both within slack
+        val index = listOf(ix("a.txt", localMtime = 100_377, remoteMtime = 100_000))
+        assertTrue(twoWay().plan(listOf(e("a.txt", mtime = 100_239)), listOf(e("a.txt", mtime = 100_000)), index).isEmpty())
+    }
+
+    @Test
+    fun `a difference within the slack is rounding, a larger one is an edit`() {
+        val index = listOf(ix("a.txt", localMtime = 100_000, remoteMtime = 100_000))
+
+        assertTrue(twoWay().plan(listOf(e("a.txt", mtime = 101_999)), listOf(e("a.txt", mtime = 100_000)), index).isEmpty())
+        assertEquals(
+            listOf(SyncAction.Upload(FsPath.of("a.txt"))),
+            twoWay().plan(listOf(e("a.txt", mtime = 105_000)), listOf(e("a.txt", mtime = 100_000)), index),
+        )
+    }
+
+    @Test
+    fun `already identical on both sides with no history is adopted, not re-copied`() {
+        assertEquals(
+            listOf(SyncAction.Adopt(FsPath.of("a.txt"))),
+            twoWay().plan(listOf(e("a.txt", mtime = 100_000)), listOf(e("a.txt", mtime = 100_000)), emptyList()),
+        )
+    }
+
+    @Test
+    fun `identical on both sides but different size is still a conflict`() {
+        assertEquals(
+            listOf(SyncAction.Conflict(FsPath.of("a.txt"))),
+            twoWay().plan(listOf(e("a.txt", size = 11)), listOf(e("a.txt", size = 12)), emptyList()),
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.nikosm.filemanager.sync
 
 import com.nikosm.filemanager.fs.FsPath
 import java.util.TreeSet
+import kotlin.math.abs
 
 /**
  * Decides what one sync run should do. No I/O, no coroutines, no Android: given both sides and what
@@ -9,18 +10,22 @@ import java.util.TreeSet
  *
  * Deliberate choices:
  *
- * - **(size, mtime) is the change detector.** Hashing every file on every run means reading the
- *   whole share each time. A hash belongs in the index as a *tie-breaker* for the cases this cheap
- *   test cannot separate, which is why [SyncIndexEntry] has room for one later.
- * - **A path present on one side only is never a deletion by default.** Losing a file because the
- *   other side could not be read, or because it was moved, is the failure this default prevents:
- *   propagation of deletes has to be asked for ([propagateDeletes]).
+ * - **(size, mtime) is the change detector**, compared **per side** against the index's record for
+ *   that side. The two filesystems round timestamps differently (measured: 377 ms apart for the
+ *   same file), so a shared mtime would make every run re-transfer.
+ * - **mtime comparison has a slack** ([mtimeSlackMillis], 2 s). FAT has 2 s granularity and SMB
+ *   round-trips can lose sub-second precision; a sub-second difference is not an edit.
+ * - **A path present on one side only is never a deletion by default.** Propagation of deletes has
+ *   to be asked for ([propagateDeletes]).
  * - **Both sides changed → [SyncAction.Conflict].** Nothing is thrown away to resolve it.
+ * - **Both sides already equal with no usable history → [SyncAction.Adopt].** Record it, copy
+ *   nothing.
  * - In [SyncMode.UPLOAD] local wins and nothing is ever pulled; in [SyncMode.DOWNLOAD] the reverse.
  */
 class SyncPlanner(
     private val mode: SyncMode,
     private val propagateDeletes: Boolean = false,
+    private val mtimeSlackMillis: Long = DEFAULT_MTIME_SLACK_MILLIS,
 ) {
 
     fun plan(
@@ -42,21 +47,33 @@ class SyncPlanner(
             val localEntry = localByPath[path]
             val remoteEntry = remoteByPath[path]
             val indexEntry = indexByPath[path]
-            val localChanged = changed(localEntry, indexEntry)
-            val remoteChanged = changed(remoteEntry, indexEntry)
+            val localChanged = changed(localEntry, indexEntry?.local)
+            val remoteChanged = changed(remoteEntry, indexEntry?.remote)
 
             val action = when {
                 localEntry != null && remoteEntry != null -> when {
-                    !localChanged && !remoteChanged -> null
-                    localChanged && !remoteChanged ->
-                        if (mode == SyncMode.DOWNLOAD) null else SyncAction.Upload(path)
-                    !localChanged && remoteChanged ->
-                        if (mode == SyncMode.UPLOAD) null else SyncAction.Download(path)
-                    else -> when (mode) {
-                        SyncMode.UPLOAD -> SyncAction.Upload(path)
-                        SyncMode.DOWNLOAD -> SyncAction.Download(path)
-                        SyncMode.TWO_WAY -> SyncAction.Conflict(path)
+                    indexEntry == null || localChanged || remoteChanged -> {
+                        val agree = localEntry.size == remoteEntry.size &&
+                            sameTime(localEntry.mtimeMillis, remoteEntry.mtimeMillis)
+                        when {
+                            agree -> SyncAction.Adopt(path)
+                            indexEntry == null -> when (mode) {
+                                SyncMode.UPLOAD -> SyncAction.Upload(path)
+                                SyncMode.DOWNLOAD -> SyncAction.Download(path)
+                                SyncMode.TWO_WAY -> SyncAction.Conflict(path)
+                            }
+                            localChanged && !remoteChanged ->
+                                if (mode == SyncMode.DOWNLOAD) null else SyncAction.Upload(path)
+                            !localChanged && remoteChanged ->
+                                if (mode == SyncMode.UPLOAD) null else SyncAction.Download(path)
+                            else -> when (mode) {
+                                SyncMode.UPLOAD -> SyncAction.Upload(path)
+                                SyncMode.DOWNLOAD -> SyncAction.Download(path)
+                                SyncMode.TWO_WAY -> SyncAction.Conflict(path)
+                            }
+                        }
                     }
+                    else -> null
                 }
 
                 localEntry != null -> when {
@@ -84,9 +101,19 @@ class SyncPlanner(
         return actions
     }
 
-    private fun changed(current: SyncEntry?, index: SyncIndexEntry?): Boolean = when {
+    private fun changed(current: SyncEntry?, index: SyncSide?): Boolean = when {
         current == null -> index != null
         index == null -> true
-        else -> current.size != index.size || current.mtimeMillis != index.mtimeMillis
+        else -> current.size != index.size || !sameTime(current.mtimeMillis, index.mtimeMillis)
+    }
+
+    private fun sameTime(a: Long, b: Long): Boolean = abs(a - b) <= mtimeSlackMillis
+
+    companion object {
+        /**
+         * A sub-second difference is rounding; 2 s is the coarsest common filesystem granularity
+         * (FAT). Larger than that is a real edit.
+         */
+        const val DEFAULT_MTIME_SLACK_MILLIS: Long = 2_000L
     }
 }

@@ -106,7 +106,7 @@ class SyncExecutor(
                             listener = listener,
                         )
                         files++
-                        index.upsert(SyncIndexEntry(action.path, source.size, source.mtimeMillis))
+                        index.upsert(snapshot(pair, action.path))
                     }
 
                     is SyncAction.Download -> {
@@ -123,7 +123,7 @@ class SyncExecutor(
                             listener = listener,
                         )
                         files++
-                        index.upsert(SyncIndexEntry(action.path, source.size, source.mtimeMillis))
+                        index.upsert(snapshot(pair, action.path))
                     }
 
                     is SyncAction.Conflict -> {
@@ -159,11 +159,16 @@ class SyncExecutor(
                             listener = listener,
                         )
 
-                        index.upsert(SyncIndexEntry(action.path, localVersion.size, localVersion.mtimeMillis))
-                        index.upsert(SyncIndexEntry(kept, keptStat.size, keptStat.mtimeMillis))
+                        index.upsert(snapshot(pair, action.path))
+                        index.upsert(snapshot(pair, kept))
                         conflicts += action.path
                         listener.onConflict(action.path, kept)
                         files += 2
+                    }
+
+                    is SyncAction.Adopt -> {
+                        // both sides already agree; record what they report so the next run is a no-op
+                        index.upsert(snapshot(pair, action.path))
                     }
 
                     is SyncAction.DeleteLocal -> {
@@ -240,6 +245,23 @@ class SyncExecutor(
         to.rename(partPath, toPath, replace = true)
         to.setMtime(toPath, mtimeMillis)
         copied
+    }
+
+    /**
+     * What the two sides *actually* report for a path, stored as the index row.
+     *
+     * Statting after the transfer rather than trusting what we asked setMtime to set is the point:
+     * if the server ignored the mtime (measured on the phone: Samba did not keep it on a 200 MB
+     * upload), or rounded it, the index records the truth and the next run is still a no-op.
+     */
+    private suspend fun snapshot(pair: SyncPair, relative: FsPath): SyncIndexEntry {
+        val local = pair.local.stat(relative.under(pair.localRoot))
+        val remote = pair.remote.stat(relative.under(pair.remoteRoot))
+        return SyncIndexEntry(
+            path = relative,
+            local = SyncSide(local.size, local.mtimeMillis, local.fileId),
+            remote = SyncSide(remote.size, remote.mtimeMillis, remote.fileId),
+        )
     }
 
     private fun List<FsStat>.relativeTo(root: FsPath): Map<FsPath, FsStat> =
