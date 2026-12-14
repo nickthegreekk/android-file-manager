@@ -938,3 +938,48 @@ app lock no.
   (cancelled, server untouched), leaveBrowser from restored browse root → Home, no logcat crashes.
   Not done from this round: global search, sync section/settings, copy conflict/cancel/foreground
   service, workspace tab naming.
+
+## 2026-12-14 — Copy/transfer UX: Cancel + Hide + background notification; global search (debug b75)
+
+User: Copy/transfer UX = add a "cancel" and a "hide" so it runs in the background with a "running"
+icon in the notification area; trash on remote fs = skipped (permanent delete, already done);
+global search = agreed (local + remote).
+
+- **TransferService** (`transfer/TransferService.kt`, foregroundServiceType="dataSync",
+  FOREGROUND_SERVICE_DATA_SYNC permission added to the manifest; POST_NOTIFICATIONS was already
+  declared and is now requested at startup on API 33+ via ActivityResultContracts in MainActivity):
+  FileCopier.start() calls TransferService.start(app) → ContextCompat.startForegroundService;
+  ServiceCompat.startForeground with type DATA_SYNC. The service collects FileCopier.state and
+  mirrors it into notification id 4101, channel "transfers" (IMPORTANCE_LOW, silent, onlyAlertOnce):
+  title "Copying/Moving <name>", text "done / total (pct%)", setProgress(100, pct, unknown when
+  total == 0), ongoing, a "Cancel" action (PendingIntent.getService → ACTION_CANCEL →
+  FileCopier.cancel()) and tap → MainActivity (SINGLE_TOP|CLEAR_TOP). On a finished state the
+  notification becomes the summary (finished text, autoCancel, non-ongoing) and the service calls
+  stopForeground(STOP_FOREGROUND_DETACH) + stopSelf(); on state == null (UI cleared after the
+  snackbar) it stopForeground(REMOVE). Small icon res/drawable/ic_transfer.xml.
+- **FileCopier**: `hidden: StateFlow<Boolean>` + `hide()` (banner hidden, copy continues; reset on
+  start/clear); `cancel()` → job.cancel(); cancellation sets a finished state "Copy/Move cancelled"
+  (failed=true) and rethrows; copyTree calls currentCoroutineContext().ensureActive() per buffer
+  read and per directory child so a big file stops promptly; the .part cleanup on failure now runs
+  in withContext(NonCancellable) (a cancelled coroutine's suspend delete would throw immediately).
+  clear() also cancels the notification (TransferService.cancelNotification).
+- **BrowserScreen progress banner**: shows only when !FileCopier.hidden; while running two text
+  buttons Hide (FileCopier.hide) and Cancel (FileCopier.cancel).
+- **SearchScreen** (`ui/SearchScreen.kt`, route "search", Home TopAppBar Search icon before Trash):
+  OutlinedTextField in the TopAppBar; 350 ms debounce; the query runs concurrently over Internal
+  storage, App files, removable volumes and every saved storage (FsFactory.resolve). searchWalk:
+  BFS up to depth 8, 100 hits per storage, skips hidden folders unless the query starts with '.';
+  each storage is wrapped in withTimeoutOrNull(20_000); status line per storage
+  ("searching… / N found / N+ (timed out) / no matches / not available / error: …"), results
+  stream into a LazyColumn (name + "Storage:/path"), Stop button and Back cancel (activeJob).
+  Tapping a hit opens a browser tab at that folder (or the file's parent) via tabs.open + browse.
+- Verified on test Redmi b75 (no release built): POST_NOTIFICATIONS granted; copy 200 MB big.bin
+  within NAS → banner "Copying big.bin — 11.1 MB / 200.0 MB" with Hide/Cancel, notification
+  (id 4101, channel transfers, ongoing, progress) and TransferService isForeground=true; Cancel →
+  "Copy cancelled", service gone, server has no big (2).bin/.part left; second run → Hide → banner
+  gone → Home button → background copy continued (notification 41.1 MB / 200.0 MB (20%)) and
+  finished ("Copied 1 file (200.0 MB)"), service stopped, big (2).bin 209,715,200 B on ziptie with
+  mtime preserved; returning showed it in the list and the notification was cleared. Global search
+  "video": "Internal storage: 2 found · App files: 1 found · NAS: 1 found · zipsftp: no matches",
+  results from App files/NAS/internal, tapping the NAS hit opened NAS filemanager-test. big (2).bin
+  removed from ziptie afterwards. No logcat crashes.

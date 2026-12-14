@@ -10,14 +10,19 @@ import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
 import com.nikosm.filemanager.fs.listRecursive
 import com.nikosm.filemanager.ui.formatBytes
+import com.nikosm.filemanager.transfer.TransferService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A file or folder on some storage, as held on the clipboard. */
 data class ClipEntry(val storageId: String, val path: FsPath)
@@ -65,9 +70,28 @@ object FileCopier {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     val busy: Boolean get() = job?.isActive == true
+    private var appContext: Context? = null
+
+    private val _hidden = MutableStateFlow(false)
+
+    /** True while the user pressed "Hide" on the progress banner; the copy keeps running. */
+    val hidden: StateFlow<Boolean> = _hidden
+
+    fun hide() {
+        _hidden.value = true
+    }
+
+    /** Cancels the running copy/move; unfinished ".part" files are removed, a cut's source stays. */
+    fun cancel() {
+        job?.cancel()
+    }
 
     fun clear() {
-        if (!busy) _state.value = null
+        if (!busy) {
+            _state.value = null
+            _hidden.value = false
+            appContext?.let { TransferService.cancelNotification(it) }
+        }
     }
 
     fun start(
@@ -79,7 +103,10 @@ object FileCopier {
     ) {
         if (entries.isEmpty() || busy) return
         val app = context.applicationContext
+        appContext = app
+        _hidden.value = false
         _state.value = CopyProgress(running = true, moved = move)
+        TransferService.start(app)
         job = scope.launch {
             val errors = ArrayList<String>()
             val c = CopyCounters()
@@ -163,6 +190,14 @@ object FileCopier {
                     clearClip = move && errors.isEmpty() && skipped == 0,
                 )
             } catch (e: CancellationException) {
+                _state.value = CopyProgress(
+                    running = false,
+                    moved = move,
+                    doneBytes = c.done,
+                    totalBytes = c.total,
+                    finished = if (move) "Move cancelled" else "Copy cancelled",
+                    failed = true,
+                )
                 throw e
             } catch (e: Exception) {
                 _state.value = CopyProgress(
@@ -205,9 +240,11 @@ private suspend fun copyTree(
     c: CopyCounters,
     onName: (String) -> Unit,
 ) {
+    currentCoroutineContext().ensureActive()
     if (isDir) {
         dstFs.createDirectory(dst)
         for (child in srcFs.list(src)) {
+            currentCoroutineContext().ensureActive()
             copyTree(srcFs, child.path, dstFs, dst.child(child.path.name), child.isDirectory, c, onName)
         }
         return
@@ -220,6 +257,7 @@ private suspend fun copyTree(
             dstFs.openWrite(part, WriteMode.Truncate).use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val n = input.read(buffer)
                     if (n < 0) break
                     output.write(buffer, 0, n)
@@ -234,7 +272,8 @@ private suspend fun copyTree(
         }
         dstFs.rename(part, dst, replace = true)
     } catch (e: Exception) {
-        runCatching { dstFs.delete(part) }
+        // The part file must go even when we were cancelled (cancelled coroutines cannot suspend).
+        withContext(NonCancellable) { runCatching { dstFs.delete(part) } }
         throw e
     }
     try {

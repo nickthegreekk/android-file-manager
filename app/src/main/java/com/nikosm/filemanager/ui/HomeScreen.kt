@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
@@ -96,6 +97,7 @@ fun HomeScreen(
     onEditStorage: (String) -> Unit,
     onOpenBookmark: (Bookmark) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -156,6 +158,7 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Files") },
                 actions = {
+                    IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, "Search") }
                     IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
                     IconButton({ aboutOpen = true }) { Icon(Icons.Filled.Info, "About") }
                 },

@@ -183,6 +183,7 @@ fun FileManagerApp(
                         nav.navigate("browse")
                     },
                     onOpenTrash = { nav.navigate("trash") },
+                    onOpenSearch = { nav.navigate("search") },
                 )
             }
             composable(
@@ -208,6 +209,15 @@ fun FileManagerApp(
                 AddStorageScreen(
                     onDone = { nav.popBackStack() },
                     editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
+                )
+            }
+            composable("search") {
+                SearchScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpen = { sid, path, isDir ->
+                        tabs.open(sid, if (isDir) path else path.parent ?: FsPath.Root)
+                        nav.navigate("browse")
+                    },
                 )
             }
             composable("trash") {

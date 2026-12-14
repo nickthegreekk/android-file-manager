@@ -178,6 +178,7 @@ fun BrowserScreen(
     val scope = rememberCoroutineScope()
     val clip = FileClipboard.items
     val copyState by FileCopier.state.collectAsState()
+    val copyHidden by FileCopier.hidden.collectAsState()
 
     // Selection never carries over to another folder or tab; the filter resets on a tab switch.
     LaunchedEffect(storageId, path) { selected = emptySet() }
@@ -524,7 +525,7 @@ fun BrowserScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Breadcrumbs(path, rootLabel, onNavigate)
-            copyState?.let { cs ->
+            if (!copyHidden) copyState?.let { cs ->
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth(),
@@ -554,6 +555,10 @@ fun BrowserScreen(
                                 progress = { frac },
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { FileCopier.hide() }) { Text("Hide") }
+                                TextButton(onClick = { FileCopier.cancel() }) { Text("Cancel") }
+                            }
                         }
                     }
                 }
