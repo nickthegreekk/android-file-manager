@@ -1,11 +1,13 @@
 # Android File Manager
 
-An open-source Android file manager (Kotlin + Jetpack Compose) with audio/video/text/PDF viewing
-and **file sync over SMB2/3**.
+An open-source Android file manager (Kotlin + Jetpack Compose) with audio/video/text/PDF viewing,
+in-app APK backup/installer, and **file sync over SMB2/3 and SFTP**.
 
-Status: base skeleton. The filesystem abstraction, the SMB backend and the sync decision logic
-exist and compile; there is no viewer UI yet. See `docs/DECISIONS.md` for what is decided and what
-is still open.
+Status: **1.0.0**. SMB2/3 and SFTP storages (browse, stream, edit, sync); folder-pair sync with
+resume, conflict copies and WorkManager scheduling; viewers (video with subtitles and gestures,
+audio, photo pager with zoom, text editor, PDF); archives; SAF DocumentsProvider; USB OTG; an
+Installed-apps screen with APK / APK+ backups and an in-app installer. See `docs/DECISIONS.md`
+for the design record.
 
 ## Layout
 
@@ -15,6 +17,7 @@ is still open.
 | `core/fs/`    | `Fs` abstraction, `FsPath`, `LocalFs` (java.nio). **Plain JVM** module      |
 | `core/smb/`   | `SmbFs`, the SMB2/3 backend over smbj. **Plain JVM** module               |
 | `core/sync/`  | `SyncPlanner`: pure decision logic, no I/O. **Plain JVM** module           |
+| `core/sftp/`  | `SftpFs`, the SFTP backend over sshj. **Plain JVM** module                |
 
 The three `core` modules are JVM, not Android, on purpose: the code that decides *what* to copy is
 the part worth testing, and it then runs under plain JUnit without a device or an emulator.
@@ -25,7 +28,8 @@ The SDK lives at `/mnt/SSD1TB/android-sdk` (recorded in `local.properties`).
 
 ```sh
 ./gradlew :app:assembleDebug          # APK at app/build/outputs/apk/debug/
-./gradlew :core:fs:test :core:sync:test
+./gradlew :app:assembleRelease        # minified APK; signed with keystore.properties (gitignored)
+./gradlew :core:fs:test :core:sync:test :core:sftp:test
 ```
 
 ## Prior art

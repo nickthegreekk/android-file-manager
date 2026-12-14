@@ -594,3 +594,42 @@ wrote 11 B, server content matched and no `.part` was left; bg-test.mp4 played o
 ExoPlayer, 0:20/0:20, frames rendered); sync pair "sftpsync" (Upload, app-files `sftpsync` →
 server `files`) ran: "Planned 1 action(s), transferred 1 file(s), 28 B … Sync complete", and
 sync-test.txt was on the server with the same content.
+
+## 2026-12-14 — release build: R8, resource shrinking, signing, no harnesses (v1.0.0)
+
+- **Harness screens out of release.** SmbTestScreen, SyncTestScreen and StreamTestScreen moved from
+  `main` to `app/src/debug/java/…/ui/`. A `DevHarness(extras)` composable returns true when it drew
+  one: the debug implementation opens them from the shell extras (`-e host/-e share/-e sync/-e stream`),
+  the release one (`app/src/release/…/DevHarness.kt`) is `= false`, so the release APK contains none
+  of that code. MainActivity is now `if (!DevHarness(extras)) FileManagerApp(…)`.
+- **app/build.gradle.kts**: versionCode 2 / versionName 1.0.0; release has `isMinifyEnabled = true`,
+  `isShrinkResources = true`, `proguardFiles(proguard-android-optimize.txt, proguard-rules.pro)`;
+  `signingConfigs.release` reads keystore.properties at the repo root (storeFile=keystore/release.jks,
+  storePassword, keyAlias=filemanager, keyPassword) — gitignored (added keystore.properties to
+  .gitignore; *.jks already ignored). Without that file, or with `-PuseDebugSigning`, release falls back
+  to the debug key — used to smoke-test the minified APK over the installed debug build without
+  losing app data (same signature).
+- Release keystore (keytool, RSA 4096, PKCS12, 10000 days, DN `CN=File Manager, O=nikosm, C=GR`,
+  SHA-256 `0a075e829f557f3be2897052d3c99a92d5bdc70ec8fac0e73a74f80ca3c975f6`). passwords only in
+  keystore.properties / keystore/release.jks (600/700). Back those two files up: losing them means
+  a new signature and an uninstall to update.
+- **proguard-rules.pro** and why each rule exists:
+  - `-keep class androidx.media3.decoder.ffmpeg.**` — DefaultRenderersFactory loads FfmpegAudioRenderer
+    / FfmpegVideoRenderer by class name; JNI bound by name. Release log shows "Loaded FfmpegAudioRenderer".
+  - `-keep class org.bouncycastle.jce.provider.BouncyCastleProvider` + `org.bouncycastle.jcajce.provider.**`
+    and `jce.provider.**` — sshj instantiates BC by name and the JCA looks up X25519 etc. by name.
+    SFTP in the release build works (X25519 KEX).
+  - `-keep class androidx.work.impl.WorkDatabase_Impl` + RoomDatabase subclasses' `<init>()` — R8
+    renamed WorkManager's Room-generated database and the app crashed at startup
+    (`NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>` from InitializationProvider).
+  - `-dontwarn` for commons-compress's optional zstd (`com.github.luben.zstd.**`), mbassy's optional
+    javax.el, plus the usual javax.naming/security, slf4j, bouncycastle, hierynomus, schmizz warnings.
+- Result: app-release.apk **~9.8 MB** (debug was ~87 MB). Smoke test of the minified build on the
+  phone: start, Home, Apps screen (backups listed), SFTP zipsftp (root → files → hello.txt in the
+  editor → bg-test.mp4 opens in the player), SMB NAS listing — no crash; the `-e host …` harness
+  extra now opens the normal app.
+- Final APK signed with the release key (apksigner: `CN=File Manager, O=nikosm, C=GR`, SHA-256
+  `0a075e82…`), copied to `FileManager-1.0.0-release.apk` in the repo dir (gitignored *.apk).
+  Installing it over the debug-signed build needs an uninstall (data such as saved passwords and
+  pairs is lost); the phone currently runs the minified debug-signed build.
+- Core JVM tests: 50 tests, 0 failures (fs, sync, sftp).
