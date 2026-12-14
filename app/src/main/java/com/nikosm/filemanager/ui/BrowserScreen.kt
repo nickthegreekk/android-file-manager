@@ -1,17 +1,58 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.nikosm.filemanager.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,97 +62,404 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
-import com.nikosm.filemanager.fs.LocalFs
-import com.nikosm.filemanager.fs.writeAllBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class SortBy(val label: String) {
+    NAME("Name"),
+    SIZE("Size"),
+    DATE("Modified"),
+    TYPE("Type"),
+}
 
 /**
- * Base smoke screen: lists the app's own external files directory *through [Fs]*, so the
- * abstraction is exercised on a device before any UI depends on it. Deliberately not the real
- * browser yet — no navigation, no SAF, no share mounting.
+ * The browser: one folder of one storage. Works identically over SMB, SFTP and the app's own files,
+ * because all it knows is [Fs].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserScreen() {
+fun BrowserScreen(
+    storageId: String,
+    path: FsPath,
+    onNavigate: (FsPath) -> Unit,
+    onExit: () -> Unit,
+    onPlay: (FsPath) -> Unit,
+) {
     val context = LocalContext.current
-    val root = remember { context.getExternalFilesDir(null) }
-    val fileSystem = remember(root) { root?.let { LocalFs(it.toPath()) } }
-    var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(fileSystem, reload) {
-        if (fileSystem == null) {
-            error = "no external files directory on this device"
-            return@LaunchedEffect
+    val store = remember { AppStore(context) }
+    val isLocal = storageId == LOCAL_STORAGE_ID
+    val storage = remember(storageId) { if (isLocal) null else store.storage(storageId) }
+    val fs: Fs? = remember(storageId) {
+        when {
+            isLocal -> FsFactory.localRoot(context)
+            storage != null -> FsSessions.get(store, storage)
+            else -> null
         }
-        runCatching { fileSystem.list(FsPath.Root) }
-            .onSuccess { entries = it; error = null }
-            .onFailure { error = it.message }
     }
 
+    var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
+    var grid by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf(SortBy.NAME) }
+    var ascending by remember { mutableStateOf(true) }
+    var selected by remember { mutableStateOf(setOf<FsPath>()) }
+    var newFolderOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(fs, path, reload) {
+        if (fs == null) {
+            loading = false
+            error = "Storage not found"
+            return@LaunchedEffect
+        }
+        loading = true
+        error = null
+        try {
+            entries = fs.list(path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: e::class.simpleName ?: "error"
+        } finally {
+            loading = false
+        }
+    }
+
+    val comparator: Comparator<FsStat> = when (sort) {
+        SortBy.NAME -> compareBy { it.path.name.lowercase() }
+        SortBy.SIZE -> compareBy { it.size }
+        SortBy.DATE -> compareBy { it.mtimeMillis }
+        SortBy.TYPE -> compareBy { it.path.name.substringAfterLast('.', "").lowercase() }
+    }
+    val shown = entries
+        .filter { query.isBlank() || it.path.name.contains(query.trim(), ignoreCase = true) }
+        .sortedWith(compareBy<FsStat> { !it.isDirectory }.then(if (ascending) comparator else comparator.reversed()))
+
+    fun toggle(entry: FsStat) {
+        selected = if (entry.path in selected) selected - entry.path else selected + entry.path
+    }
+
+    fun openEntry(entry: FsStat) {
+        if (selected.isNotEmpty()) {
+            toggle(entry)
+            return
+        }
+        if (entry.isDirectory) {
+            onNavigate(entry.path)
+        } else if (isMedia(entry.path.name)) {
+            onPlay(entry.path)
+        } else {
+            scope.launch { snack.showSnackbar("No viewer for .${extensionOf(entry.path.name)} yet") }
+        }
+    }
+
+    BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Android File Manager") }) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                text = { Text("Write probe") },
-                icon = {},
-                onClick = {
-                    val fs = fileSystem ?: return@ExtendedFloatingActionButton
-                    scope.launch {
-                        val stamp = System.currentTimeMillis()
-                        runCatching {
-                            fs.writeAllBytes(
-                                FsPath.of("probe.txt"),
-                                "written through the Fs abstraction at $stamp\n".toByteArray(),
-                            )
-                        }.onFailure { error = it.message }
-                        reload++
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (selected.isNotEmpty()) {
+                        Text("${selected.size} selected")
+                    } else {
+                        Text(
+                            if (path.isRoot) (storage?.name ?: "App files") else path.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton({
+                        if (selected.isNotEmpty()) {
+                            selected = emptySet()
+                        } else {
+                            val parent = path.parent
+                            if (parent != null) onNavigate(parent) else onExit()
+                        }
+                    }) {
+                        Icon(
+                            if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                            "Back",
+                        )
+                    }
+                },
+                actions = {
+                    if (selected.isNotEmpty()) {
+                        IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                    } else {
+                        IconButton({
+                            searchOpen = !searchOpen
+                            if (!searchOpen) query = ""
+                        }) { Icon(Icons.Filled.Search, "Search") }
+                        IconButton({ grid = !grid }) {
+                            Icon(if (grid) Icons.Filled.ViewList else Icons.Filled.GridView, "Toggle layout")
+                        }
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Sort") }
+                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            SortBy.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label + if (option == sort) (if (ascending) "  ↑" else "  ↓") else "") },
+                                    onClick = {
+                                        if (sort == option) ascending = !ascending else {
+                                            sort = option
+                                            ascending = true
+                                        }
+                                        menu = false
+                                    },
+                                )
+                            }
+                        }
+                        IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
                     }
                 },
             )
         },
+        floatingActionButton = {
+            if (selected.isEmpty()) {
+                FloatingActionButton(onClick = { newFolderOpen = true }) {
+                    Icon(Icons.Filled.CreateNewFolder, "New folder")
+                }
+            }
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(
-                text = root?.absolutePath ?: "?",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            error?.let {
-                Text(
-                    text = "error: $it",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
+            Breadcrumbs(path, storage?.name ?: "App files", onNavigate)
+            if (searchOpen) {
+                OutlinedTextField(
+                    query,
+                    { query = it },
+                    placeholder = { Text("Filter this folder") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
-            if (entries.isEmpty() && error == null) {
-                Text("empty", modifier = Modifier.padding(16.dp))
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(entries, key = { it.path.toString() }) { entry ->
-                    EntryRow(entry)
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    error != null -> Column(
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("Could not read this folder", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(error ?: "", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(12.dp))
+                        Button({ reload++ }) { Text("Retry") }
+                    }
+
+                    shown.isEmpty() -> Text(
+                        if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else "This folder is empty",
+                        modifier = Modifier.align(Alignment.Center),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    grid -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 104.dp),
+                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(shown, key = { it.path.toString() }) { entry ->
+                            GridEntry(
+                                entry = entry,
+                                selected = entry.path in selected,
+                                onClick = { openEntry(entry) },
+                                onLongClick = { toggle(entry) },
+                            )
+                        }
+                    }
+
+                    else -> LazyColumn(Modifier.fillMaxSize()) {
+                        items(shown, key = { it.path.toString() }) { entry ->
+                            ListEntry(
+                                entry = entry,
+                                selected = entry.path in selected,
+                                onClick = { openEntry(entry) },
+                                onLongClick = { toggle(entry) },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+
+    if (newFolderOpen) {
+        var folderName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { newFolderOpen = false },
+            title = { Text("New folder") },
+            text = { OutlinedTextField(folderName, { folderName = it }, label = { Text("Name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(
+                    enabled = folderName.isNotBlank(),
+                    onClick = {
+                        val target = folderName.trim()
+                        newFolderOpen = false
+                        scope.launch {
+                            val failure = try {
+                                withContext(Dispatchers.IO) { fs?.createDirectory(path.child(target)) }
+                                null
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                e.message ?: "failed"
+                            }
+                            if (failure != null) {
+                                snack.showSnackbar("Could not create folder: $failure")
+                            } else {
+                                reload++
+                            }
+                        }
+                    },
+                ) { Text("Create") }
+            },
+            dismissButton = { TextButton({ newFolderOpen = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (deleteOpen) {
+        AlertDialog(
+            onDismissRequest = { deleteOpen = false },
+            title = { Text("Delete ${selected.size} item${if (selected.size == 1) "" else "s"}?") },
+            text = { Text("Folders are deleted with everything inside them. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteOpen = false
+                    val targets = selected
+                    selected = emptySet()
+                    scope.launch {
+                        var failures = 0
+                        for (target in targets) {
+                            try {
+                                withContext(Dispatchers.IO) { fs?.delete(target, recursive = true) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                failures++
+                            }
+                        }
+                        if (failures > 0) snack.showSnackbar("$failures of ${targets.size} could not be deleted")
+                        reload++
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton({ deleteOpen = false }) { Text("Cancel") } },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntryRow(entry: FsStat) {
-    ListItem(
-        headlineContent = { Text(entry.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Text(if (entry.isDirectory) "directory" else "${entry.size} bytes · ${entry.mtimeMillis}")
-        },
-    )
-    HorizontalDivider()
+private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            rootName,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { onNavigate(FsPath.Root) }.padding(horizontal = 4.dp, vertical = 6.dp),
+        )
+        path.segments.forEachIndexed { index, segment ->
+            Text("/", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+            val target = FsPath(path.segments.take(index + 1))
+            val last = index == path.segments.lastIndex
+            Text(
+                segment,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(enabled = !last) { onNavigate(target) }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ListEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            fileIcon(entry.path.name, entry.isDirectory),
+            null,
+            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(entry.path.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (entry.isDirectory) "Folder · ${formatDate(entry.mtimeMillis)}"
+                else "${formatBytes(entry.size)} · ${formatDate(entry.mtimeMillis)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GridEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Column(
+        Modifier
+            .padding(4.dp)
+            .fillMaxWidth()
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                MaterialTheme.shapes.medium,
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            fileIcon(entry.path.name, entry.isDirectory),
+            null,
+            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            entry.path.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
 }

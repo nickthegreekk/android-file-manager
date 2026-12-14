@@ -144,6 +144,42 @@ local folder containing no video. The video existed only on the Samba share whil
 Still to prove on device: **seeking** (needs a seek control or an `open(position)` log in
 `FsDataSource`) and **SFTP playback** (the JVM tests cover SftpFs but not media3 over it).
 
+## 2026-12-14 — the real app shell (milestone 5)
+
+**One NavHost, real screens.** `FileManagerApp` (navigation-compose 2.10.2) with home → add storage →
+browse ⇄ subfolders → play, add pair, pair runner. The three harnesses stay reachable only through
+shell intent extras (`-e sync/-e stream/-e host`), so the launcher now opens the actual product.
+Paths travel in routes as base64url — folder names with `/`, `%`, spaces or `?` can't break a route.
+
+**Material 3 Expressive is a real dependency change, not just a claim**: material3 **1.5.0** pinned
+explicitly over the BOM's 1.4.0 (both target Compose 1.12.0; 1.5.0 ships `FloatingToolbar`,
+`ButtonGroup`, `ToggleButton`, `LoadingIndicator`, `SplitButton`, `MaterialShapes` and
+`MotionScheme.expressive()`), which the theme passes to `MaterialTheme`. Dynamic wallpaper colours
+on Android 12+. The layout is deliberately restrained (TopAppBar, cards, list/grid, snackbars) — the
+expressive components go into the viewer and toolbars in later milestones as they earn their place.
+
+**Storage + credentials are separated.** `AppStore` (SQLite `app.db`: `storage`, `sync_pair`) holds
+configuration only; passwords live in `EncryptedSharedPreferences` (Keystore-backed AES-GCM master key)
+keyed by storage id. Deleting a storage removes its password and evicts the cached session.
+
+**`FsSessions`** keeps one live `Fs` per storage so folder navigation doesn't open a new SMB session
+or SSH handshake per tap. Evicted on storage delete.
+
+**What the browser does today:** breadcrumbs, in-folder filter, sort by name/size/modified/type with
+direction, list ⇄ grid, multi-select (long-press) with delete (confirm dialog; folders recursive),
+new folder (FAB), pull refresh via toolbar, retry on error. Media files open `PlayerScreen`
+(PlayerView + `FsDataSourceFactory`, same no-copy streaming path proven in the harness); other file
+types say "No viewer for .ext yet" — text/PDF/image viewers are milestone 6.
+
+**Sync UI:** pairs are created/edited in AddPairScreen (storage, server folder, local folder under
+app files, direction, propagate-deletes off by default). PairScreen runs the existing
+`SyncExecutor` against `SqliteSyncIndex` and shows live progress, conflict notes and the final
+report. No background scheduling yet (WorkManager is a later milestone, as scoped).
+
+**Still not done from scope:** text/PDF/image viewers, background playback (MediaSessionService),
+archives, SAF DocumentsProvider, USB OTG, FTP. SFTP browsing/playing is wired (FsFactory chooses by
+kind) but only exercised in JVM tests so far.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

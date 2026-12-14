@@ -1,0 +1,90 @@
+package com.nikosm.filemanager.ui
+
+import android.util.Base64
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.ui.theme.FileManagerTheme
+
+const val LOCAL_STORAGE_ID = "local"
+
+/** Path in the route as base64url, so folder names with '/', '%', '?' or spaces cannot break it. */
+private fun encodePath(path: FsPath): String =
+    Base64.encodeToString(path.toString().toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+
+private fun decodePath(encoded: String?): FsPath {
+    if (encoded.isNullOrEmpty()) return FsPath.Root
+    return try {
+        FsPath.of(String(Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8))
+    } catch (e: Exception) {
+        FsPath.Root
+    }
+}
+
+@Composable
+fun FileManagerApp() {
+    val nav = rememberNavController()
+    FileManagerTheme {
+        NavHost(navController = nav, startDestination = "home") {
+            composable("home") {
+                HomeScreen(
+                    onOpenStorage = { id -> nav.navigate("browse?storage=$id&path=${encodePath(FsPath.Root)}") },
+                    onAddStorage = { nav.navigate("addStorage") },
+                    onOpenPair = { id -> nav.navigate("pair?id=$id") },
+                    onAddPair = { nav.navigate("addPair") },
+                )
+            }
+            composable("addStorage") {
+                AddStorageScreen(onDone = { nav.popBackStack() })
+            }
+            composable(
+                route = "browse?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType; defaultValue = LOCAL_STORAGE_ID },
+                    navArgument("path") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { entry ->
+                val storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID
+                val path = decodePath(entry.arguments?.getString("path"))
+                BrowserScreen(
+                    storageId = storageId,
+                    path = path,
+                    onNavigate = { next ->
+                        nav.navigate("browse?storage=$storageId&path=${encodePath(next)}") { launchSingleTop = true }
+                    },
+                    onExit = { nav.popBackStack() },
+                    onPlay = { file -> nav.navigate("play?storage=$storageId&path=${encodePath(file)}") },
+                )
+            }
+            composable(
+                route = "play?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                PlayerScreen(
+                    storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("addPair") {
+                AddPairScreen(onDone = { nav.popBackStack() })
+            }
+            composable(
+                route = "pair?id={id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                PairScreen(
+                    pairId = entry.arguments?.getString("id") ?: "",
+                    onBack = { nav.popBackStack() },
+                )
+            }
+        }
+    }
+}
