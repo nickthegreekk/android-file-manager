@@ -22,6 +22,7 @@ fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowerca
 
 fun isMedia(name: String): Boolean = extensionOf(name) in MEDIA_EXTENSIONS
 
+val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "avi", "ts", "mpg", "mpeg", "m2ts")
 val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
 val TEXT_EXTENSIONS = setOf(
     "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "ts", "html", "css",
@@ -29,6 +30,7 @@ val TEXT_EXTENSIONS = setOf(
 )
 fun isImage(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 fun isText(name: String): Boolean = extensionOf(name) in TEXT_EXTENSIONS
+fun isVideo(name: String): Boolean = extensionOf(name) in VIDEO_EXTENSIONS
 fun isPdf(name: String): Boolean = extensionOf(name) == "pdf"
 
 fun formatBytes(bytes: Long): String {

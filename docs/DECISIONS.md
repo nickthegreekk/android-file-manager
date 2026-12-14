@@ -335,6 +335,24 @@ Opened the system DocumentsUI (`ACTION_OPEN_DOCUMENT`) and drove it on the phone
 - Earlier `content query` on the provider URI from adb shell is refused (needs ACTION_OPEN_DOCUMENT),
   which is expected.
 
+## 2026-12-14 — H.265 MKV with no audio; video kept playing after leaving the screen
+
+**The MKV's audio is Dolby Digital Plus (E-AC3, 5.1 + Atmos)**: `ffprobe` on the file shows
+`hevc Main 10` video + `eac3` audio (48 kHz, 6 ch) + 10 SubRip subtitle tracks. The phone exposes
+**no AC3/E-AC3 decoder at all** (LineageOS media_codecs XML has none) — so the video plays on the
+Qualcomm OMX HEVC decoder and the audio is simply undecodable in ExoPlayer (no bundled FFmpeg).
+Handled honestly: on `onTracksChanged`, if an audio group exists and none is supported, the player
+shows a notice with an **Open with** button (VLC decodes E-AC3 itself). Decoding E-AC3 in-app would
+need the media3 FFmpeg extension (native build), not done.
+
+**Leaving a video now stops it.** Playback lives in `PlaybackService` (MediaSessionService) so audio
+keeps playing in the background, but for video that meant going back to the folder left it playing.
+`PlayerScreen`'s dispose now calls `controller.stop()` when `isVideo(path.name)` (new
+`VIDEO_EXTENSIONS` / `isVideo` predicate) — audio files still keep playing when you navigate away.
+
+Verified on the phone: opening the MKV shows the notice + Open with, session state=3 while playing,
+and state=0 after pressing back onto the list.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

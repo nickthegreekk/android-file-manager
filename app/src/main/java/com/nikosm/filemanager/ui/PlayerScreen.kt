@@ -11,15 +11,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -48,18 +57,26 @@ import androidx.media3.ui.PlayerView
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.playback.PlaybackService
 import com.nikosm.filemanager.playback.fsMediaUri
+import kotlinx.coroutines.launch
 
 /**
  * The media screen. The actual player lives in [PlaybackService] (a MediaSessionService), so
- * playback continues in the background and shows in the media notification; this screen only holds
- * a [MediaController] and a PlayerView. The media item's URI is `sbfs://…`, resolved by
+ * audio keeps playing in the background and shows in the media notification; this screen only
+ * holds a [MediaController] and a PlayerView. The media item's URI is `sbfs://…`, resolved by
  * FsUriDataSource back to the storage + FsPath, so SMB/SFTP streams play with no local copy.
+ *
+ * Leaving a **video** stops playback (a video that keeps going off-screen has no upside); leaving
+ * an audio file leaves it playing. If the file's audio track has no decoder on this device (e.g.
+ * Dolby E-AC3 on LineageOS), a notice offers "Open with" so an app with its own decoder (VLC) can
+ * take over.
  */
 @Composable
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var audioNotice by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -83,6 +100,15 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     override fun onPlayerError(e: PlaybackException) {
                         error = "${e.errorCodeName}: ${e.message}"
                     }
+
+                    override fun onTracksChanged(tracks: Tracks) {
+                        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                        audioNotice = if (audio.isNotEmpty() && audio.none { it.isSupported }) {
+                            "This file's audio has no decoder on this device (e.g. Dolby E-AC3). Open it with VLC to hear it."
+                        } else {
+                            null
+                        }
+                    }
                 })
                 c.setMediaItem(MediaItem.fromUri(fsMediaUri(storageId, path)))
                 c.prepare()
@@ -93,6 +119,8 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            // A video must not keep playing after the user leaves its screen; music should.
+            if (isVideo(path.name)) controller?.stop()
             MediaController.releaseFuture(future)
             controller = null
         }
@@ -127,6 +155,22 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
+            }
+            audioNotice?.let { notice ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            scope.launch { launchOpenWith(context, storageId, path) }
+                        }) { Text("Open with") }
+                    }
+                }
             }
         }
     }
