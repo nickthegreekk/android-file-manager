@@ -503,23 +503,3 @@ private fun GridEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onL
         )
     }
 }
-
-/** Shown instead of the folder listing when shared storage has not been granted yet. */
-@Composable
-private fun PermissionPanel(onGrant: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text("All-files access needed", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "To browse and edit folders like DCIM, Download and Documents, allow \"All files access\" for this app in the screen that opens next.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onGrant) { Text("Open settings") }
-    }
-}

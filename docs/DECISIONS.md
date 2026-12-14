@@ -236,6 +236,22 @@ test in Files/DocumentsUI).
 (`isRemovable`), as storage id `volume:<uuid>`, shown on Home. **Untested — no OTG device was
 attached to the phone.**
 
+## 2026-12-14 — home redesign: storage ring + device media tiles; FTP dropped
+
+**FTP backend dropped** (user decision): he covers every need with SMB, so milestone 8 is not built.
+
+**Home** now opens on a storage-usage ring (`StatFs` on shared storage: used / total / free, ring
+drawn with `Canvas` `drawArc`) and three tiles — **Videos**, **Photos**, **Music** — each showing a
+count and total size, powered by `MediaIndex` over `MediaStore` (so it is device-wide, not just one
+folder). Tapping a tile opens `MediaScreen`: the items newest-first with size, date, album/bucket and
+duration, mapped back to (storageId, FsPath) so the existing image viewer / player routes open them.
+Audio uses `IS_MUSIC != 0`. With All-files access granted MediaStore shows every app's media (phone
+verified: 57 videos, 67 photos, 1 music track; tapping Photos listed real items). This is the
+"total system usage + videos/photos/music" home he asked for.
+
+**Still open:** FTP is out; background playback (MediaSessionService), WorkManager scheduling,
+SSH host-key pinning, testing the SAF provider from a real picker, OTG.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

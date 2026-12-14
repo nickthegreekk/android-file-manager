@@ -7,6 +7,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
 
@@ -34,9 +35,26 @@ fun FileManagerApp() {
             composable("home") {
                 HomeScreen(
                     onOpenStorage = { id -> nav.navigate("browse?storage=$id&path=${encodePath(FsPath.Root)}") },
+                    onOpenMedia = { kind -> nav.navigate("media?kind=${kind.name}") },
                     onAddStorage = { nav.navigate("addStorage") },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onAddPair = { nav.navigate("addPair") },
+                )
+            }
+            composable(
+                route = "media?kind={kind}",
+                arguments = listOf(navArgument("kind") { type = NavType.StringType }),
+            ) { entry ->
+                val kind = try {
+                    MediaKind.valueOf(entry.arguments?.getString("kind") ?: MediaKind.VIDEO.name)
+                } catch (e: Exception) {
+                    MediaKind.VIDEO
+                }
+                MediaScreen(
+                    kind = kind,
+                    onOpenImage = { sid, file -> nav.navigate("image?storage=$sid&path=${encodePath(file)}") },
+                    onPlay = { sid, file -> nav.navigate("play?storage=$sid&path=${encodePath(file)}") },
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable("addStorage") {

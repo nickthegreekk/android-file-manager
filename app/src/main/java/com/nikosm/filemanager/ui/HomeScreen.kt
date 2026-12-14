@@ -2,7 +2,12 @@
 
 package com.nikosm.filemanager.ui
 
+import android.os.Environment
+import android.os.StatFs
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,23 +40,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.data.MediaIndex
+import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
 import com.nikosm.filemanager.sync.SyncMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
     onOpenStorage: (String) -> Unit,
+    onOpenMedia: (MediaKind) -> Unit,
     onAddStorage: () -> Unit,
     onOpenPair: (String) -> Unit,
     onAddPair: () -> Unit,
@@ -65,12 +78,33 @@ fun HomeScreen(
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
 
+    val usage = remember(refresh) {
+        val stat = StatFs(Environment.getExternalStorageDirectory().path)
+        val total = stat.totalBytes
+        val free = stat.availableBytes
+        (total - free) to total
+    }
+    val mediaStats by produceState<Map<MediaKind, Pair<Int, Long>>?>(initialValue = null, refresh) {
+        value = withContext(Dispatchers.IO) { MediaIndex.counts(context) }
+    }
+
     Scaffold(topBar = { LargeTopAppBar(title = { Text("Files") }) }) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
             item { SectionLabel("On this device") }
+            item { StorageUsageCard(usage.first, usage.second) { onOpenStorage(LOCAL_STORAGE_ID) } }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MediaTile(MediaKind.VIDEO, mediaStats?.get(MediaKind.VIDEO), { onOpenMedia(MediaKind.VIDEO) }, Modifier.weight(1f))
+                    MediaTile(MediaKind.IMAGE, mediaStats?.get(MediaKind.IMAGE), { onOpenMedia(MediaKind.IMAGE) }, Modifier.weight(1f))
+                    MediaTile(MediaKind.AUDIO, mediaStats?.get(MediaKind.AUDIO), { onOpenMedia(MediaKind.AUDIO) }, Modifier.weight(1f))
+                }
+            }
             item {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -101,7 +135,6 @@ fun HomeScreen(
                     }
                 }
             }
-
             items(volumes, key = { it.id }) { volume ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -117,6 +150,7 @@ fun HomeScreen(
                     }
                 }
             }
+
             item { SectionLabel("Storages") }
             if (storages.isEmpty()) {
                 item { Hint("No SMB or SFTP storage yet. Add one to browse and sync a server.") }
@@ -224,6 +258,54 @@ fun HomeScreen(
             },
             dismissButton = { TextButton({ deletePair = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** A ring icon with the used percentage, plus the numbers next to it. Tapping opens shared storage. */
+@Composable
+private fun StorageUsageCard(used: Long, total: Long, onClick: () -> Unit) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val ratio = if (total > 0) (used.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) else 0f
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 8.dp.toPx()
+                    drawArc(track, startAngle = -90f, sweepAngle = 360f, useCenter = false, style = Stroke(stroke))
+                    drawArc(accent, startAngle = -90f, sweepAngle = ratio * 360f, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+                Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Storage", style = MaterialTheme.typography.titleMedium)
+                Text("${formatBytes(used)} used of ${formatBytes(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${formatBytes(total - used)} free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaTile(kind: MediaKind, stats: Pair<Int, Long>?, onClick: () -> Unit, modifier: Modifier) {
+    Card(modifier.clickable(onClick = onClick)) {
+        Column(
+            Modifier.padding(vertical = 12.dp, horizontal = 8.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(kind.label, style = MaterialTheme.typography.titleSmall)
+            Text(
+                stats?.let { "${it.first} · ${formatBytes(it.second)}" } ?: "…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 

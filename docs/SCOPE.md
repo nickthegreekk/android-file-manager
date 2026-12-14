@@ -24,7 +24,7 @@ information its store listing gives — as a feature inventory:
 
 ## v1 scope (agreed)
 
-**Backends:** SMB2/3 (smbj, done and verified on device) · SFTP (sshj) · FTP (commons-net).
+**Backends:** SMB2/3 (smbj, done and verified on device) · SFTP (sshj). **FTP dropped 2026-12-14** — the user covers all his needs with SMB, so the FTP backend is not built.
 All three behind `Fs`, so the browser, the viewers and the sync engine are written once.
 
 **Sync:** a *pair* = one local folder ⇄ one folder on a server.
@@ -60,7 +60,7 @@ other apps' "Open with" lands here) · USB OTG browsing.
    loses a file is worse than an ugly one that does not.
 6. ~~**Viewers**~~ **DONE 2026-12-14** — text editor (atomic save), PDF (`PdfRenderer` over a cache copy), image (pinch-zoom), media (`PlayerView` + `FsDataSource`). Background playback (`MediaSessionService`) still open.
 7. ~~**Archives, SAF picker, USB OTG.**~~ **DONE 2026-12-14** — zip/tar/tar.gz/gz (commons-compress) with zip-slip filtering; read-only SAF DocumentsProvider; removable volumes listed on Home (untested, no OTG device attached). Plus "Open with" (FileProvider chooser).
-8. **FTP backend** last: easiest to add, least likely to be used.
+8. ~~**FTP backend**~~ **dropped** (user decision 2026-12-14: not needed, SMB covers it).
 
 Order is deliberate: sync is the differentiator and the only part with real risk, so it is proven
 before any polish. A viewer screen that looks great is worth nothing if a 4 GB transfer cannot resume.
