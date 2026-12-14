@@ -125,6 +125,25 @@ a temp dir (`VirtualFileSystemFactory`), password auth. No external sshd, no net
 loopback: 9 `SftpFsTest` + 2 `SftpSyncTest`, and the sync tests use the **unchanged**
 `SyncExecutor`/`SyncPlanner` — the payoff of the `Fs` abstraction.
 
+## 2026-12-14 — streaming from the share, no local copy, no HTTP bridge
+
+**media3 1.11.1 with a custom `DataSource`**, not a localhost HTTP server and not sshfs. `FsDataSource`
+is ~70 lines: media3 asks for bytes at an offset, `Fs.openRead(path, position)` supplies them from
+`SmbFs` (or any other `Fs`). Seeking is the same call with a new position, because `openRead` already
+took an offset since milestone 2. No port, no copy, no root, no extra moving part.
+
+`runBlocking` around the suspend `Fs` calls is legitimate here only because media3 calls the
+DataSource on its own loader thread (never the main thread); `isNetwork = true` sizes the read-ahead
+buffer for a socket.
+
+**Verified on the phone** (harness `StreamTestScreen`, tag `StreamTest`): a 20 s H.264/AAC clip was
+uploaded to `/filemanager-test/video.mp4` (2 013 992 bytes), the local copy deleted, then played from
+the share: `BUFFERING → READY → isPlaying=true`, position advancing 0 s → 8 s of 20 s, no crash,
+local folder containing no video. The video existed only on the Samba share while it played.
+
+Still to prove on device: **seeking** (needs a seek control or an `open(position)` log in
+`FsDataSource`) and **SFTP playback** (the JVM tests cover SftpFs but not media3 over it).
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

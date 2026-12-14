@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.nikosm.filemanager.ui.BrowserScreen
 import com.nikosm.filemanager.ui.SmbTestScreen
+import com.nikosm.filemanager.ui.StreamTestScreen
 import com.nikosm.filemanager.ui.SyncTestScreen
 
 class MainActivity : ComponentActivity() {
@@ -20,9 +21,16 @@ class MainActivity : ComponentActivity() {
         val extras = intent
         val sync = extras?.getStringExtra("sync") != null
         val host = extras?.getStringExtra("host")
+        val stream = extras?.getStringExtra("stream") != null
         setContent {
             MaterialTheme {
                 when {
+                    stream -> StreamTestScreen(
+                        initialHost = host ?: "",
+                        initialShare = extras?.getStringExtra("share") ?: "",
+                        initialUser = extras?.getStringExtra("user") ?: "",
+                        initialPath = extras?.getStringExtra("path") ?: "filemanager-test/video.mp4",
+                    )
                     sync -> SyncTestScreen(
                         initialHost = host ?: "",
                         initialShare = extras?.getStringExtra("share") ?: "",
