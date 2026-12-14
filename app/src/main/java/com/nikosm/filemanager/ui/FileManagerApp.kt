@@ -52,6 +52,7 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                 isPdf(p.name) -> "pdf?storage=$openStorage&path=$enc"
                 isMedia(p.name) -> "play?storage=$openStorage&path=$enc"
                 isArchive(p.name) -> "archive?storage=$openStorage&path=$enc"
+                isApkPackage(p.name) -> "install?storage=$openStorage&path=$enc"
                 else -> "browse?storage=$openStorage&path=${encodePath(p.parent ?: FsPath.Root)}"
             }
             nav.navigate(route)
@@ -66,6 +67,7 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onAddStorage = { nav.navigate("addStorage") },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onAddPair = { nav.navigate("addPair") },
+                    onOpenApps = { nav.navigate("apps") },
                 )
             }
             composable(
@@ -108,6 +110,7 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onOpenText = { file -> nav.navigate("text?storage=$storageId&path=${encodePath(file)}") },
                     onOpenPdf = { file -> nav.navigate("pdf?storage=$storageId&path=${encodePath(file)}") },
                     onOpenArchive = { file -> nav.navigate("archive?storage=$storageId&path=${encodePath(file)}") },
+                    onInstall = { file -> nav.navigate("install?storage=$storageId&path=${encodePath(file)}") },
                 )
             }
             composable(
@@ -170,6 +173,25 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                 ),
             ) { entry ->
                 PlayerScreen(
+                    storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("apps") {
+                AppsScreen(
+                    onBack = { nav.popBackStack() },
+                    onInstall = { file -> nav.navigate("install?storage=$LOCAL_STORAGE_ID&path=${encodePath(file)}") },
+                )
+            }
+            composable(
+                route = "install?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                InstallerScreen(
                     storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID,
                     path = decodePath(entry.arguments?.getString("path")),
                     onBack = { nav.popBackStack() },

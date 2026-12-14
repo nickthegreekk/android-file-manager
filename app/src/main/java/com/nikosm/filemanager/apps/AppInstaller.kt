@@ -1,0 +1,159 @@
+package com.nikosm.filemanager.apps
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.IntentCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipInputStream
+
+const val INSTALL_RESULT_ACTION = "com.nikosm.filemanager.INSTALL_RESULT"
+
+sealed interface InstallEvent {
+    /** The system needs the user to confirm; its dialog Intent was already launched. */
+    data object Confirm : InstallEvent
+    data class Finished(val ok: Boolean, val message: String) : InstallEvent
+}
+
+/** The status broadcast lands in a receiver, not in the screen; this bridges them. */
+object InstallBus {
+    private val _events = MutableStateFlow<InstallEvent?>(null)
+    val events: StateFlow<InstallEvent?> = _events
+    fun post(e: InstallEvent?) { _events.value = e }
+}
+
+/**
+ * Receives PackageInstaller session status broadcasts (see [installPrepared]).
+ * STATUS_PENDING_USER_ACTION carries the system confirmation dialog to launch;
+ * the final STATUS_SUCCESS / STATUS_FAILURE arrives in a later broadcast.
+ */
+class InstallResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(confirm)
+            }
+            InstallBus.post(InstallEvent.Confirm)
+            return
+        }
+        val ok = status == PackageInstaller.STATUS_SUCCESS
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+        InstallBus.post(InstallEvent.Finished(ok, message))
+    }
+}
+
+/** True when the user allowed "install unknown apps" for this app. */
+fun canInstallPackages(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
+
+fun openInstallPermissionSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+}
+
+/** What an .apk or .apks file contains, prepared in the cache dir for installing. */
+class ApkFileInfo(
+    val label: String,
+    val versionName: String,
+    val packageName: String,
+    val apkCount: Int,
+    val totalBytes: Long,
+    val apks: List<File>,
+)
+
+/**
+ * Copies the source (.apk, or .apks zip with base + splits) into cacheDir/install and reads the
+ * base APK's label/version/package. Blocks IO — call from a background dispatcher.
+ */
+suspend fun prepareInstall(context: Context, name: String, open: suspend () -> InputStream): ApkFileInfo {
+    val base = File(context.cacheDir, "install").apply { deleteRecursively(); mkdirs() }
+    val apks = ArrayList<File>()
+    if (name.lowercase().endsWith(".apks")) {
+        val zipFile = File(base, "bundle.apks")
+        open().use { input -> zipFile.outputStream().use { input.copyTo(it) } }
+        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            var e = zis.nextEntry
+            while (e != null) {
+                if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
+                    val f = File(base, File(e.name).name)
+                    f.outputStream().use { zis.copyTo(it) }
+                    apks += f
+                }
+                e = zis.nextEntry
+            }
+        }
+        zipFile.delete()
+    } else {
+        val apkName = File(name).name.ifEmpty { "app.apk" }
+        val apk = File(base, if (apkName.lowercase().endsWith(".apk")) apkName else "$apkName.apk")
+        open().use { input -> apk.outputStream().use { input.copyTo(it) } }
+        apks += apk
+    }
+    if (apks.isEmpty()) throw IllegalArgumentException("No .apk inside the file")
+    val baseApk = apks.firstOrNull { it.name == "base.apk" } ?: apks.first()
+    val pm = context.packageManager
+    @Suppress("DEPRECATION")
+    val info = pm.getPackageArchiveInfo(baseApk.absolutePath, 0)
+    val ai = info?.applicationInfo
+    if (ai != null) {
+        ai.sourceDir = baseApk.absolutePath
+        ai.publicSourceDir = baseApk.absolutePath
+    }
+    return ApkFileInfo(
+        label = ai?.loadLabel(pm)?.toString() ?: name,
+        versionName = info?.versionName ?: "",
+        packageName = info?.packageName ?: "",
+        apkCount = apks.size,
+        totalBytes = apks.sumOf { it.length() },
+        apks = apks,
+    )
+}
+
+/**
+ * Installs the prepared APKs as ONE PackageInstaller session: a session may hold a base package
+ * and any number of split packages (PackageInstaller.Session docs). The system then shows its
+ * own confirmation dialog; the result comes back to [InstallResultReceiver].
+ */
+suspend fun installPrepared(context: Context, info: ApkFileInfo) = withContext(Dispatchers.IO) {
+    val installer = context.packageManager.packageInstaller
+    val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+    params.setSize(info.totalBytes)
+    val sessionId = installer.createSession(params)
+    val session = installer.openSession(sessionId)
+    try {
+        val used = HashSet<String>()
+        info.apks.forEachIndexed { index, apk ->
+            var entryName = if (index == 0 && apk.name == "base.apk") apk.name else apk.name
+            if (!used.add(entryName)) entryName = "${index}_$entryName"
+            session.openWrite(entryName, 0, apk.length()).use { out ->
+                apk.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+        }
+        // Explicit receiver: a manifest receiver does not get implicit broadcasts, and the
+        // session status callback is a broadcast sent by the system through this PendingIntent.
+        val intent = Intent(context, InstallResultReceiver::class.java).setAction(INSTALL_RESULT_ACTION)
+        val pi = PendingIntent.getBroadcast(
+            context, 0, intent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session.commit(pi.intentSender)
+    } catch (e: Exception) {
+        session.abandon()
+        throw e
+    } finally {
+        session.close()
+    }
+}

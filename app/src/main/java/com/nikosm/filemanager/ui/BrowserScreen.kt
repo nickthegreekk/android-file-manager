@@ -111,6 +111,7 @@ fun BrowserScreen(
     onOpenText: (FsPath) -> Unit,
     onOpenPdf: (FsPath) -> Unit,
     onOpenArchive: (FsPath) -> Unit,
+    onInstall: (FsPath) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -202,6 +203,7 @@ fun BrowserScreen(
                 isText(name) -> onOpenText(entry.path)
                 isPdf(name) -> onOpenPdf(entry.path)
                 isArchive(name) -> onOpenArchive(entry.path)
+                isApkPackage(name) -> onInstall(entry.path)
                 else -> scope.launch { snack.showSnackbar("No viewer for .${extensionOf(name)} yet") }
             }
         }

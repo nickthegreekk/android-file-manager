@@ -534,3 +534,37 @@ Verified: the app's track is now on AudioOut_15 (**MIXER**), 2 channels; stream-
 and `-inf` at 0; measured HAL power drops ~20 dB at vol 8 (−21 dB stream) and returns at 15; the
 right-half swipe walks 15 → 8 → 15. Trade-off: 5.1 is downmixed to stereo (phone output is stereo
 anyway). A 5.1 track would still bypass volume on devices with the same DIRECT-output bug.
+
+## 2026-12-14 — Apps screen: installed apps with sizes, APK / APK+ backups, in-app installer
+
+- **AppsScreen** (Home → Installed apps): all apps (QUERY_ALL_PACKAGES) with icon, label, package,
+  version and APK size (sum of `sourceDir` + `splitSourceDirs`). With usage access
+  (`PACKAGE_USAGE_STATS` app-op, granted from Settings → Usage access; the screen shows an "Allow"
+  card) rows also show the **total** size via `StorageStatsManager.queryStatsForUid(StorageManager.
+  UUID_DEFAULT, uid)`. Search field; sort by name/size; user apps only by default, system-app
+  toggle in the top bar.
+- **Backups** go to `/sdcard/Download/AppBackups`: "Backup APK" copies the base `sourceDir`;
+  "Backup APK+" (only on split apps) writes `<Label> <ver> (<pkg>).apks` — a zip holding `base.apk`
+  plus every split file. Verified: 24 MB `.apk`, and a 3.7 MB `.apks` with base.apk +
+  split_config.{arm64_v8a,el,en,xxhdpi}.apk (unzip -l). The screen lists backups with an Install button.
+- **Installer** (`InstallerScreen`, route `install?storage=&path=`; opened from the browser for
+  `.apk`/`.apks`, from the shortcut route, and from the Backups rows): `prepareInstall` copies /
+  extracts into `cacheDir/install` and reads label/pkg/version via `getPackageArchiveInfo` for the
+  preview; `installPrepared` creates ONE `PackageInstaller` session (per the Session docs a session
+  may hold a base + any number of splits), `openWrite(name, 0, len)` per APK, then `commit` with a
+  **MUTABLE** PendingIntent broadcast to the **explicit** `InstallResultReceiver`.
+  - Gotcha: the first version used `Intent(ACTION).setPackage(pkg)` — that is an implicit broadcast
+    and manifest receivers never get it (Android 8+), so the screen sat at "Installing…". Fix:
+    `Intent(context, InstallResultReceiver::class.java)`.
+  - `STATUS_PENDING_USER_ACTION` → the receiver launches `Intent.EXTRA_INTENT` (the system's
+    "Do you want to update this app?" confirmation — unavoidable without root/installer of record);
+    the final `STATUS_SUCCESS`/`STATUS_FAILURE` arrives later in the same receiver → "Installed ✓".
+  - `REQUEST_INSTALL_PACKAGES`: if `canRequestPackageInstalls()` is false the screen shows an
+    "Allow installs" button → `ACTION_MANAGE_UNKNOWN_APP_SOURCES`. (Tested granting via
+    `appops set com.nikosm.filemanager REQUEST_INSTALL_PACKAGES allow`.)
+  - Verified: `.apks` (Android Developer Verifier, base + 4 splits) → system Update dialog →
+    Installed ✓; plain `.apk` (AEC3 Example) → system Update dialog → Play Protect's own
+    "App scan recommended" dialog for an unseen app (Scan app → "This app looks safe" → Install) →
+    Installed ✓.
+- Manifest: QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES, PACKAGE_USAGE_STATS (tools:ignore) and
+  receiver `.apps.InstallResultReceiver` exported=false. `Ftp`-like leftovers: none.

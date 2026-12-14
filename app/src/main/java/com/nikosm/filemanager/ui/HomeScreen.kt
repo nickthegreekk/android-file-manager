@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
@@ -73,6 +74,7 @@ fun HomeScreen(
     onAddStorage: () -> Unit,
     onOpenPair: (String) -> Unit,
     onAddPair: () -> Unit,
+    onOpenApps: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -145,6 +147,21 @@ fun HomeScreen(
                         Column {
                             Text("App files", style = MaterialTheme.typography.titleMedium)
                             Text("Folders under Android/data/…/files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item {
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clickable { onOpenApps() },
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Apps, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text("Installed apps", style = MaterialTheme.typography.titleMedium)
+                            Text("Sizes, back up APK / APK+ (base + splits), install", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

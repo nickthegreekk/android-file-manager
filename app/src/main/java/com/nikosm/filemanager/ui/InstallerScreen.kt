@@ -1,0 +1,200 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.nikosm.filemanager.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nikosm.filemanager.apps.ApkFileInfo
+import com.nikosm.filemanager.apps.InstallBus
+import com.nikosm.filemanager.apps.InstallEvent
+import com.nikosm.filemanager.apps.canInstallPackages
+import com.nikosm.filemanager.apps.installPrepared
+import com.nikosm.filemanager.apps.openInstallPermissionSettings
+import com.nikosm.filemanager.apps.prepareInstall
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.fs.FsPath
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Our own installer screen for an .apk or an .apks (base + splits) file. It prepares the files,
+ * asks for the "install unknown apps" permission if needed, then hands them to a PackageInstaller
+ * session. Android still shows its own final confirmation dialog — without root or being the
+ * installer of record that dialog cannot be skipped — and the result comes back here.
+ */
+@Composable
+fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fs = remember(storageId) { FsFactory.resolve(context, AppStore(context), storageId) }
+    var info by remember { mutableStateOf<ApkFileInfo?>(null) }
+    var prepareError by remember { mutableStateOf<String?>(null) }
+    var preparing by remember { mutableStateOf(true) }
+    var installing by remember { mutableStateOf(false) }
+    var allowed by remember { mutableStateOf(canInstallPackages(context)) }
+    val event by InstallBus.events.collectAsState()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) allowed = canInstallPackages(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(fs, path) {
+        InstallBus.post(null)
+        preparing = true
+        prepareError = null
+        try {
+            if (fs == null) throw IllegalStateException("Storage not available")
+            info = withContext(Dispatchers.IO) { prepareInstall(context, path.name) { fs.openRead(path) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            prepareError = e.message ?: "could not read the file"
+        } finally {
+            preparing = false
+        }
+    }
+
+    LaunchedEffect(event) {
+        if (event is InstallEvent.Finished) installing = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Install", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().padding(20.dp)) {
+            val current = info
+            val ev = event
+            when {
+                preparing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Reading ${path.name}…")
+                }
+                prepareError != null -> Text("Cannot read this file: $prepareError")
+                current != null -> {
+                    Text(
+                        current.label,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        listOfNotNull(
+                            current.packageName.takeIf { it.isNotEmpty() },
+                            current.versionName.takeIf { it.isNotEmpty() },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        if (current.apkCount == 1) "1 APK · ${formatBytes(current.totalBytes)}"
+                        else "base + ${current.apkCount - 1} split(s) · ${formatBytes(current.totalBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    when (ev) {
+                        is InstallEvent.Confirm -> Text("Confirm the installation in the Android dialog…")
+                        is InstallEvent.Finished -> if (ev.ok) {
+                            Text(
+                                "Installed ✓",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = onBack) { Text("Done") }
+                        } else {
+                            Text(
+                                "Installation failed" + (if (ev.message.isNotEmpty()) ": ${ev.message}" else ""),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        null -> {}
+                    }
+                    if (!allowed) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Android needs your permission before File Manager can install apps.")
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { openInstallPermissionSettings(context) }) { Text("Allow installs") }
+                    }
+                    if (ev !is InstallEvent.Finished || !ev.ok) {
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            enabled = allowed && !installing,
+                            onClick = {
+                                installing = true
+                                InstallBus.post(null)
+                                scope.launch {
+                                    try {
+                                        installPrepared(context, current)
+                                    } catch (e: Exception) {
+                                        installing = false
+                                        InstallBus.post(
+                                            InstallEvent.Finished(false, e.message ?: "could not start the install"),
+                                        )
+                                    }
+                                }
+                            },
+                        ) { Text(if (installing) "Installing…" else "Install") }
+                        if (installing) {
+                            Spacer(Modifier.height(8.dp))
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

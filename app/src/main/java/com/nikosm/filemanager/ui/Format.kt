@@ -32,6 +32,7 @@ fun isImage(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 fun isText(name: String): Boolean = extensionOf(name) in TEXT_EXTENSIONS
 fun isVideo(name: String): Boolean = extensionOf(name) in VIDEO_EXTENSIONS
 fun isPdf(name: String): Boolean = extensionOf(name) == "pdf"
+fun isApkPackage(name: String): Boolean = extensionOf(name) in setOf("apk", "apks")
 
 fun formatBytes(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
