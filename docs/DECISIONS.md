@@ -652,3 +652,24 @@ sync-test.txt was on the server with the same content.
   and FsException are real results and are never retried); `ensureDir` on SFTP goes through onSftp so
   it retries too. Verified: NAS → Home → Wi-Fi off/on → NAS lists the share again.
 - Release APK 1.0.1 (versionCode 3), FileManager-1.0.1-release.apk; core tests green.
+
+## 2026-12-14 — 12-channel (Atmos 7.1.4) PCM made playback fail; own downmix matrix (1.0.2)
+
+On the daily driver (HyperOS / Android 16, Redmi Note 13 Pro) the 12.12.12 S01E01 MKV failed with
+`ERROR_CODE_UNSPECIFIED: Unexpected runtime error`; logcat showed the cause:
+`java.lang.UnsupportedOperationException: Default constant power channel mixing coefficients for
+12->2 are not implemented.` That phone has a Dolby E-AC3 decoder (`c2.dolby.eac3.decoder`) which
+decodes the Atmos JOC track to **12-channel PCM** (7.1.4) — unlike the test Redmi, whose FFmpeg
+decoder gives 6 channels (5.1). Our StereoDownmixAudioProcessor called media3's
+`ChannelMixingMatrix.createForConstantPower(n, 2)`, which only implements n = 1..6.
+
+While checking the media3 source: its stereo coefficient tables are written "left row, right row"
+(output-major) but `getMixingCoefficient(input, output)` reads `input * outputCount + output`
+(row-major), so the 5.1/6→2 mix was transposed too (centre only on the left). Same in media3 main.
+
+Fix: `stereoDownmixMatrix(n)` in playback/AudioRenderersFactory.kt builds the raw row-major matrix
+itself (FL→L, FR→R, centre 0.7071 both, LFE 0.5 both, surrounds alternating 0.7071, heights 0.5;
+layouts 3,4,5,6,7,8 and 12 (7.1.4 = 7.1 + TFL TFR TBL TBR), unknown counts alternate channels).
+Verified on the daily driver with 1.0.2 (installed over adb — Install-via-USB is enabled now):
+the same episode plays — AudioTrack 48000 Hz / 2 ch active, frames changing, no playback error.
+Version 1.0.2 / code 4; APK FileManager-1.0.2-release.apk.
