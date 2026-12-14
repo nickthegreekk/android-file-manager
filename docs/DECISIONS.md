@@ -814,3 +814,19 @@ locations; do not build a release, test on the Redmi.
   Select, Add to home screen) with the top bar unchanged; Copy → Paste created hello (2).txt;
   Delete from the popup removed it; Select enters the selection toolbar and Back clears it.
   Version still 1.0.6 (no release APK built this time, per request).
+
+## 2026-12-14 — entry gestures: hold icon = multi-select, hold name = menu (debug only)
+
+User: "tapping and holding the file icon enables the multi selection, tapping on name enables the
+menu you wrote." Confirmed via ask_user: hold icon → multi-select (then taps toggle), hold name /
+text → the popup menu, plain tap anywhere still opens the file/folder.
+
+- `ListEntry` / `GridEntry` in BrowserScreen take `onLongSelect` and `onLongMenu` instead of one
+  onLongClick. Outer Row/Column is plain `clickable(onClick)`; the icon sits in a Box
+  (40 dp list / 48 dp grid) with `combinedClickable(onClick, onLongClick = onLongSelect)`; the
+  name (and in list also the details line) is `combinedClickable(onClick, onLongClick = onLongMenu)`.
+  Call sites: `onLongSelect = { if (selected.isEmpty()) selected = setOf(entry.path) else toggle(entry) }`,
+  `onLongMenu = { menuPath = entry.path }`.
+- Verified Redmi (debug b65, list + grid): hold icon → "1 selected" + selection toolbar; hold name
+  → popup (Open with, Share, Copy, Cut, Delete, Select, Add to home screen); plain tap on name
+  still opens hello.txt in the text editor. List layout restored afterwards. No release built.

@@ -531,7 +531,10 @@ fun BrowserScreen(
                                     selected = entry.path in selected,
                                     dimmed = entry.path in cutHere,
                                     onClick = { openEntry(entry) },
-                                    onLongClick = { menuPath = entry.path },
+                                    onLongSelect = {
+                                    if (selected.isEmpty()) selected = setOf(entry.path) else toggle(entry)
+                                },
+                                onLongMenu = { menuPath = entry.path },
                                 )
                                 EntryActionMenu(
                                     entry = entry,
@@ -557,7 +560,10 @@ fun BrowserScreen(
                                     selected = entry.path in selected,
                                     dimmed = entry.path in cutHere,
                                     onClick = { openEntry(entry) },
-                                    onLongClick = { menuPath = entry.path },
+                                    onLongSelect = {
+                                    if (selected.isEmpty()) selected = setOf(entry.path) else toggle(entry)
+                                },
+                                onLongMenu = { menuPath = entry.path },
                                 )
                                 EntryActionMenu(
                                     entry = entry,
@@ -674,24 +680,42 @@ private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ListEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ListEntry(
+    entry: FsStat,
+    selected: Boolean,
+    dimmed: Boolean = false,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .alpha(if (dimmed) 0.4f else 1f)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            fileIcon(entry.path.name, entry.isDirectory),
-            null,
-            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(28.dp),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        // Holding the icon starts multi-selection.
+        Box(
+            Modifier
+                .size(40.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                fileIcon(entry.path.name, entry.isDirectory),
+                null,
+                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        // Holding the name (and its details) opens the action menu.
+        Column(
+            Modifier.weight(1f).combinedClickable(onClick = onClick, onLongClick = onLongMenu),
+        ) {
             Text(entry.path.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (entry.isDirectory) "Folder · ${formatDate(entry.mtimeMillis)}"
@@ -707,7 +731,14 @@ private fun ListEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false,
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun GridEntry(
+    entry: FsStat,
+    selected: Boolean,
+    dimmed: Boolean = false,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
     Column(
         Modifier
             .padding(4.dp)
@@ -717,23 +748,36 @@ private fun GridEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false,
                 if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                 MaterialTheme.shapes.medium,
             )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .clickable(onClick = onClick)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            fileIcon(entry.path.name, entry.isDirectory),
-            null,
-            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(40.dp),
-        )
-        Spacer(Modifier.height(6.dp))
+        // Holding the icon starts multi-selection.
+        Box(
+            Modifier
+                .size(48.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                fileIcon(entry.path.name, entry.isDirectory),
+                null,
+                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        // Holding the name opens the action menu.
         Text(
             entry.path.name,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongMenu)
+                .padding(vertical = 4.dp),
         )
     }
 }
