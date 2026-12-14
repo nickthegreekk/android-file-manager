@@ -301,6 +301,17 @@ phone yet (no SFTP storage configured there).
   no need, the periodic run happened on its own.)
 - Note: the pair name became "NAS" because adb input text stops at a space — test artifact only.
 
+## 2026-12-14 — OTG verified (user test), filesystem support is the ROM's
+
+The user tested a USB OTG drive in the app: success. The phone's logcat shows the volume mounted
+through **ntfs-3g** (`/dev/block/vold/public:8,97`, label "Linux-Ventoy") — this LineageOS/Xiaomi
+kernel mounts NTFS; a Pixel only does exFAT/FAT32. So the filesystem list is not ours: the app
+just uses `LocalFs(volume.directory)` under Android's FUSE view, and whatever vold mounts works.
+Home now re-queries `FsFactory.removableVolumes()` on ON_RESUME (so a drive plugged in while the
+app is open appears when you come back) and the card shows the mount path
+(`Removable storage · /storage/XXXX-XXXX`) for confirmation. `RemovableVolume` gained a `path`
+field. Note: an unsupported filesystem never reaches the app (Android offers to format it).
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

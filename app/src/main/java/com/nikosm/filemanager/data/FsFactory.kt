@@ -55,7 +55,7 @@ object FsFactory {
         else -> null
     }
 
-    data class RemovableVolume(val id: String, val label: String)
+    data class RemovableVolume(val id: String, val label: String, val path: String = "")
 
     /** Mounted removable volumes (USB OTG, SD card), each usable as storage id "volume:<uuid>". */
     fun removableVolumes(context: Context): List<RemovableVolume> {
@@ -66,7 +66,7 @@ object FsFactory {
             val state = volume.state
             if (state != Environment.MEDIA_MOUNTED && state != Environment.MEDIA_MOUNTED_READ_ONLY) return@mapNotNull null
             val label = runCatching { volume.getDescription(context) }.getOrNull() ?: "Removable storage"
-            RemovableVolume("volume:$uuid", label)
+            RemovableVolume("volume:$uuid", label, volume.directory?.absolutePath ?: "")
         }
     }
 

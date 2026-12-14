@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
@@ -74,7 +78,16 @@ fun HomeScreen(
     val store = remember { AppStore(context) }
     var refresh by remember { mutableIntStateOf(0) }
     val storages = remember(refresh) { store.storages() }
-    val volumes = remember(refresh) { FsFactory.removableVolumes(context) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val volumes = remember(refresh, resumeTick) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
@@ -146,7 +159,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(16.dp))
                         Column {
                             Text(volume.label, style = MaterialTheme.typography.titleMedium)
-                            Text("Removable storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (volume.path.isNotEmpty()) "Removable storage · ${volume.path}" else "Removable storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
