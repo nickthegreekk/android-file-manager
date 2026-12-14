@@ -45,6 +45,16 @@ data class FsPath(val segments: List<String>) {
         return FsPath(out)
     }
 
+    /** This path placed under [parent]: [parent]'s segments followed by ours. */
+    fun under(parent: FsPath): FsPath = FsPath(parent.segments + segments)
+
+    /** This path relative to [ancestor], or null when it is not inside it. */
+    fun relativeTo(ancestor: FsPath): FsPath? {
+        if (segments.size < ancestor.segments.size) return null
+        if (segments.subList(0, ancestor.segments.size) != ancestor.segments) return null
+        return FsPath(segments.drop(ancestor.segments.size))
+    }
+
     override fun toString(): String = "/" + segments.joinToString("/")
 
     companion object {

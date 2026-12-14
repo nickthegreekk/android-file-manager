@@ -13,6 +13,8 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 
@@ -78,13 +80,38 @@ class LocalFs(private val root: Path) : Fs {
         stream
     }
 
-    override suspend fun openWrite(path: FsPath, append: Boolean): OutputStream = io(path) {
+    override suspend fun openWrite(path: FsPath, mode: WriteMode): OutputStream = io(path) {
         val target = path(path)
         target.parent?.let { Files.createDirectories(it) }
-        if (append) {
-            Files.newOutputStream(target, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
-        } else {
-            Files.newOutputStream(target, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
+        when (mode) {
+            WriteMode.Truncate -> Files.newOutputStream(
+                target,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE,
+            )
+
+            WriteMode.Append -> Files.newOutputStream(
+                target,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND,
+                StandardOpenOption.WRITE,
+            )
+
+            is WriteMode.Resume -> {
+                if (!Files.exists(target)) throw FsException.NotFound(path)
+                val channel = FileChannel.open(target, StandardOpenOption.WRITE)
+                val size = channel.size()
+                if (size < mode.offset) {
+                    channel.close()
+                    throw FsException.Other(
+                        path,
+                        IOException("cannot resume at ${mode.offset}: the file is only $size bytes"),
+                    )
+                }
+                channel.position(mode.offset)
+                Channels.newOutputStream(channel)
+            }
         }
     }
 

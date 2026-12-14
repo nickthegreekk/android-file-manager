@@ -104,4 +104,54 @@ class LocalFsTest {
         assertThrows(IllegalArgumentException::class.java) { FsPath.of("../etc/passwd") }
         assertThrows(IllegalArgumentException::class.java) { FsPath(listOf("..")) }
     }
+
+    @Test
+    fun `write modes truncate, append and start over where they say`(): Unit = runBlocking {
+        val fs = newFs()
+        val p = FsPath.of("m.txt")
+
+        fs.openWrite(p, WriteMode.Truncate).use { it.write("abc".toByteArray()) }
+        assertEquals("abc", String(fs.readAllBytes(p)))
+
+        fs.openWrite(p, WriteMode.Append).use { it.write("de".toByteArray()) }
+        assertEquals("abcde", String(fs.readAllBytes(p)))
+
+        fs.openWrite(p, WriteMode.Truncate).use { it.write("x".toByteArray()) }
+        assertEquals("x", String(fs.readAllBytes(p)))
+    }
+
+    @Test
+    fun `resume overwrites from the offset and keeps the prefix`(): Unit = runBlocking {
+        val fs = newFs()
+        val p = FsPath.of("r.bin")
+        fs.writeAllBytes(p, "0123456789".toByteArray())
+
+        fs.openWrite(p, WriteMode.Resume(4)).use { it.write("AB".toByteArray()) }
+
+        assertEquals("0123AB6789", String(fs.readAllBytes(p)))
+    }
+
+    @Test
+    fun `resume past the end of the file is refused`(): Unit = runBlocking {
+        val fs = newFs()
+        val p = FsPath.of("short.bin")
+        fs.writeAllBytes(p, "0123".toByteArray())
+
+        assertThrows(FsException.Other::class.java) {
+            runBlocking { fs.openWrite(p, WriteMode.Resume(10)).close() }
+        }
+    }
+
+    @Test
+    fun `listRecursive reaches every depth and honours the skip filter`(): Unit = runBlocking {
+        val fs = newFs()
+        fs.writeAllBytes(FsPath.of("a.txt"), ByteArray(0))
+        fs.writeAllBytes(FsPath.of("d/e/f.txt"), ByteArray(0))
+        fs.writeAllBytes(FsPath.of("d/skip.part"), ByteArray(0))
+
+        val walk = fs.listRecursive(FsPath.Root) { it.path.name.endsWith(".part") }
+
+        assertTrue(walk.isComplete)
+        assertEquals(listOf("/a.txt", "/d/e/f.txt"), walk.files.map { it.path.toString() })
+    }
 }

@@ -6,19 +6,23 @@ import com.hierynomus.mserref.NtStatus
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileAllInformation
 import com.hierynomus.msfscc.fileinformation.FileBasicInformation
+import com.hierynomus.msfscc.fileinformation.FileStandardInformation
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.share.DiskShare
+import com.hierynomus.smbj.share.File
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
+import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -146,10 +150,22 @@ class SmbFs(
         stream
     }
 
-    override suspend fun openWrite(path: FsPath, append: Boolean): OutputStream = onShare(path) {
-        val disposition =
-            if (append) SMB2CreateDisposition.FILE_OPEN_IF else SMB2CreateDisposition.FILE_OVERWRITE_IF
-        val file = openFile(
+    override suspend fun openWrite(path: FsPath, mode: WriteMode): OutputStream = onShare(path) {
+        val disposition = when (mode) {
+            WriteMode.Truncate -> SMB2CreateDisposition.FILE_OVERWRITE_IF
+            WriteMode.Append -> SMB2CreateDisposition.FILE_OPEN_IF
+            is WriteMode.Resume -> SMB2CreateDisposition.FILE_OPEN
+        }
+        if (mode is WriteMode.Resume) {
+            val size = getFileInformation(smbPath(path), FileStandardInformation::class.java).endOfFile
+            if (size < mode.offset) {
+                throw FsException.Other(
+                    path,
+                    IOException("cannot resume at ${mode.offset}: the file is only $size bytes"),
+                )
+            }
+        }
+        val handle = openFile(
             smbPath(path),
             setOf(AccessMask.GENERIC_WRITE, AccessMask.GENERIC_READ),
             null,
@@ -157,7 +173,11 @@ class SmbFs(
             disposition,
             null,
         )
-        file.getOutputStream(append)
+        when (mode) {
+            WriteMode.Truncate -> handle.getOutputStream(false)
+            WriteMode.Append -> handle.getOutputStream(true)
+            is WriteMode.Resume -> OffsetOutputStream(handle, mode.offset)
+        }
     }
 
     override suspend fun createDirectory(path: FsPath): Unit = onShare(path) {
@@ -216,5 +236,36 @@ class SmbFs(
             diskShare = null
             client = null
         }
+    }
+}
+
+/**
+ * Writes at an absolute offset, which is how a resumed transfer continues a file.
+ *
+ * smbj's own FileOutputStream only starts at 0 (or at the end, for append), but `File.write` takes
+ * an offset, so the bookkeeping is ours. `closeNoWait` is deliberate: every write is already
+ * acknowledged by the server, so waiting for the close response buys nothing.
+ */
+private class OffsetOutputStream(private val file: File, start: Long) : OutputStream() {
+
+    private var position = start
+    private var closed = false
+
+    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        var done = 0
+        while (done < len) {
+            val written = file.write(b, position + done, off + done, len - done)
+            if (written <= 0L) throw IOException("short write at ${position + done}")
+            done += written.toInt()
+        }
+        position += len
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        file.closeNoWait()
     }
 }

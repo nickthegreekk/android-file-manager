@@ -27,21 +27,37 @@ sealed class FsException(message: String, cause: Throwable? = null) : Exception(
         FsException("$path: ${cause.message ?: cause::class.simpleName}", cause)
 }
 
+/** How a write stream starts. */
+sealed interface WriteMode {
+    /** Create the file, or truncate it, then write from the beginning. */
+    data object Truncate : WriteMode
+
+    /** Create the file, or continue at its current end. */
+    data object Append : WriteMode
+
+    /**
+     * Continue an existing file at [offset] bytes — a resumed transfer. Never truncates, and fails
+     * if the file is missing or shorter than [offset]. This is what makes an interrupted copy
+     * resumable: the `.part` file's size *is* the offset.
+     */
+    data class Resume(val offset: Long) : WriteMode
+}
+
 /**
- * One filesystem. Implemented by a local directory, by an SMB share, and later by a SAF tree.
+ * One filesystem. Implemented by a local directory, by an SMB share, and later by a SAF tree and
+ * SFTP/FTP servers.
  *
- * Everything above this interface (browsers, viewers, the sync engine) is written once. Every
- * method may block; the backend hops to its own dispatcher internally, so any caller may invoke
- * them from any coroutine.
+ * Every method may block; each backend hops to its own dispatcher internally, so any caller may
+ * invoke them from any coroutine.
  *
  * The exception is the two stream factories: a returned [InputStream]/[OutputStream] belongs to the
  * caller, must be closed, and must be **used on an IO thread** — the backend is no longer dispatching
  * for it. On Android a socket read on the main thread throws NetworkOnMainThreadException, which is
  * exactly how the SMB backend's first device run failed. [readAllBytes]/[writeAllBytes] already hop
- * to IO, so whole-file work from any dispatcher is safe.
+ * to IO, and so does the sync engine's copy loop.
  */
 interface Fs {
-    /** Short scheme used in logs and in the UI: "file", "smb", "saf". */
+    /** Short scheme used in logs and in the UI: "file", "smb", "sftp". */
     val scheme: String
 
     suspend fun stat(path: FsPath): FsStat
@@ -49,10 +65,10 @@ interface Fs {
     /** Both files and directories, directories first, then case-insensitive by name. */
     suspend fun list(path: FsPath): List<FsStat>
 
-    /** A stream starting at [offset] — the resume point for interrupted transfers. */
+    /** A stream starting at [offset] — the read half of a resumed transfer. */
     suspend fun openRead(path: FsPath, offset: Long = 0L): InputStream
 
-    suspend fun openWrite(path: FsPath, append: Boolean = false): OutputStream
+    suspend fun openWrite(path: FsPath, mode: WriteMode = WriteMode.Truncate): OutputStream
 
     suspend fun createDirectory(path: FsPath)
 
@@ -63,10 +79,52 @@ interface Fs {
     suspend fun setMtime(path: FsPath, mtimeMillis: Long)
 }
 
+/**
+ * What a recursive listing found, and — just as important — what it could not read.
+ *
+ * A listing gap must never be mistaken for an empty directory: the sync engine treats any failure as
+ * "do not delete anything on the strength of this run" (see SyncExecutor).
+ */
+data class WalkResult(val files: List<FsStat>, val failures: List<Failure>) {
+
+    data class Failure(val path: FsPath, val error: FsException)
+
+    val isComplete: Boolean get() = failures.isEmpty()
+}
+
+/**
+ * Every file at or below [root], directories excluded, sorted by path for a stable order.
+ *
+ * Unreadable directories are reported in [WalkResult.failures] instead of aborting the walk, and
+ * `CancellationException` still propagates — cancellation is not a filesystem error.
+ */
+suspend fun Fs.listRecursive(root: FsPath, skip: (FsStat) -> Boolean = { false }): WalkResult {
+    val files = ArrayList<FsStat>()
+    val failures = ArrayList<WalkResult.Failure>()
+    val pending = ArrayDeque<FsPath>()
+    pending.addLast(root)
+
+    while (pending.isNotEmpty()) {
+        val directory = pending.removeLast()
+        var listed: List<FsStat>? = null
+        try {
+            listed = list(directory)
+        } catch (e: FsException) {
+            failures += WalkResult.Failure(directory, e)
+        }
+        val children = listed ?: continue
+        for (child in children) {
+            if (skip(child)) continue
+            if (child.isDirectory) pending.addLast(child.path) else files += child
+        }
+    }
+    return WalkResult(files.sortedBy { it.path.toString() }, failures)
+}
+
 suspend fun Fs.readAllBytes(path: FsPath): ByteArray = withContext(Dispatchers.IO) {
     openRead(path).use { it.readBytes() }
 }
 
 suspend fun Fs.writeAllBytes(path: FsPath, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
-    openWrite(path).use { it.write(bytes) }
+    openWrite(path, WriteMode.Truncate).use { it.write(bytes) }
 }

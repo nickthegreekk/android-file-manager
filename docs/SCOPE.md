@@ -44,17 +44,20 @@ other apps' "Open with" lands here) · USB OTG browsing.
 
 ## Milestones, in build order
 
-1. **Sync core, no UI.** `SyncExecutor` that turns `SyncPlanner` output into transfers with
+1. ~~**Sync core, no UI.**~~ **DONE 2026-12-14** — `SyncExecutor` that turns `SyncPlanner` output into transfers with
    `.part`+rename and offset resume; `SyncIndex` interface with an in-memory implementation; runner
    picks up pairs. Tested JVM-only: `LocalFs` ⇄ `LocalFs`, then `LocalFs` ⇄ in-memory fake SMB.
-2. **`Fs` gets offset writes.** `openWrite(path, offset)` — `LocalFs` via `SeekableByteChannel`,
+2. ~~**`Fs` gets offset writes.**~~ **DONE 2026-12-14** — `openWrite(path, offset)` — `LocalFs` via `SeekableByteChannel`,
    `SmbFs` via `File.write(buffer, offset)`. Without this, resume is a lie.
 3. **Pair persistence + real device run.** Index in Room (KSP); one real pair
    `/sdcard/…/test ⇄ hdd320/filemanager-test`; interrupt a 200 MB transfer mid-flight, kill the app,
    resume, verify by hash on both sides.
 4. **SFTP backend** (sshj), dropped straight into the same sync path.
-5. **Browser UI.** Compose: multiple storages, list/grid, sort, search, multi-select operations,
-   gesture-driven, predictive back. This is where "elegant" is either true or not.
+5. **Browser UI.** Compose with **Material 3 Expressive** — the current Material look, motion
+   included, not a 2019 list with rounded corners. Multiple storages, list/grid, sort, search,
+   multi-select operations, gesture-driven, predictive back. This is where "elegant" is either true
+   or not, and it is deliberately after the sync engine, because a beautiful screen that silently
+   loses a file is worse than an ugly one that does not.
 6. **Viewers** (text, PDF, image, media).
 7. **Archives, SAF picker, USB OTG.**
 8. **FTP backend** last: easiest to add, least likely to be used.

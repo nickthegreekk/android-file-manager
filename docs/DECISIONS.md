@@ -39,6 +39,37 @@ back through). Unverified against a real Samba until a share is attached; if it 
 server ignores it, the sync engine's cheap (size, mtime) change detector needs a per-share "mtime
 is unreliable" flag.
 
+## 2026-12-14 — sync engine (milestones 1–2)
+
+**`WriteMode` replaced `openWrite(path, append)`**: `Truncate` / `Append` / `Resume(offset)`. A
+boolean could not express "continue this file at byte 31 457", and resume is not append — append
+means "whatever the end is now", resume means "the offset I measured". Cost: an interface change
+across every backend, paid once, now, while there are three.
+
+**The `.part` file is the journal.** A transfer writes `<name>.part` beside its target, then renames
+it into place. If the process dies, the leftover `.part`'s *size* is the resume offset: no separate
+journal file to fall out of sync with reality, and the target is never half-written. Verified by a
+test that pre-seeds a 20 000-byte `.part` and asserts the engine read only the missing 30 000 bytes.
+
+**A listing gap aborts the run.** `Fs.listRecursive` returns `WalkResult(files, failures)` instead of
+throwing, and the executor refuses to start when either side has a failure. Rationale: an unreadable
+directory that is silently treated as empty is indistinguishable from "everything inside was
+deleted", and with deletes enabled that is how a sync engine eats a folder. A test delegates an
+`Fs` that throws `AccessDenied` on one directory and asserts nothing on the server was touched.
+
+**Conflicts keep both files on both sides.** The server's version is renamed to
+`name (conflict <epoch>).ext`, the local version takes the canonical name, and the kept copy is
+brought down — so both sides end up holding both versions and the next run plans nothing. Tested,
+including the convergence assertion. Cost: two transfers per conflict instead of one; a conflict is
+rare and being able to say "nothing was lost" is worth it.
+
+**Per-file failures do not stop the run**; they land in `SyncReport.failures` and the remaining
+actions still execute. Only the listing gap aborts, because only that one is ambiguous.
+
+**`SyncIndex` is an interface with no storage opinion.** In-memory implementation for tests; SQLite
+lands with the persistence milestone. `fileId` is already carried through for rename detection, but
+the planner does not consume it yet.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*
