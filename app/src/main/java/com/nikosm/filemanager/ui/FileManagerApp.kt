@@ -10,7 +10,8 @@ import androidx.navigation.navArgument
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
 
-const val LOCAL_STORAGE_ID = "local"
+const val LOCAL_STORAGE_ID = "local"      // shared storage root (needs all-files access)
+const val APP_FILES_ID = "appfiles"        // the app's own external files dir
 
 /** Path in the route as base64url, so folder names with '/', '%', '?' or spaces cannot break it. */
 private fun encodePath(path: FsPath): String =
@@ -44,11 +45,11 @@ fun FileManagerApp() {
             composable(
                 route = "browse?storage={storage}&path={path}",
                 arguments = listOf(
-                    navArgument("storage") { type = NavType.StringType; defaultValue = LOCAL_STORAGE_ID },
+                    navArgument("storage") { type = NavType.StringType; defaultValue = APP_FILES_ID },
                     navArgument("path") { type = NavType.StringType; defaultValue = "" },
                 ),
             ) { entry ->
-                val storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID
+                val storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID
                 val path = decodePath(entry.arguments?.getString("path"))
                 BrowserScreen(
                     storageId = storageId,
@@ -58,6 +59,48 @@ fun FileManagerApp() {
                     },
                     onExit = { nav.popBackStack() },
                     onPlay = { file -> nav.navigate("play?storage=$storageId&path=${encodePath(file)}") },
+                    onOpenImage = { file -> nav.navigate("image?storage=$storageId&path=${encodePath(file)}") },
+                    onOpenText = { file -> nav.navigate("text?storage=$storageId&path=${encodePath(file)}") },
+                    onOpenPdf = { file -> nav.navigate("pdf?storage=$storageId&path=${encodePath(file)}") },
+                )
+            }
+            composable(
+                route = "image?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                ImageViewerScreen(
+                    storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                route = "text?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                TextEditorScreen(
+                    storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                route = "pdf?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                PdfViewerScreen(
+                    storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(

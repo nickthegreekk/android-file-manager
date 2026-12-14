@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
@@ -98,18 +102,28 @@ fun BrowserScreen(
     onNavigate: (FsPath) -> Unit,
     onExit: () -> Unit,
     onPlay: (FsPath) -> Unit,
+    onOpenImage: (FsPath) -> Unit,
+    onOpenText: (FsPath) -> Unit,
+    onOpenPdf: (FsPath) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
-    val isLocal = storageId == LOCAL_STORAGE_ID
-    val storage = remember(storageId) { if (isLocal) null else store.storage(storageId) }
-    val fs: Fs? = remember(storageId) {
-        when {
-            isLocal -> FsFactory.localRoot(context)
-            storage != null -> FsSessions.get(store, storage)
-            else -> null
+    val isSharedStorage = storageId == FsFactory.STORAGE_LOCAL
+    var granted by remember { mutableStateOf(FsFactory.hasSharedAccess()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = FsFactory.hasSharedAccess()
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val needsPermission = isSharedStorage && !granted
+    val storage = remember(storageId) {
+        if (storageId == FsFactory.STORAGE_LOCAL || storageId == FsFactory.STORAGE_APP_FILES) null else store.storage(storageId)
+    }
+    val rootLabel = storage?.name ?: if (isSharedStorage) "Internal storage" else "App files"
+    val fs: Fs? = remember(storageId, granted) { FsFactory.resolve(context, store, storageId) }
 
     var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -126,7 +140,13 @@ fun BrowserScreen(
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(fs, path, reload) {
+    LaunchedEffect(fs, path, reload, needsPermission) {
+        if (needsPermission) {
+            entries = emptyList()
+            error = null
+            loading = false
+            return@LaunchedEffect
+        }
         if (fs == null) {
             loading = false
             error = "Storage not found"
@@ -166,10 +186,15 @@ fun BrowserScreen(
         }
         if (entry.isDirectory) {
             onNavigate(entry.path)
-        } else if (isMedia(entry.path.name)) {
-            onPlay(entry.path)
         } else {
-            scope.launch { snack.showSnackbar("No viewer for .${extensionOf(entry.path.name)} yet") }
+            val name = entry.path.name
+            when {
+                isMedia(name) -> onPlay(entry.path)
+                isImage(name) -> onOpenImage(entry.path)
+                isText(name) -> onOpenText(entry.path)
+                isPdf(name) -> onOpenPdf(entry.path)
+                else -> scope.launch { snack.showSnackbar("No viewer for .${extensionOf(name)} yet") }
+            }
         }
     }
 
@@ -184,7 +209,7 @@ fun BrowserScreen(
                         Text("${selected.size} selected")
                     } else {
                         Text(
-                            if (path.isRoot) (storage?.name ?: "App files") else path.name,
+                            if (path.isRoot) rootLabel else path.name,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -246,7 +271,7 @@ fun BrowserScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Breadcrumbs(path, storage?.name ?: "App files", onNavigate)
+            Breadcrumbs(path, rootLabel, onNavigate)
             if (searchOpen) {
                 OutlinedTextField(
                     query,
@@ -258,6 +283,7 @@ fun BrowserScreen(
             }
             Box(Modifier.fillMaxSize()) {
                 when {
+                    needsPermission -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
                     loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     error != null -> Column(
                         Modifier.align(Alignment.Center).padding(24.dp),
@@ -461,5 +487,25 @@ private fun GridEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onL
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Shown instead of the folder listing when shared storage has not been granted yet. */
+@Composable
+private fun PermissionPanel(onGrant: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("All-files access needed", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "To browse and edit folders like DCIM, Download and Documents, allow \"All files access\" for this app in the screen that opens next.",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onGrant) { Text("Open settings") }
     }
 }

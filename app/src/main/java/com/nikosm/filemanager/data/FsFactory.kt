@@ -1,6 +1,10 @@
 package com.nikosm.filemanager.data
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.LocalFs
 import com.nikosm.filemanager.sftp.SftpFs
@@ -30,6 +34,37 @@ object FsFactory {
 
     fun localRoot(context: Context): LocalFs =
         LocalFs(context.getExternalFilesDir(null)!!.toPath())
+
+    const val STORAGE_LOCAL = "local"
+    const val STORAGE_APP_FILES = "appfiles"
+
+    /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
+    fun hasSharedAccess(): Boolean = Environment.isExternalStorageManager()
+
+    /** Resolves a route's storage id to an [Fs]: app files, shared storage, or a configured server. */
+    fun resolve(context: Context, store: AppStore, storageId: String): Fs? = when (storageId) {
+        STORAGE_APP_FILES -> localRoot(context)
+        STORAGE_LOCAL -> if (hasSharedAccess()) LocalFs(Environment.getExternalStorageDirectory().toPath()) else null
+        else -> store.storage(storageId)?.let { FsSessions.get(store, it) }
+    }
+
+    /** Opens the system "All files access" page for this app, with a fallback to the list page. */
+    fun openAllFilesSettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
 
     fun close(fs: Fs?) {
         (fs as? Closeable)?.let { runCatching { it.close() } }

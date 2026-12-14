@@ -58,7 +58,7 @@ other apps' "Open with" lands here) · USB OTG browsing.
    multi-select operations, gesture-driven, predictive back. This is where "elegant" is either true
    or not, and it is deliberately after the sync engine, because a beautiful screen that silently
    loses a file is worse than an ugly one that does not.
-6. **Viewers** (text, PDF, image, media).
+6. ~~**Viewers**~~ **DONE 2026-12-14** — text editor (atomic save), PDF (`PdfRenderer` over a cache copy), image (pinch-zoom), media (`PlayerView` + `FsDataSource`). Background playback (`MediaSessionService`) still open.
 7. **Archives, SAF picker, USB OTG.**
 8. **FTP backend** last: easiest to add, least likely to be used.
 

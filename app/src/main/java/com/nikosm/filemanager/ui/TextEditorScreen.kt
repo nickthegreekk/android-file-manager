@@ -1,0 +1,166 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.nikosm.filemanager.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.fs.WriteMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val MAX_EDIT_BYTES = 2L * 1024 * 1024
+
+/**
+ * Plain-text editor over any [Fs]. Save writes the new text to `name.part` and renames it over the
+ * original — the same atomic commit the sync engine uses, so a killed process never leaves a
+ * half-written file. Files over 2 MB are refused rather than freezing the UI.
+ */
+@Composable
+fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { AppStore(context) }
+    val fs = remember(storageId) { FsFactory.resolve(context, store, storageId) }
+    val scope = rememberCoroutineScope()
+    val snack = remember { SnackbarHostState() }
+
+    var text by remember { mutableStateOf("") }
+    var original by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var size by remember { mutableLongStateOf(0L) }
+    val dirty = text != original
+
+    LaunchedEffect(fs, path) {
+        if (fs == null) {
+            error = "Storage not available"
+            loading = false
+            return@LaunchedEffect
+        }
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                val stat = fs.stat(path)
+                if (stat.size > MAX_EDIT_BYTES) null else fs.openRead(path).use { it.readBytes() }
+            }
+            if (loaded == null) {
+                error = "Too large to edit here (limit 2 MB)"
+            } else {
+                text = loaded.toString(Charsets.UTF_8)
+                original = text
+                size = loaded.size.toLong()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: "cannot read file"
+        } finally {
+            loading = false
+        }
+    }
+
+    fun save() {
+        val f = fs ?: return
+        val content = text
+        saving = true
+        scope.launch {
+            try {
+                val newSize = withContext(Dispatchers.IO) {
+                    val bytes = content.toByteArray(Charsets.UTF_8)
+                    val part = (path.parent ?: FsPath.Root).child(path.name + ".part")
+                    f.openWrite(part, WriteMode.Truncate).use { it.write(bytes) }
+                    f.rename(part, path, replace = true)
+                    bytes.size.toLong()
+                }
+                size = newSize
+                original = content
+                snack.showSnackbar("Saved ${formatBytes(newSize)}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                snack.showSnackbar("Could not save: ${e.message ?: e::class.simpleName}")
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        path.name + (if (dirty) " •" else "") + if (size > 0) "  (${formatBytes(size)})" else "",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    TextButton(onClick = { save() }, enabled = dirty && !saving) {
+                        Text(if (saving) "Saving…" else "Save")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            when {
+                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                error != null -> Text(
+                    error ?: "",
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                else -> BasicTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                )
+            }
+        }
+    }
+}

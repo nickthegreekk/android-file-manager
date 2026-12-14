@@ -55,15 +55,7 @@ import com.nikosm.filemanager.playback.FsDataSourceFactory
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
-    val isLocal = storageId == LOCAL_STORAGE_ID
-    val storage = remember(storageId) { if (isLocal) null else store.storage(storageId) }
-    val fs: Fs? = remember(storageId) {
-        when {
-            isLocal -> FsFactory.localRoot(context)
-            storage != null -> FsSessions.get(store, storage)
-            else -> null
-        }
-    }
+    val fs: Fs? = remember(storageId) { FsFactory.resolve(context, store, storageId) }
 
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }

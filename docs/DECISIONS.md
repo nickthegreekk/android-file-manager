@@ -180,6 +180,29 @@ report. No background scheduling yet (WorkManager is a later milestone, as scope
 archives, SAF DocumentsProvider, USB OTG, FTP. SFTP browsing/playing is wired (FsFactory chooses by
 kind) but only exercised in JVM tests so far.
 
+## 2026-12-14 — viewers and real device storage (milestone 6)
+
+**`MANAGE_EXTERNAL_STORAGE`** is declared for the shared-storage browser (Play requires the
+declaration in the listing). `FsFactory.resolve()` maps route storage ids: `local` = shared storage
+root (needs `Environment.isExternalStorageManager()`), `appfiles` = app external files dir, anything
+else = a configured server. The browser shows a permission panel when shared access is missing and
+re-checks on `ON_RESUME` after the user returns from Settings.
+
+**Image viewer** (`ImageViewerScreen`): BitmapFactory with inSampleSize to 2048 px max,
+pinch-zoom/pan via `detectTransformGestures`, works from any `Fs` (local, SMB, SFTP).
+
+**Text editor** (`TextEditorScreen`): UTF-8 read (refuses >2 MB), Save writes `name.part` then
+renames over the original — same atomic commit as sync — so a kill never leaves a half-written file.
+Missing: encoding detection (non-UTF-8 shows replacement chars) and unsaved-changes prompt on back.
+
+**PDF viewer** (`PdfViewerScreen`): platform `PdfRenderer` (no AGPL library). PdfRenderer needs a
+seekable fd, so the document is copied once to app cache, rendered page by page in a LazyColumn,
+and the cache copy is deleted on dispose. No zoom yet.
+
+**Verified on the phone**: shared storage listed (DCIM, Download, Documents…), image and PDF opened
+without crash, text editor loaded `hello.txt` (32 B), typed text shown as dirty (•), Save → 39 B,
+file on disk contains the edit.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*
