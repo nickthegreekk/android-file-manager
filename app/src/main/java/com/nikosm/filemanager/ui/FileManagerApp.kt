@@ -77,6 +77,10 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onAddPair = { nav.navigate("addPair") },
                     onOpenApps = { nav.navigate("apps") },
                     onEditStorage = { id -> nav.navigate("addStorage?edit=$id") },
+                    onOpenBookmark = { bookmark ->
+                        tabs.open(bookmark.storageId, bookmark.path)
+                        nav.navigate("browse")
+                    },
                 )
             }
             composable(

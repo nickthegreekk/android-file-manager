@@ -783,3 +783,34 @@ incl. Quick Share/Telegram/VLC/Bluetooth/File Manager +); NAS filemanager-test v
 SMB) → Share → chooser; cache/share/video.mp4 = 2,013,992 B; picking a target (TikTok composer)
 loaded the shared video from the content URI, Back went straight back to the app. Version 1.0.6 / code 8;
 FileManager-1.0.6-release.apk (1.0.5 APK removed).
+
+## 2026-12-14 — per-entry popup menu, compact Home bar, folder bookmarks (debug only, no release)
+
+User: move the file options into a popup on the file (copy/cut/delete/share) leaving the top bar for
+sort/view; fix the huge empty space above the files on Home; add bookmarks for folders/network
+locations; do not build a release, test on the Redmi.
+
+- `ui/BrowserScreen.kt`: long-press on an entry no longer enters selection mode; it opens
+  `EntryActionMenu` (DropdownMenu anchored to the row/cell, list and grid): Open with (files),
+  Share (files), Copy, Cut, Delete, then a divider, Select, Add to home screen. Share/Copy/Cut now
+  have local helpers (`shareChosen`, `copyChosen(chosen, cut)`, `openWithEntry`, `addHomeEntry`).
+  The top bar only becomes the selection toolbar through "Select" (multi-select kept for bulk
+  actions, unchanged toolbar). Delete uses `pendingDelete: List<FsPath>?` (from the menu: one path;
+  from selection: all); dialog and loop unchanged otherwise.
+- `ui/HomeScreen.kt`: LargeTopAppBar → TopAppBar ("Files") — the expanded large bar was the huge
+  empty gap above "On this device" (content moved up ~240 px on the Redmi). New "Bookmarks" section
+  before "Storages": card per bookmark (Bookmark icon, name, "location:path", trash button), hint
+  when empty. Tapping calls `onOpenBookmark` → `tabs.open(storageId, path)` + navigate("browse").
+- Bookmarks are stored in `app.db` (DB version 3, table `bookmark(id, name, storage_id, path)` with
+  path as `FsPath.toString()` i.e. "/a/b"); `Bookmark` model in Models.kt; AppStore
+  bookmarks()/addBookmark()/deleteBookmark(); deleteStorage also removes its bookmarks.
+  In the browser the ⋮ (Sort) menu gained "Bookmark this folder" / "Remove bookmark" for the
+  current tab's storage+path (name = folder name, or the storage name at root).
+- Verified on test Redmi (debug b64, no release built): Home title compact, Bookmarks section with
+  hint; Download bookmarked from ⋮ (snackbar "Bookmarked this folder"), shows on Home as
+  "Download · Internal storage:/Download"; tapping opens Download; NAS filemanager-test bookmarked
+  too (NAS:/filemanager-test) and opens it; Remove bookmark on Home works; bookmark survives
+  force-stop/relaunch; long-press hello.txt shows the popup (Open with, Share, Copy, Cut, Delete,
+  Select, Add to home screen) with the top bar unchanged; Copy → Paste created hello (2).txt;
+  Delete from the popup removed it; Select enters the selection toolbar and Back clears it.
+  Version still 1.0.6 (no release APK built this time, per request).

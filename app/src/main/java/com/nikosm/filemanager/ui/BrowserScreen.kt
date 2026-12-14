@@ -159,7 +159,9 @@ fun BrowserScreen(
     var ascending by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(setOf<FsPath>()) }
     var newFolderOpen by remember { mutableStateOf(false) }
-    var deleteOpen by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
+    var menuPath by remember { mutableStateOf<FsPath?>(null) }
+    var bookmarksTick by remember { mutableIntStateOf(0) }
     val showHidden by Prefs.showHidden.collectAsState()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -253,6 +255,54 @@ fun BrowserScreen(
         }
     }
 
+    val bookmarkHere = remember(storageId, path, bookmarksTick) {
+        store.bookmarks().firstOrNull { it.storageId == storageId && it.path == path }
+    }
+
+    fun copyChosen(chosen: List<FsStat>, cut: Boolean) {
+        val picked = chosen.map { ClipEntry(storageId, it.path) }
+        if (picked.isEmpty()) return
+        FileClipboard.put(picked, cut = cut)
+        selected = emptySet()
+        scope.launch {
+            snack.showSnackbar(
+                if (cut) "Cut ${picked.size} item(s) — switch tab and Paste to move"
+                else "Copied ${picked.size} item(s) — switch tab and Paste",
+            )
+        }
+    }
+
+    fun shareChosen(chosen: List<FsStat>) {
+        val files = chosen.filter { !it.isDirectory }.map { it.path }
+        val skipped = chosen.size - files.size
+        if (files.isEmpty()) {
+            scope.launch { snack.showSnackbar("Folders cannot be shared") }
+            return
+        }
+        if (skipped > 0) {
+            scope.launch { snack.showSnackbar("$skipped folder(s) skipped — only files can be shared") }
+        }
+        scope.launch {
+            launchShare(context, storageId, files).onFailure { e ->
+                snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    fun openWithEntry(entry: FsStat) {
+        scope.launch {
+            launchOpenWith(context, storageId, entry.path).onFailure { e ->
+                snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    fun addHomeEntry(entry: FsStat) {
+        if (!pinFileShortcut(context, storageId, entry.path)) {
+            scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+        }
+    }
+
     // System Back: leave selection, then climb one folder, and only at the storage root leave
     // the browser for Home.
     BackHandler {
@@ -299,55 +349,13 @@ fun BrowserScreen(
                 },
                 actions = {
                     if (selected.isNotEmpty()) {
+                        val chosen = entries.filter { it.path in selected }
                         val single = selected.size == 1
-                        IconButton(onClick = {
-                            val chosen = entries.filter { it.path in selected }
-                            val files = chosen.filter { !it.isDirectory }.map { it.path }
-                            selected = emptySet()
-                            if (files.isEmpty()) {
-                                scope.launch { snack.showSnackbar("Folders cannot be shared") }
-                            } else {
-                                val skipped = chosen.size - files.size
-                                if (skipped > 0) {
-                                    scope.launch {
-                                        snack.showSnackbar("$skipped folder(s) skipped — only files can be shared")
-                                    }
-                                }
-                                scope.launch {
-                                    launchShare(context, storageId, files).onFailure { e ->
-                                        snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
-                                    }
-                                }
-                            }
-                        }) { Icon(Icons.Filled.Share, "Share") }
-                        IconButton(onClick = {
-                            val picked = entries
-                                .filter { it.path in selected }
-                                .map { ClipEntry(storageId, it.path) }
-                            if (picked.isNotEmpty()) {
-                                FileClipboard.put(picked)
-                                selected = emptySet()
-                                scope.launch {
-                                    snack.showSnackbar("Copied ${picked.size} item(s) — switch tab and Paste")
-                                }
-                            }
-                        }) { Icon(Icons.Filled.ContentCopy, "Copy") }
-                        IconButton(onClick = {
-                            val picked = entries
-                                .filter { it.path in selected }
-                                .map { ClipEntry(storageId, it.path) }
-                            if (picked.isNotEmpty()) {
-                                FileClipboard.put(picked, cut = true)
-                                selected = emptySet()
-                                scope.launch {
-                                    snack.showSnackbar("Cut ${picked.size} item(s) — switch tab and Paste to move")
-                                }
-                            }
-                        }) { Icon(Icons.Filled.ContentCut, "Cut") }
-                        IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                        IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, "Share") }
+                        IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
+                        IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
+                        IconButton({ pendingDelete = selected.toList() }) { Icon(Icons.Filled.Delete, "Delete") }
                         if (single) {
-                            // With Share added there is no room for two more icons; the single-item
-                            // extras live in an overflow menu.
                             var more by remember { mutableStateOf(false) }
                             Box {
                                 IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, "More") }
@@ -356,24 +364,14 @@ fun BrowserScreen(
                                         text = { Text("Open with") },
                                         onClick = {
                                             more = false
-                                            val entry = entries.firstOrNull { it.path in selected && !it.isDirectory }
-                                            if (entry != null) {
-                                                scope.launch {
-                                                    launchOpenWith(context, storageId, entry.path).onFailure { e ->
-                                                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
-                                                    }
-                                                }
-                                            }
+                                            chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
                                         },
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Add to home screen") },
                                         onClick = {
                                             more = false
-                                            val entry = entries.firstOrNull { it.path in selected }
-                                            if (entry != null && !pinFileShortcut(context, storageId, entry.path)) {
-                                                scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
-                                            }
+                                            chosen.firstOrNull()?.let { addHomeEntry(it) }
                                         },
                                     )
                                 }
@@ -421,6 +419,23 @@ fun BrowserScreen(
                                 text = { Text("Show hidden files") },
                                 trailingIcon = { if (showHidden) Icon(Icons.Filled.Check, "On") },
                                 onClick = { Prefs.setShowHidden(context, !showHidden) },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(if (bookmarkHere != null) "Remove bookmark" else "Bookmark this folder") },
+                                onClick = {
+                                    menu = false
+                                    val had = bookmarkHere
+                                    if (had != null) {
+                                        store.deleteBookmark(had.id)
+                                    } else {
+                                        store.addBookmark(if (path.isRoot) rootLabel else path.name, storageId, path)
+                                    }
+                                    bookmarksTick++
+                                    scope.launch {
+                                        snack.showSnackbar(if (had != null) "Bookmark removed" else "Bookmarked this folder")
+                                    }
+                                },
                             )
                         }
                         IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
@@ -510,25 +525,53 @@ fun BrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(shown, key = { it.path.toString() }) { entry ->
-                            GridEntry(
-                                entry = entry,
-                                selected = entry.path in selected,
-                                dimmed = entry.path in cutHere,
-                                onClick = { openEntry(entry) },
-                                onLongClick = { toggle(entry) },
-                            )
+                            Box {
+                                GridEntry(
+                                    entry = entry,
+                                    selected = entry.path in selected,
+                                    dimmed = entry.path in cutHere,
+                                    onClick = { openEntry(entry) },
+                                    onLongClick = { menuPath = entry.path },
+                                )
+                                EntryActionMenu(
+                                    entry = entry,
+                                    expanded = menuPath == entry.path,
+                                    onDismiss = { if (menuPath == entry.path) menuPath = null },
+                                    onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onShare = { menuPath = null; shareChosen(listOf(entry)) },
+                                    onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
+                                    onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
+                                    onSelect = { menuPath = null; selected = setOf(entry.path) },
+                                    onAddHome = { menuPath = null; addHomeEntry(entry) },
+                                )
+                            }
                         }
                     }
 
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(shown, key = { it.path.toString() }) { entry ->
-                            ListEntry(
-                                entry = entry,
-                                selected = entry.path in selected,
-                                dimmed = entry.path in cutHere,
-                                onClick = { openEntry(entry) },
-                                onLongClick = { toggle(entry) },
-                            )
+                            Box {
+                                ListEntry(
+                                    entry = entry,
+                                    selected = entry.path in selected,
+                                    dimmed = entry.path in cutHere,
+                                    onClick = { openEntry(entry) },
+                                    onLongClick = { menuPath = entry.path },
+                                )
+                                EntryActionMenu(
+                                    entry = entry,
+                                    expanded = menuPath == entry.path,
+                                    onDismiss = { if (menuPath == entry.path) menuPath = null },
+                                    onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onShare = { menuPath = null; shareChosen(listOf(entry)) },
+                                    onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
+                                    onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
+                                    onSelect = { menuPath = null; selected = setOf(entry.path) },
+                                    onAddHome = { menuPath = null; addHomeEntry(entry) },
+                                )
+                            }
                         }
                     }
                 }
@@ -570,15 +613,14 @@ fun BrowserScreen(
         )
     }
 
-    if (deleteOpen) {
+    pendingDelete?.let { targets ->
         AlertDialog(
-            onDismissRequest = { deleteOpen = false },
-            title = { Text("Delete ${selected.size} item${if (selected.size == 1) "" else "s"}?") },
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete ${targets.size} item${if (targets.size == 1) "" else "s"}?") },
             text = { Text("Folders are deleted with everything inside them. This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    deleteOpen = false
-                    val targets = selected
+                    pendingDelete = null
                     selected = emptySet()
                     scope.launch {
                         var failures = 0
@@ -597,7 +639,7 @@ fun BrowserScreen(
                     }
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton({ deleteOpen = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
         )
     }
 }
@@ -692,6 +734,67 @@ private fun GridEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Long-press menu for one entry: Open with / Share / Copy / Cut / Delete live here, so the top bar
+ * keeps the folder controls (search, layout, sort, refresh) instead of turning into a selection
+ * toolbar. "Select" enters the multi-item selection mode for bulk actions.
+ */
+@Composable
+private fun EntryActionMenu(
+    entry: FsStat,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onOpenWith: () -> Unit,
+    onShare: () -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onDelete: () -> Unit,
+    onSelect: () -> Unit,
+    onAddHome: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (!entry.isDirectory) {
+            DropdownMenuItem(
+                text = { Text("Open with") },
+                leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
+                onClick = onOpenWith,
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("Share") },
+            leadingIcon = { Icon(Icons.Filled.Share, null) },
+            enabled = !entry.isDirectory,
+            onClick = onShare,
+        )
+        DropdownMenuItem(
+            text = { Text("Copy") },
+            leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+            onClick = onCopy,
+        )
+        DropdownMenuItem(
+            text = { Text("Cut") },
+            leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
+            onClick = onCut,
+        )
+        DropdownMenuItem(
+            text = { Text("Delete") },
+            leadingIcon = { Icon(Icons.Filled.Delete, null) },
+            onClick = onDelete,
+        )
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text("Select") },
+            leadingIcon = { Icon(Icons.Filled.Check, null) },
+            onClick = onSelect,
+        )
+        DropdownMenuItem(
+            text = { Text("Add to home screen") },
+            leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
+            onClick = onAddHome,
         )
     }
 }

@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncMode
 
 /**
@@ -63,7 +64,39 @@ class AppStore(context: Context) {
 
     fun deleteStorage(id: String) {
         helper.writableDatabase.delete("storage", "id = ?", arrayOf(id))
+        helper.writableDatabase.delete("bookmark", "storage_id = ?", arrayOf(id))
         prefs.edit().remove("pw_$id").apply()
+    }
+
+    fun bookmarks(): List<Bookmark> =
+        helper.readableDatabase.query("bookmark", null, null, null, null, null, "name COLLATE NOCASE").use { c ->
+            val out = ArrayList<Bookmark>()
+            while (c.moveToNext()) {
+                out += Bookmark(
+                    id = c.getString(c.getColumnIndexOrThrow("id")),
+                    name = c.getString(c.getColumnIndexOrThrow("name")),
+                    storageId = c.getString(c.getColumnIndexOrThrow("storage_id")),
+                    path = FsPath.of(c.getString(c.getColumnIndexOrThrow("path"))),
+                )
+            }
+            out
+        }
+
+    /** Adds a bookmark for [path] on [storageId]; returns it so the caller can report it. */
+    fun addBookmark(name: String, storageId: String, path: FsPath): Bookmark {
+        val bookmark = Bookmark(java.util.UUID.randomUUID().toString(), name, storageId, path)
+        val values = ContentValues().apply {
+            put("id", bookmark.id)
+            put("name", bookmark.name)
+            put("storage_id", bookmark.storageId)
+            put("path", bookmark.path.toString())
+        }
+        helper.writableDatabase.insertWithOnConflict("bookmark", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        return bookmark
+    }
+
+    fun deleteBookmark(id: String) {
+        helper.writableDatabase.delete("bookmark", "id = ?", arrayOf(id))
     }
 
     fun pairs(): List<PairConfig> =
@@ -106,7 +139,7 @@ class AppStore(context: Context) {
         helper.writableDatabase.delete("sync_pair", "id = ?", arrayOf(id))
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 2) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -126,12 +159,25 @@ class AppStore(context: Context) {
                 )
                 """.trimIndent(),
             )
+            db.execSQL(
+                """
+                CREATE TABLE bookmark (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL, path TEXT NOT NULL
+                )
+                """.trimIndent(),
+            )
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             if (oldVersion < 2) {
                 db.execSQL("ALTER TABLE sync_pair ADD COLUMN auto_sync INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE sync_pair ADD COLUMN interval_minutes INTEGER NOT NULL DEFAULT 720")
+            }
+            if (oldVersion < 3) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS bookmark (" +
+                        "id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL, path TEXT NOT NULL)",
+                )
             }
         }
     }

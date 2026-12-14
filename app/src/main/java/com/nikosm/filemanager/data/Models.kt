@@ -1,5 +1,6 @@
 package com.nikosm.filemanager.data
 
+import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncMode
 
 enum class StorageKind { SMB, SFTP }
@@ -31,4 +32,12 @@ data class PairConfig(
     val propagateDeletes: Boolean,
     val autoSync: Boolean = false,
     val intervalMinutes: Int = 720,
+)
+
+/** A bookmarked folder (local or on a storage), shown on Home. */
+data class Bookmark(
+    val id: String,
+    val name: String,
+    val storageId: String,
+    val path: FsPath,
 )

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
@@ -33,7 +34,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,11 +52,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.Bookmark
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.MediaIndex
@@ -77,6 +80,7 @@ fun HomeScreen(
     onAddPair: () -> Unit,
     onOpenApps: () -> Unit,
     onEditStorage: (String) -> Unit,
+    onOpenBookmark: (Bookmark) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -93,6 +97,7 @@ fun HomeScreen(
     }
     val volumes = remember(refresh, resumeTick) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
+    val bookmarks = remember(refresh) { store.bookmarks() }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
 
@@ -106,7 +111,7 @@ fun HomeScreen(
         value = withContext(Dispatchers.IO) { MediaIndex.counts(context) }
     }
 
-    Scaffold(topBar = { LargeTopAppBar(title = { Text("Files") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Files") }) }) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
@@ -179,6 +184,50 @@ fun HomeScreen(
                         Column {
                             Text(volume.label, style = MaterialTheme.typography.titleMedium)
                             Text(if (volume.path.isNotEmpty()) "Removable storage · ${volume.path}" else "Removable storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            item { SectionLabel("Bookmarks") }
+            if (bookmarks.isEmpty()) {
+                item { Hint("No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.") }
+            }
+            items(bookmarks, key = { it.id }) { bookmark ->
+                val location = when (bookmark.storageId) {
+                    LOCAL_STORAGE_ID -> "Internal storage"
+                    APP_FILES_ID -> "App files"
+                    else -> storages.firstOrNull { it.id == bookmark.storageId }?.name
+                        ?: volumes.firstOrNull { it.id == bookmark.storageId }?.label
+                        ?: bookmark.storageId
+                }
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clickable { onOpenBookmark(bookmark) },
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.Bookmark,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(bookmark.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Text(
+                                "$location:${bookmark.path.toString()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton({
+                            store.deleteBookmark(bookmark.id)
+                            refresh++
+                        }) {
+                            Icon(Icons.Filled.DeleteOutline, "Remove bookmark")
                         }
                     }
                 }
