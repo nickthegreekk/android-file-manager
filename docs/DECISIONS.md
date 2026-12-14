@@ -429,8 +429,15 @@ controller and a `PlayerView` attached to it draws no captions, even though the 
 selected vs `Off`: identical. Fix: **video plays on a local `ExoPlayer`** built in `PlayerScreen`
 (same renderers + `FsUriDataSourceFactory`, released on leaving — video never plays off-screen
 anyway), while **audio stays on the `MediaController`/`PlaybackService`** for background playback
-and the media notification. After the change the same diff shows the caption band redraw (439
-rows). No parser error was involved: the external English track was loaded and selected all along.
+and the media notification. No parser error was involved: the external English track was loaded
+and selected all along.
+
+**Correction (later same day):** the "439 rows redraw" first recorded here was not captions — in
+that test the pause keyevent went to the audio session, the video kept playing, and the diff was
+motion. Subtitles on the local ExoPlayer were re-verified properly: `Player.Listener.onCues` fires
+with `n=1`, and a paused static frame (two screenshots identical) has ~4140 bright pixels in the
+caption band with the English track selected and 0 with subtitles Off. A cue that started before a
+seek/resume point is not shown until the next cue starts (standard text-renderer behaviour).
 
 ## 2026-12-14 — home-screen shortcuts to files
 
@@ -466,3 +473,27 @@ centre chip shows `Brightness N%` / `Volume N%`. The bar has a Material3 Slider 
   `setHandleAudioBecomingNoisy(true)`, so a phone call or another player pauses us, a transient
   loss (call) resumes afterwards. Verified AudioFocusManager requested focus and our app is on the
   dumpsys audio focus stack; a real incoming call has not been placed.
+
+## 2026-12-14 — fullscreen video, CC Off fix, photo paging + zoom
+
+- **CC Off was a no-op**: clearing overrides let the preferred-language auto-selection pick English
+  straight back (`✓ English` stayed). Off now also sets
+  `setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)`; picking a track sets it false + an override.
+- **Video is full screen**: no Scaffold top bar and system bars hidden (immersive, transient on an
+  edge swipe, restored on leaving). Tapping shows overlay controls — top: back / title / CC, bottom:
+  time + Slider + play/pause + **Fill screen**. Fill toggles PlayerView `resizeMode` FIT ↔ ZOOM
+  (`RESIZE_MODE_ZOOM`); screenshot check: left bar strip mean 0.0 (FIT) → 66.3 (Fill).
+  Controls auto-hide after 4 s while playing; audio keeps the native controller + top bar.
+- **Volume swipe** was never broken in the maths: the old top bar swallowed touches over the top
+  band. With the full-screen overlay the whole screen is the gesture area (verified 11 → 4 → 11
+  starting at y=150).
+- **Photo viewer**: `HorizontalPager` over the folder's images sorted by name, reversed so that, as
+  the user asked, swipe **left = previous**, **right = next** (verified by the title bar). A swipe
+  starting within the system's left edge-back zone (~22dp) closes the viewer — platform gesture, not
+  ours. Pinch zoom: 0.5× fit (below fit) … max(8, 2/fit) past 1 bitmap px = 1 screen px, anchored on
+  the pinch centroid, offset clamped to the image; paging is disabled while zoomed/panned.
+  Double-tap zooms around the tap point (shared transform code): verified on the phone — fit→zoom
+  155k px changed, pan without paging, second double-tap restores fit pixel-identically (diff 0).
+  Two-finger pinch itself could not be injected from adb (`/dev/input` is root:input).
+- Test boxes: photo paging verified on `/sdcard/DCIM/Camera` (30 jpgs); the MKV's single synthetic
+  SRT cue spans 1 s–59 min, so resuming at 29:07 shows nothing until the cue is re-reached.

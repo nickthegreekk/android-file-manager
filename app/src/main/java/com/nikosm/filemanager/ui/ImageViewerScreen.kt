@@ -6,10 +6,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,10 +39,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
@@ -44,27 +55,101 @@ import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.min
 
-/** Image viewer over any [Fs], with pinch-zoom and pan. Large images are downsampled to 2048 px. */
+/**
+ * Photo viewer over any [Fs]. Swiping left goes to the previous photo and right to the next one
+ * (images of the same folder, sorted by name). Pinch zooms out below fit and in past the image's
+ * real pixel size; a zoomed photo can be panned. Large images are downsampled to 2048 px.
+ */
 @Composable
 fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val fs = remember(storageId) { FsFactory.resolve(context, store, storageId) }
-
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var siblings by remember(storageId, path) { mutableStateOf<List<FsPath>?>(null) }
 
     LaunchedEffect(fs, path) {
         if (fs == null) {
-            error = "Storage not available"
-            loading = false
+            siblings = listOf(path)
             return@LaunchedEffect
         }
+        siblings = withContext(Dispatchers.IO) {
+            val parent = path.parent
+            val found = try {
+                if (parent == null) emptyList() else fs.list(parent)
+                    .filter { !it.isDirectory && isImage(it.path.name) }
+                    .map { it.path }
+            } catch (e: Exception) {
+                emptyList()
+            }
+            val all = if (found.any { it == path }) found else found + path
+            all.sortedBy { it.name.lowercase() }
+        }
+    }
+
+    val photos = siblings
+    if (photos == null) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color.White)
+        }
+        return
+    }
+    // Pages count from the end, so a swipe left (towards the next page) shows the previous photo.
+    val ordered = remember(photos) { photos.reversed() }
+    val pagerState = rememberPagerState(initialPage = ordered.indexOf(path).coerceAtLeast(0)) { ordered.size }
+    var zoomed by remember { mutableStateOf(false) }
+    val current = ordered.getOrNull(pagerState.currentPage) ?: path
+
+    LaunchedEffect(pagerState.currentPage) { zoomed = false }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(current.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            )
+        },
+    ) { padding ->
+        if (fs == null) {
+            Box(Modifier.padding(padding).fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Text("Storage not available", color = Color.White)
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = !zoomed,
+                modifier = Modifier.padding(padding).fillMaxSize().background(Color.Black),
+            ) { page ->
+                ZoomableImage(
+                    fs = fs,
+                    path = ordered[page],
+                    isCurrent = page == pagerState.currentPage,
+                    onZoomedChange = { z -> if (page == pagerState.currentPage) zoomed = z },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomableImage(
+    fs: Fs,
+    path: FsPath,
+    isCurrent: Boolean,
+    onZoomedChange: (Boolean) -> Unit,
+) {
+    var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(path) { mutableStateOf<String?>(null) }
+    var loading by remember(path) { mutableStateOf(true) }
+    var scale by remember(path) { mutableFloatStateOf(1f) }
+    var offset by remember(path) { mutableStateOf(Offset.Zero) }
+    var viewSize by remember(path) { mutableStateOf(IntSize.Zero) }
+
+    LaunchedEffect(fs, path) {
         loading = true
+        error = null
         try {
             val decoded = withContext(Dispatchers.IO) { decodeSampled(fs, path) }
             if (decoded == null) error = "Could not decode this image" else bitmap = decoded
@@ -77,39 +162,108 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        Box(
-            Modifier.padding(padding).fillMaxSize().background(Color.Black)
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 8f)
-                        offset = if (scale > 1f) offset + pan else Offset.Zero
+    // A page that is no longer current goes back to fit, so returning to it starts fresh.
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) {
+            scale = 1f
+            offset = Offset.Zero
+        }
+    }
+
+    LaunchedEffect(scale, offset) {
+        onZoomedChange(scale > 1.001f || offset != Offset.Zero)
+    }
+
+    fun clampOffset(value: Float, off: Offset): Offset {
+        val bmp = bitmap ?: return off
+        val w = viewSize.width
+        val h = viewSize.height
+        if (w == 0 || h == 0) return off
+        val fit = min(w.toFloat() / bmp.width, h.toFloat() / bmp.height)
+        val shownW = bmp.width * fit * value
+        val shownH = bmp.height * fit * value
+        val maxX = ((shownW - w) / 2f).coerceAtLeast(0f)
+        val maxY = ((shownH - h) / 2f).coerceAtLeast(0f)
+        return Offset(off.x.coerceIn(-maxX, maxX), off.y.coerceIn(-maxY, maxY))
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { viewSize = it }
+            .pointerInput(path) {
+                detectTapGestures(onDoubleTap = { pos ->
+                    if (scale > 1.001f || offset != Offset.Zero) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    } else {
+                        val capped = bitmap
+                        val fit = if (capped != null && size.width > 0 && size.height > 0) {
+                            min(size.width.toFloat() / capped.width, size.height.toFloat() / capped.height)
+                        } else {
+                            1f
+                        }
+                        val target = maxOf(2.5f, 1f / fit)
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val ratio = target / scale
+                        val next = offset * ratio + (pos - center) * (1f - ratio)
+                        scale = target
+                        offset = clampOffset(target, next)
                     }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                loading -> CircularProgressIndicator(color = Color.White)
-                bitmap != null -> Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = path.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    },
-                )
-                else -> Text(error ?: "Could not open image", color = Color.White, modifier = Modifier.padding(24.dp))
+                })
             }
+            .pointerInput(path) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    val capped = bitmap
+                    val vw = viewSize.width.toFloat()
+                    val vh = viewSize.height.toFloat()
+                    val fit = if (capped != null && vw > 0 && vh > 0) {
+                        min(vw / capped.width, vh / capped.height)
+                    } else {
+                        1f
+                    }
+                    // 1 bitmap px = 1 screen px happens at 1/fit; allow going well past that.
+                    val maxScale = max(8f, 2f / fit)
+                    var transforming = scale > 1.001f || offset != Offset.Zero
+                    var event: PointerEvent
+                    do {
+                        event = awaitPointerEvent()
+                        if (event.changes.count { it.pressed } >= 2) transforming = true
+                        if (transforming) {
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = false)
+                            if (zoom != 1f || pan != Offset.Zero) {
+                                val old = scale
+                                val new = (old * zoom).coerceIn(0.5f, maxScale)
+                                val center = Offset(size.width / 2f, size.height / 2f)
+                                val ratio = new / old
+                                val next = offset * ratio + (centroid - center) * (1f - ratio) + pan
+                                scale = new
+                                offset = clampOffset(new, next)
+                            }
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            loading -> CircularProgressIndicator(color = Color.White)
+            bitmap != null -> Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = path.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+            )
+            else -> Text(error ?: "Could not open image", color = Color.White, modifier = Modifier.padding(24.dp))
         }
     }
 }

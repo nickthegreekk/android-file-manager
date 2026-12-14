@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Subtitles
@@ -36,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -57,11 +59,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -102,14 +108,17 @@ import kotlin.math.roundToInt
  * languages are en → el → es → pt → pt-BR; the CC button lets you choose any track or turn them off.
  * Leaving a video stops playback; a saved position resumes with a "Resumed at …" notice.
  *
- * Video gestures (PlayerView's own controller is off so the touches are ours): single tap shows /
- * hides the control bar, double tap pauses / resumes, a vertical swipe on the left half changes the
- * window brightness, on the right half the media volume. Audio focus is requested (handleAudioFocus),
- * so a phone call or another player pauses us and we resume after a transient loss.
+ * Video is full screen (no Scaffold top bar, system bars hidden while here) and draws its own
+ * controls: single tap toggles them (title/back/CC on top, seek bar + play/pause + fit/fill below),
+ * double tap pauses/resumes, a vertical swipe on the left half changes the window brightness, on
+ * the right half the media volume, over the whole screen. Audio focus is requested
+ * (handleAudioFocus), so a phone call or another player pauses us and we resume after a transient
+ * loss. Audio keeps the native PlayerView controller and the normal Scaffold top bar.
  */
 @Composable
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val video = isVideo(path.name)
     var controller by remember { mutableStateOf<Player?>(null) }
@@ -117,14 +126,14 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var audioNotice by remember { mutableStateOf<String?>(null) }
     var resumedNotice by remember { mutableStateOf<String?>(null) }
     var textTracks by remember { mutableStateOf<List<Tracks.Group>>(emptyList()) }
-    var ccMenu by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubMs by remember { mutableStateOf(0L) }
-    var controlsVisible by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(video) }
     var gestureLabel by remember { mutableStateOf<String?>(null) }
+    var fillScreen by remember { mutableStateOf(false) }
 
     val externalSubs by produceState<List<MediaItem.SubtitleConfiguration>?>(initialValue = null, storageId, path) {
         value = externalSubtitles(context, storageId, path)
@@ -172,6 +181,20 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         if (activity != null && video) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
             onDispose { activity.requestedOrientation = baseOrientation }
+        } else {
+            onDispose { }
+        }
+    }
+
+    // Full screen for video: no system bars, they come back transiently on an edge swipe and are
+    // restored when the player screen is left.
+    DisposableEffect(video) {
+        val window = activity?.window
+        if (video && window != null) {
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
         } else {
             onDispose { }
         }
@@ -248,6 +271,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     playing = isPlaying
                     if (!isPlaying) rememberPosition(c)
                 }
+
             }
             fun start(c: Player) {
                 c.addListener(buildListener(c))
@@ -310,59 +334,25 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                },
-                actions = {
-                    if (textTracks.isNotEmpty()) {
-                        IconButton(onClick = { ccMenu = true }) { Icon(Icons.Filled.Subtitles, "Subtitles") }
-                        DropdownMenu(expanded = ccMenu, onDismissRequest = { ccMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Off") },
-                                onClick = {
-                                    ccMenu = false
-                                    controller?.let { c ->
-                                        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
-                                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                                            .build()
-                                    }
-                                },
-                            )
-                            val ordered = textTracks.sortedBy { g ->
-                                val f = g.getTrackFormat(0)
-                                if (f.label != null || (f.language != null && f.language != "und")) 0 else 1
-                            }
-                            var unnamed = 0
-                            ordered.forEach { group ->
-                                val format = group.getTrackFormat(0)
-                                val named = format.label
-                                    ?: subtitleLanguageName(format.language)?.takeIf { it != "und" }
-                                val label = named ?: "Subtitle ${++unnamed}"
-                                DropdownMenuItem(
-                                    text = { Text((if (group.isSelected) "\u2713 " else "") + label) },
-                                    onClick = {
-                                        ccMenu = false
-                                        controller?.let { c ->
-                                            c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
-                                                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                                                .build()
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                },
-            )
+            if (!video) {
+                TopAppBar(
+                    title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    },
+                    actions = { SubtitleAction(textTracks, controller) },
+                )
+            }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().background(Color.Black)) {
+        Box(
+            (if (video) Modifier.fillMaxSize() else Modifier.padding(padding).fillMaxSize())
+                .background(Color.Black),
+        ) {
             AndroidView(
                 factory = {
                     PlayerView(it).apply {
-                        // Video draws its own gesture-aware control bar; audio keeps the native one.
+                        // Video draws its own gesture-aware controls; audio keeps the native controller.
                         useController = !video
                         keepScreenOn = true
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -371,6 +361,11 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 update = {
                     it.player = controller
                     it.useController = !video
+                    it.resizeMode = if (fillScreen) {
+                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    } else {
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -431,6 +426,27 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                 }
                 if (controlsVisible) {
+                    Row(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Text(
+                            path.name,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                        )
+                        SubtitleAction(textTracks, controller, tint = Color.White)
+                    }
                     Column(
                         Modifier
                             .align(Alignment.BottomCenter)
@@ -471,6 +487,13 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                     tint = Color.White,
                                 )
                             }
+                            IconButton(onClick = { fillScreen = !fillScreen }) {
+                                Icon(
+                                    Icons.Filled.FitScreen,
+                                    contentDescription = if (fillScreen) "Fit to screen" else "Fill screen",
+                                    tint = if (fillScreen) MaterialTheme.colorScheme.primary else Color.White,
+                                )
+                            }
                         }
                     }
                 }
@@ -500,6 +523,61 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** CC button + track menu, shared by the audio top bar and the video controls overlay. */
+@Composable
+private fun SubtitleAction(
+    textTracks: List<Tracks.Group>,
+    controller: Player?,
+    tint: Color = LocalContentColor.current,
+) {
+    if (textTracks.isEmpty()) return
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) {
+            Icon(Icons.Filled.Subtitles, contentDescription = "Subtitles", tint = tint)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text("Off") },
+                onClick = {
+                    menu = false
+                    controller?.let { c ->
+                        // Clearing overrides alone is not enough: the preferred-language
+                        // auto-selection would pick the same track straight back.
+                        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                            .build()
+                    }
+                },
+            )
+            val ordered = textTracks.sortedBy { g ->
+                val f = g.getTrackFormat(0)
+                if (f.label != null || (f.language != null && f.language != "und")) 0 else 1
+            }
+            var unnamed = 0
+            ordered.forEach { group ->
+                val format = group.getTrackFormat(0)
+                val named = format.label
+                    ?: subtitleLanguageName(format.language)?.takeIf { it != "und" }
+                val label = named ?: "Subtitle ${++unnamed}"
+                DropdownMenuItem(
+                    text = { Text((if (group.isSelected) "\u2713 " else "") + label) },
+                    onClick = {
+                        menu = false
+                        controller?.let { c ->
+                            c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+                                .build()
+                        }
+                    },
+                )
             }
         }
     }
