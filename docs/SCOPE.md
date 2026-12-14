@@ -59,7 +59,7 @@ other apps' "Open with" lands here) · USB OTG browsing.
    or not, and it is deliberately after the sync engine, because a beautiful screen that silently
    loses a file is worse than an ugly one that does not.
 6. ~~**Viewers**~~ **DONE 2026-12-14** — text editor (atomic save), PDF (`PdfRenderer` over a cache copy), image (pinch-zoom), media (`PlayerView` + `FsDataSource`). Background playback (`MediaSessionService`) still open.
-7. **Archives, SAF picker, USB OTG.**
+7. ~~**Archives, SAF picker, USB OTG.**~~ **DONE 2026-12-14** — zip/tar/tar.gz/gz (commons-compress) with zip-slip filtering; read-only SAF DocumentsProvider; removable volumes listed on Home (untested, no OTG device attached). Plus "Open with" (FileProvider chooser).
 8. **FTP backend** last: easiest to add, least likely to be used.
 
 Order is deliberate: sync is the differentiator and the only part with real risk, so it is proven

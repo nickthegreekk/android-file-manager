@@ -203,6 +203,39 @@ and the cache copy is deleted on dispose. No zoom yet.
 without crash, text editor loaded `hello.txt` (32 B), typed text shown as dirty (•), Save → 39 B,
 file on disk contains the edit.
 
+## 2026-12-14 — archives, "Open with", SAF provider, removable volumes (milestone 7)
+
+**Archives** (`ArchiveScreen`, commons-compress 1.28.0): zip, tar, tar.gz/tgz, plain .gz. Listed and
+extracted as streams through `Fs` — so it works on SMB/SFTP too, not only local disk. Extraction
+writes via `Fs.openWrite` into a sibling folder named after the archive. Entry names are checked
+before use (`safeRelative`): absolute paths and `..` segments are skipped and counted — a zip-slip
+test with `../escape.txt` reported "skipped 1 unsafe entries" and wrote nothing outside the folder.
+RAR and 7z remain out of scope (as agreed).
+
+**Bug the phone caught:** `FsPath.under(parent)` means "this path under parent" and I called
+`targetRoot.under(rel)`, so entries were written under `/sdcard/a.txt/Download/test/...` instead of
+`/sdcard/Download/test/a.txt`. Directories existed, files didn't — the archive screen *reported*
+success. Fixed to `rel.under(targetRoot)` in four places; re-verified on device with real contents.
+
+**"Open with"** (`OpenWith.kt` + FileProvider `${applicationId}.fileprovider`): local files are
+shared in place as `content://` URIs (no copy); remote files (SMB/SFTP) are copied to
+`cacheDir/openwith` first (the other app cannot read our `Fs`), and that cache is cleared at next
+app start. Reachable from the browser: long-press one file → the OpenInNew action → system chooser.
+Verified on the phone: long-press `test.pdf` → chooser listed Firefox, Google PDF Viewer,
+OpenDocument Reader, Termux.
+
+**SAF `RemoteDocumentsProvider`** (authority `${applicationId}.documents`, `MANAGE_DOCUMENTS`,
+`DOCUMENTS_PROVIDER` intent filter): roots for Internal storage (if granted), App files, each
+configured SMB/SFTP storage, and removable volumes. Document ids are base64url of
+`storageId\n/path`. Read-only: local files open a real `ParcelFileDescriptor`; remote files are
+piped through a thread (`ParcelFileDescriptor.createPipe` + `runBlocking` copy). `dumpsys package`
+confirms the provider is registered; **not yet exercised from another app's picker** (needs a UI
+test in Files/DocumentsUI).
+
+**Removable volumes / USB OTG**: `FsFactory.removableVolumes()` lists mounted `StorageVolume`s
+(`isRemovable`), as storage id `volume:<uuid>`, shown on Home. **Untested — no OTG device was
+attached to the phone.**
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

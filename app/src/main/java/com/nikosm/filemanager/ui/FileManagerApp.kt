@@ -62,6 +62,20 @@ fun FileManagerApp() {
                     onOpenImage = { file -> nav.navigate("image?storage=$storageId&path=${encodePath(file)}") },
                     onOpenText = { file -> nav.navigate("text?storage=$storageId&path=${encodePath(file)}") },
                     onOpenPdf = { file -> nav.navigate("pdf?storage=$storageId&path=${encodePath(file)}") },
+                    onOpenArchive = { file -> nav.navigate("archive?storage=$storageId&path=${encodePath(file)}") },
+                )
+            }
+            composable(
+                route = "archive?storage={storage}&path={path}",
+                arguments = listOf(
+                    navArgument("storage") { type = NavType.StringType },
+                    navArgument("path") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                ArchiveScreen(
+                    storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
+                    path = decodePath(entry.arguments?.getString("path")),
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(

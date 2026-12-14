@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.Settings
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.LocalFs
@@ -41,11 +42,37 @@ object FsFactory {
     /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
     fun hasSharedAccess(): Boolean = Environment.isExternalStorageManager()
 
-    /** Resolves a route's storage id to an [Fs]: app files, shared storage, or a configured server. */
-    fun resolve(context: Context, store: AppStore, storageId: String): Fs? = when (storageId) {
-        STORAGE_APP_FILES -> localRoot(context)
-        STORAGE_LOCAL -> if (hasSharedAccess()) LocalFs(Environment.getExternalStorageDirectory().toPath()) else null
-        else -> store.storage(storageId)?.let { FsSessions.get(store, it) }
+    /** The real directory behind a local storage id, or null (remote storage, or no permission). */
+    fun localRootFor(context: Context, storageId: String): java.io.File? = when {
+        storageId == STORAGE_APP_FILES -> context.getExternalFilesDir(null)
+        storageId == STORAGE_LOCAL -> if (hasSharedAccess()) Environment.getExternalStorageDirectory() else null
+        storageId.startsWith("volume:") -> {
+            val uuid = storageId.removePrefix("volume:")
+            val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+            manager?.storageVolumes?.firstOrNull { it.uuid == uuid }?.directory
+        }
+        else -> null
+    }
+
+    data class RemovableVolume(val id: String, val label: String)
+
+    /** Mounted removable volumes (USB OTG, SD card), each usable as storage id "volume:<uuid>". */
+    fun removableVolumes(context: Context): List<RemovableVolume> {
+        val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager ?: return emptyList()
+        return manager.storageVolumes.mapNotNull { volume ->
+            val uuid = volume.uuid ?: return@mapNotNull null
+            if (!volume.isRemovable) return@mapNotNull null
+            val state = volume.state
+            if (state != Environment.MEDIA_MOUNTED && state != Environment.MEDIA_MOUNTED_READ_ONLY) return@mapNotNull null
+            val label = runCatching { volume.getDescription(context) }.getOrNull() ?: "Removable storage"
+            RemovableVolume("volume:$uuid", label)
+        }
+    }
+
+    /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
+    fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
+        localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        return store.storage(storageId)?.let { FsSessions.get(store, it) }
     }
 
     /** Opens the system "All files access" page for this app, with a fallback to the list page. */

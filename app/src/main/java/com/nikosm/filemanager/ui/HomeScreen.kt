@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
@@ -59,6 +60,7 @@ fun HomeScreen(
     val store = remember { AppStore(context) }
     var refresh by remember { mutableIntStateOf(0) }
     val storages = remember(refresh) { store.storages() }
+    val volumes = remember(refresh) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
@@ -100,6 +102,21 @@ fun HomeScreen(
                 }
             }
 
+            items(volumes, key = { it.id }) { volume ->
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clickable { onOpenStorage(volume.id) },
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(volume.label, style = MaterialTheme.typography.titleMedium)
+                            Text("Removable storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
             item { SectionLabel("Storages") }
             if (storages.isEmpty()) {
                 item { Hint("No SMB or SFTP storage yet. Add one to browse and sync a server.") }

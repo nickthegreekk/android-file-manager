@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewList
@@ -105,6 +106,7 @@ fun BrowserScreen(
     onOpenImage: (FsPath) -> Unit,
     onOpenText: (FsPath) -> Unit,
     onOpenPdf: (FsPath) -> Unit,
+    onOpenArchive: (FsPath) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -193,6 +195,7 @@ fun BrowserScreen(
                 isImage(name) -> onOpenImage(entry.path)
                 isText(name) -> onOpenText(entry.path)
                 isPdf(name) -> onOpenPdf(entry.path)
+                isArchive(name) -> onOpenArchive(entry.path)
                 else -> scope.launch { snack.showSnackbar("No viewer for .${extensionOf(name)} yet") }
             }
         }
@@ -232,6 +235,17 @@ fun BrowserScreen(
                 },
                 actions = {
                     if (selected.isNotEmpty()) {
+                        val single = selected.size == 1
+                        if (single) {
+                            IconButton(onClick = {
+                                val entry = entries.firstOrNull { it.path in selected && !it.isDirectory } ?: return@IconButton
+                                scope.launch {
+                                    launchOpenWith(context, storageId, entry.path).onFailure { e ->
+                                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+                                    }
+                                }
+                            }) { Icon(Icons.Filled.OpenInNew, "Open with") }
+                        }
                         IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     } else {
                         IconButton({

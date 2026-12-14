@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.nikosm.filemanager.ui.FileManagerApp
+import com.nikosm.filemanager.ui.clearOpenWithCache
 import com.nikosm.filemanager.ui.SmbTestScreen
 import com.nikosm.filemanager.ui.StreamTestScreen
 import com.nikosm.filemanager.ui.SyncTestScreen
@@ -15,6 +16,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        clearOpenWithCache(this)
         // Development harnesses stay reachable from the shell (see docs); anything else opens the app.
         val extras = intent
         val sync = extras?.getStringExtra("sync") != null

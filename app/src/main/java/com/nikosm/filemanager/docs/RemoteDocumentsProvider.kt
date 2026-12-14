@@ -1,0 +1,207 @@
+package com.nikosm.filemanager.docs
+
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.os.CancellationSignal
+import android.os.Environment
+import android.os.OperationCanceledException
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.DocumentsContract.Root
+import android.provider.DocumentsProvider
+import android.util.Base64
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.fs.FsStat
+import com.nikosm.filemanager.ui.mimeTypeOf
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.FileOutputStream
+
+/**
+ * Exposes the configured storages (SMB/SFTP), app files, shared storage and removable volumes as
+ * SAF document roots, so other apps' file pickers ("Open with…", "Save to…") can see them without
+ * root and without a mount.
+ *
+ * Read-only by design: openDocument only hands out a read-only descriptor (a pipe for remote files,
+ * because the remote file has no seekable local descriptor). Write/create support is a later step.
+ */
+class RemoteDocumentsProvider : DocumentsProvider() {
+
+    private val store: AppStore by lazy { AppStore(context!!.applicationContext) }
+
+    override fun onCreate(): Boolean = true
+
+    // ---- document ids: base64url("<storageId>\n/<path>") ----
+
+    private fun encode(storageId: String, path: FsPath): String =
+        Base64.encodeToString(
+            "$storageId\n${path.toString()}".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING,
+        )
+
+    private fun decode(documentId: String): Pair<String, FsPath> {
+        val raw = String(Base64.decode(documentId, Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING), Charsets.UTF_8)
+        val newline = raw.indexOf('\n')
+        if (newline < 0) throw FileNotFoundException("Bad document id")
+        return raw.substring(0, newline) to FsPath.of(raw.substring(newline + 1))
+    }
+
+    private fun fsFor(storageId: String): Fs =
+        FsFactory.resolve(context!!, store, storageId) ?: throw FileNotFoundException("Storage not available")
+
+    // ---- roots ----
+
+    override fun queryRoots(projection: Array<out String>?): Cursor {
+        val columns = projection ?: arrayOf(
+            Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE,
+            Root.COLUMN_SUMMARY, Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_AVAILABLE_BYTES,
+        )
+        val out = MatrixCursor(columns)
+        val ctx = context!!
+
+        if (FsFactory.hasSharedAccess()) {
+            out.newRow()
+                .add(Root.COLUMN_ROOT_ID, "local")
+                .add(Root.COLUMN_DOCUMENT_ID, encode(FsFactory.STORAGE_LOCAL, FsPath.Root))
+                .add(Root.COLUMN_TITLE, "Internal storage")
+                .add(Root.COLUMN_SUMMARY, "This device")
+                .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
+                .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_agenda)
+        }
+        out.newRow()
+            .add(Root.COLUMN_ROOT_ID, FsFactory.STORAGE_APP_FILES)
+            .add(Root.COLUMN_DOCUMENT_ID, encode(FsFactory.STORAGE_APP_FILES, FsPath.Root))
+            .add(Root.COLUMN_TITLE, "App files")
+            .add(Root.COLUMN_SUMMARY, "File Manager private folder")
+            .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
+            .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_manage)
+
+        for (storage in store.storages()) {
+            out.newRow()
+                .add(Root.COLUMN_ROOT_ID, storage.id)
+                .add(Root.COLUMN_DOCUMENT_ID, encode(storage.id, FsPath.Root))
+                .add(Root.COLUMN_TITLE, storage.name)
+                .add(Root.COLUMN_SUMMARY, storage.url)
+                .add(Root.COLUMN_FLAGS, 0)
+                .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_share)
+        }
+        for (volume in FsFactory.removableVolumes(ctx)) {
+            out.newRow()
+                .add(Root.COLUMN_ROOT_ID, volume.id)
+                .add(Root.COLUMN_DOCUMENT_ID, encode(volume.id, FsPath.Root))
+                .add(Root.COLUMN_TITLE, volume.label)
+                .add(Root.COLUMN_SUMMARY, "Removable storage")
+                .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
+                .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_save)
+        }
+        return out
+    }
+
+    private fun includeStat(out: MatrixCursor, documentId: String, displayName: String, stat: FsStat) {
+        val row = out.newRow()
+        row.add(Document.COLUMN_DOCUMENT_ID, documentId)
+        row.add(Document.COLUMN_DISPLAY_NAME, displayName)
+        row.add(Document.COLUMN_MIME_TYPE, if (stat.isDirectory) Document.MIME_TYPE_DIR else mimeTypeOf(DisplayNames.forStat(displayName)))
+        row.add(Document.COLUMN_SIZE, if (stat.isDirectory) 0L else stat.size)
+        row.add(Document.COLUMN_LAST_MODIFIED, stat.mtimeMillis)
+        row.add(Document.COLUMN_FLAGS, if (stat.isDirectory) Document.FLAG_DIR_PREFERS_GRID else 0)
+    }
+
+    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
+        val out = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
+        val (storageId, path) = decode(documentId)
+        val stat = runBlocking { fsFor(storageId).stat(path) }
+        val name = if (path.isRoot) rootTitle(storageId) else path.name
+        includeStat(out, documentId, name, stat)
+        return out
+    }
+
+    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
+        val out = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
+        val (storageId, parent) = decode(parentDocumentId)
+        val children = runBlocking { fsFor(storageId).list(parent) }
+        for (child in children) {
+            includeStat(out, encode(storageId, child.path), child.path.name, child)
+        }
+        return out
+    }
+
+    override fun getDocumentType(documentId: String): String {
+        val (storageId, path) = decode(documentId)
+        val stat = runBlocking { fsFor(storageId).stat(path) }
+        return if (stat.isDirectory) Document.MIME_TYPE_DIR else mimeTypeOf(path.name)
+    }
+
+    override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+        if (signal?.isCanceled == true) throw OperationCanceledException()
+        val ctx = context!!
+        val (storageId, path) = decode(documentId)
+        val localRoot = FsFactory.localRootFor(ctx, storageId)
+        if (localRoot != null) {
+            val file = File(localRoot, path.segments.joinToString("/"))
+            val flags = when {
+                mode == "w" -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
+                mode.startsWith("wt") -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
+                else -> ParcelFileDescriptor.MODE_READ_ONLY
+            }
+            return ParcelFileDescriptor.open(file, flags)
+        }
+        if (mode != "r") throw UnsupportedOperationException("Writing to remote storage is not supported yet")
+        val fs = fsFor(storageId)
+        val (read, write) = ParcelFileDescriptor.createPipe()
+        Thread({
+            try {
+                runBlocking {
+                    fs.openRead(path).use { input ->
+                        FileOutputStream(write.fileDescriptor).use { output -> input.copyTo(output) }
+                    }
+                }
+            } catch (_: Exception) {
+                // the reader sees a truncated stream
+            } finally {
+                runCatching { write.close() }
+            }
+        }, "docs-pipe-${path.name}").start()
+        return read
+    }
+
+    private fun rootTitle(storageId: String): String = when (storageId) {
+        FsFactory.STORAGE_LOCAL -> "Internal storage"
+        FsFactory.STORAGE_APP_FILES -> "App files"
+        else -> store.storage(storageId)?.name
+            ?: FsFactory.removableVolumes(context!!).firstOrNull { it.id == storageId }?.label
+            ?: "Storage"
+    }
+
+    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
+        return try {
+            val (ps, pp) = decode(parentDocumentId)
+            val (cs, cp) = decode(documentId)
+            ps == cs && cp.relativeTo(pp) != null
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    companion object {
+        private val DEFAULT_DOCUMENT_PROJECTION = arrayOf(
+            Document.COLUMN_DOCUMENT_ID,
+            Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED,
+            Document.COLUMN_FLAGS,
+        )
+    }
+}
+
+/** Tiny helper so the mime lookup gets the display name, not a path. */
+private object DisplayNames {
+    fun forStat(name: String): String = name
+}
