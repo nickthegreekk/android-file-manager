@@ -1,11 +1,13 @@
 package com.nikosm.filemanager.ui
 
 import android.util.Base64
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
@@ -13,9 +15,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.ui.platform.LocalContext
+import com.nikosm.filemanager.data.ClipEntry
+import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.MediaKind
+import com.nikosm.filemanager.data.SessionStore
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
+import kotlinx.coroutines.launch
 
 const val LOCAL_STORAGE_ID = "local"      // shared storage root (needs all-files access)
 const val APP_FILES_ID = "appfiles"        // the app's own external files dir
@@ -34,9 +41,69 @@ private fun decodePath(encoded: String?): FsPath {
 }
 
 @Composable
-fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
+fun FileManagerApp(
+    openStorage: String? = null,
+    openPath: String? = null,
+    openAsFolder: Boolean = false,
+    incoming: Incoming? = null,
+) {
     val nav = rememberNavController()
-    val tabs = remember { BrowserTabs() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Restore the last session once: browser tabs + clipboard, and start on the last folder
+    // (the "browse" destination) unless there was none. See SessionStore.
+    val restored = remember { SessionStore.load(context) }
+    val restoredTabs: List<Pair<String, FsPath>> = remember {
+        restored.tabs.mapNotNull { t ->
+            val p = try {
+                FsPath.of(t.path)
+            } catch (e: Exception) {
+                null
+            }
+            if (p == null) null else t.storageId to p
+        }
+    }
+    val tabs = remember {
+        val t = BrowserTabs()
+        if (restoredTabs.isNotEmpty()) t.restore(restoredTabs, restored.active)
+        if (FileClipboard.items.isEmpty() && restored.clip.isNotEmpty()) {
+            val entries = restored.clip.mapNotNull { c ->
+                try {
+                    ClipEntry(c.storageId, FsPath.of(c.path))
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            if (entries.isNotEmpty()) FileClipboard.put(entries, cut = restored.cut)
+        }
+        t
+    }
+    val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
+
+    // Persist tabs + clipboard on every change.
+    val tabSnapshot = tabs.tabs.toList()
+    val activeIndex = tabSnapshot.indexOfFirst { it.id == tabs.activeId }
+    val clipSnapshot = FileClipboard.items.toList()
+    val clipCut = FileClipboard.cut
+    LaunchedEffect(tabSnapshot, activeIndex, clipSnapshot, clipCut) {
+        SessionStore.save(
+            context,
+            SessionStore.State(
+                tabs = tabSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString()) },
+                active = activeIndex,
+                clip = clipSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString()) },
+                cut = clipCut,
+            ),
+        )
+    }
+
+    // Back out of the browser to Home (browse can be the start destination after a restore).
+    val leaveBrowser: () -> Unit = {
+        if (!nav.popBackStack()) {
+            nav.navigate("home") { launchSingleTop = true }
+        }
+    }
     // A launcher shortcut carries the file to open in the launch intent.
     var shortcutHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -56,15 +123,49 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                 isArchive(p.name) -> "archive?storage=$openStorage&path=$enc"
                 isApkPackage(p.name) -> "install?storage=$openStorage&path=$enc"
                 else -> {
-                    tabs.open(openStorage, p.parent ?: FsPath.Root)
+                    tabs.open(openStorage, if (openAsFolder) p else p.parent ?: FsPath.Root)
                     "browse"
                 }
             }
-            nav.navigate(route)
+            nav.navigate(route) { launchSingleTop = true }
+        }
+    }
+
+    // Files shared into the app are saved to the last folder (or Download on a fresh start);
+    // an archive opened from another app is copied into app files and shown in the archive viewer.
+    var incomingHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (incoming != null && !incomingHandled) {
+            incomingHandled = true
+            if (incoming.archive) {
+                val path = copyIncomingArchive(context, incoming.uris.first())
+                if (path != null) {
+                    nav.navigate("archive?storage=$APP_FILES_ID&path=${encodePath(path)}")
+                } else {
+                    Toast.makeText(context, "Could not open that archive", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                val targetTab = tabs.active
+                val targetStorage = targetTab?.storageId ?: LOCAL_STORAGE_ID
+                val targetDir = targetTab?.path ?: FsPath.of("Download")
+                tabs.open(targetStorage, targetDir)
+                nav.navigate("browse") { launchSingleTop = true }
+                val uris = incoming.uris
+                scope.launch {
+                    saveIncoming(context, uris, targetStorage, targetDir)
+                        .onSuccess { n ->
+                            val where = if (targetDir.isRoot) storageLabel(context, targetStorage) else targetDir.name
+                            Toast.makeText(context, "Saved $n file${if (n == 1) "" else "s"} to $where", Toast.LENGTH_SHORT).show()
+                        }
+                        .onFailure { e ->
+                            Toast.makeText(context, "Could not save: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                        }
+                }
+            }
         }
     }
     FileManagerTheme {
-        NavHost(navController = nav, startDestination = "home") {
+        NavHost(navController = nav, startDestination = startDestination) {
             composable("home") {
                 HomeScreen(
                     onOpenStorage = { id ->
@@ -116,13 +217,13 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                 val tab = tabs.active
                 if (tab == null) {
                     // No tab left (last one was closed): back to Home.
-                    LaunchedEffect(Unit) { nav.popBackStack() }
+                    LaunchedEffect(Unit) { leaveBrowser() }
                 } else {
                     BrowserScreen(
                         storageId = tab.storageId,
                         path = tab.path,
                         onNavigate = { next -> tabs.navigate(tab.id, next) },
-                        onExit = { nav.popBackStack() },
+                        onExit = leaveBrowser,
                         onPlay = { file -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenImage = { file -> nav.navigate("image?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenText = { file -> nav.navigate("text?storage=${tab.storageId}&path=${encodePath(file)}") },

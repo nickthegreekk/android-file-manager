@@ -27,11 +27,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -41,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -95,6 +100,13 @@ fun mediaIcon(kind: MediaKind): ImageVector = when (kind) {
 private fun mediaKey(item: MediaItem): String =
     item.storageId + ":" + item.path.toString()
 
+private enum class MediaSort(val label: String) {
+    DATE_DESC("Newest first"),
+    DATE_ASC("Oldest first"),
+    SIZE_DESC("Largest first"),
+    NAME("Name (A–Z)"),
+}
+
 /**
  * All videos / photos / music on the device, via MediaStore, newest first.
  *
@@ -135,6 +147,10 @@ fun MediaScreen(
     var menuKey by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<List<MediaItem>?>(null) }
     val useTrash by Prefs.useTrash.collectAsState()
+    var sortBy by remember { mutableStateOf(MediaSort.DATE_DESC) }
+    var album by remember { mutableStateOf<String?>(null) }
+    var renameItem by remember { mutableStateOf<MediaItem?>(null) }
+    var detailsItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LaunchedEffect(kind, granted, reload) {
         if (!granted) return@LaunchedEffect
@@ -241,6 +257,17 @@ fun MediaScreen(
     }
 
     val current = items
+    val albums = current.orEmpty().mapNotNull { it.bucket }.distinct().sorted()
+    val shown = current.orEmpty()
+        .filter { album == null || it.bucket == album }
+        .let { list ->
+            when (sortBy) {
+                MediaSort.DATE_DESC -> list.sortedByDescending { it.dateMillis }
+                MediaSort.DATE_ASC -> list.sortedBy { it.dateMillis }
+                MediaSort.SIZE_DESC -> list.sortedByDescending { it.size }
+                MediaSort.NAME -> list.sortedBy { it.name.lowercase() }
+            }
+        }
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
@@ -263,6 +290,40 @@ fun MediaScreen(
                         IconButton({ copyItems(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
                         IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
                         IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, "Delete") }
+                    } else if (current != null) {
+                        var sortMenu by remember { mutableStateOf(false) }
+                        IconButton({ sortMenu = true }) { Icon(Icons.Filled.Sort, "Sort") }
+                        DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
+                            MediaSort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label + if (option == sortBy) "  ✓" else "") },
+                                    onClick = {
+                                        sortBy = option
+                                        sortMenu = false
+                                    },
+                                )
+                            }
+                        }
+                        var albumMenu by remember { mutableStateOf(false) }
+                        IconButton({ albumMenu = true }) { Icon(Icons.Filled.FilterList, "Album") }
+                        DropdownMenu(albumMenu, onDismissRequest = { albumMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("All albums" + if (album == null) "  ✓" else "") },
+                                onClick = {
+                                    album = null
+                                    albumMenu = false
+                                },
+                            )
+                            albums.forEach { b ->
+                                DropdownMenuItem(
+                                    text = { Text(b + if (b == album) "  ✓" else "") },
+                                    onClick = {
+                                        album = b
+                                        albumMenu = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 },
             )
@@ -273,13 +334,13 @@ fun MediaScreen(
                 !granted -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
                 error != null -> Text(error ?: "", modifier = Modifier.align(Alignment.Center).padding(24.dp))
                 current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                current.isEmpty() -> Text(
-                    "No ${kind.label.lowercase()} found on this device",
+                shown.isEmpty() -> Text(
+                    if (album != null) "Nothing in \"$album\"" else "No ${kind.label.lowercase()} found on this device",
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(current, key = { mediaKey(it) }) { item ->
+                    items(shown, key = { mediaKey(it) }) { item ->
                         val key = mediaKey(item)
                         val isSelected = key in selected
                         Box {
@@ -317,6 +378,16 @@ fun MediaScreen(
                                     onClick = { menuKey = null; copyItems(listOf(item), cut = true) },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text("Rename") },
+                                    leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                                    onClick = { menuKey = null; renameItem = item },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Details") },
+                                    leadingIcon = { Icon(Icons.Filled.Info, null) },
+                                    onClick = { menuKey = null; detailsItem = item },
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Delete") },
                                     leadingIcon = { Icon(Icons.Filled.Delete, null) },
                                     onClick = { menuKey = null; pendingDelete = listOf(item) },
@@ -344,18 +415,20 @@ fun MediaScreen(
     pendingDelete?.let { targets ->
         val n = targets.size
         val plural = if (n == 1) "" else "s"
+        // Trash is for local storages only; anything from a remote (SMB/SFTP) storage is permanent.
+        val canTrash = useTrash && targets.all { isLocalStorageId(it.storageId) }
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(if (useTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
+            title = { Text(if (canTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
             text = {
                 Text(
-                    if (useTrash) "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
-                    else "This cannot be undone.",
+                    if (canTrash) "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
+                    else "Remote storages have no Trash, so this cannot be undone.",
                 )
             },
             confirmButton = {
                 Row {
-                    if (useTrash) {
+                    if (canTrash) {
                         TextButton(onClick = {
                             pendingDelete = null
                             selected = emptySet()
@@ -365,12 +438,51 @@ fun MediaScreen(
                     TextButton(onClick = {
                         pendingDelete = null
                         selected = emptySet()
-                        if (useTrash) moveToTrash(targets) else deletePermanently(targets)
-                    }) { Text(if (useTrash) "Move to Trash" else "Delete") }
+                        if (canTrash) moveToTrash(targets) else deletePermanently(targets)
+                    }) { Text(if (canTrash) "Move to Trash" else "Delete") }
                 }
             },
             dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
         )
+    }
+
+    renameItem?.let { item ->
+        var newName by remember(item) { mutableStateOf(item.name) }
+        AlertDialog(
+            onDismissRequest = { renameItem = null },
+            title = { Text("Rename") },
+            text = { OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(
+                    enabled = newName.isNotBlank() && newName.trim() != item.name,
+                    onClick = {
+                        val n = newName.trim()
+                        renameItem = null
+                        scope.launch {
+                            val failure = try {
+                                withContext(Dispatchers.IO) {
+                                    val parent = item.path.parent ?: FsPath.Root
+                                    FsFactory.resolve(context, store, item.storageId)
+                                        ?.rename(item.path, parent.child(n), replace = false)
+                                }
+                                null
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                e.message ?: e::class.simpleName ?: "failed"
+                            }
+                            reload++
+                            if (failure != null) snack.showSnackbar("Could not rename: $failure")
+                        }
+                    },
+                ) { Text("Rename") }
+            },
+            dismissButton = { TextButton({ renameItem = null }) { Text("Cancel") } },
+        )
+    }
+
+    detailsItem?.let { item ->
+        PropertiesDialog(context, item.storageId, item.path) { detailsItem = null }
     }
 }
 

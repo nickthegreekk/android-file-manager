@@ -7,6 +7,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.nikosm.filemanager.MainActivity
 import com.nikosm.filemanager.R
+import com.nikosm.filemanager.data.Bookmark
 import com.nikosm.filemanager.fs.FsPath
 
 /**
@@ -29,4 +30,32 @@ fun pinFileShortcut(context: Context, storageId: String, path: FsPath): Boolean 
         .build()
     ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
     return true
+}
+
+/**
+ * Replaces the app's dynamic shortcuts (long-press the launcher icon) with the first few
+ * bookmarks. Called from Home whenever the bookmark list changes; max is the launcher's limit
+ * minus one slot kept for the app's own entries.
+ */
+fun updateBookmarkShortcuts(context: Context, bookmarks: List<Bookmark>) {
+    runCatching {
+        val max = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)
+        val limit = minOf(max - 1, 4).coerceAtLeast(0)
+        val shortcuts = bookmarks.take(limit).map { b ->
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                putExtra("shortcut_storage", b.storageId)
+                putExtra("shortcut_path", b.path.toString())
+                putExtra("shortcut_dir", true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            ShortcutInfoCompat.Builder(context, "bookmark:" + b.id)
+                .setShortLabel(b.name.take(25))
+                .setLongLabel(("Bookmark · " + b.name).take(60))
+                .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                .setIntent(intent)
+                .build()
+        }
+        ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
+    }
 }

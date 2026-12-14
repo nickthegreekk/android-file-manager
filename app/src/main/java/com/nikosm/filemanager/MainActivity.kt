@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.ui.FileManagerApp
 import com.nikosm.filemanager.ui.clearOpenWithCache
+import com.nikosm.filemanager.ui.incomingFrom
 import com.nikosm.filemanager.ui.clearShareCache
 
 class MainActivity : ComponentActivity() {
@@ -21,11 +22,13 @@ class MainActivity : ComponentActivity() {
         val extras = intent
         val shortcutStorage = extras?.getStringExtra("shortcut_storage")
         val shortcutPath = extras?.getStringExtra("shortcut_path")
+        val shortcutDir = extras?.getBooleanExtra("shortcut_dir", false) ?: false
+        val incoming = incomingFrom(intent)
         setContent {
             // Debug builds: the development harnesses (SmbTestScreen, SyncTestScreen,
             // StreamTestScreen) open from the shell. Release: a stub that always returns false.
             if (!DevHarness(extras)) {
-                FileManagerApp(openStorage = shortcutStorage, openPath = shortcutPath)
+                FileManagerApp(openStorage = shortcutStorage, openPath = shortcutPath, openAsFolder = shortcutDir, incoming = incoming)
             }
         }
     }

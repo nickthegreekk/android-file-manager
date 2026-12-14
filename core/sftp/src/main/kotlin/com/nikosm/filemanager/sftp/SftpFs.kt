@@ -60,10 +60,14 @@ class SftpFs(
         sftp ?: run {
             ensureBundledBouncyCastle()
             val newSsh = SSHClient()
+            var keyRejected = false
             try {
                 newSsh.addHostKeyVerifier(object : HostKeyVerifier {
-                    override fun verify(hostname: String, port: Int, key: PublicKey): Boolean =
-                        hostKeys.verify(hostname, port, key)
+                    override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
+                        val ok = hostKeys.verify(hostname, port, key)
+                        if (!ok) keyRejected = true
+                        return ok
+                    }
 
                     override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
                 })
@@ -74,8 +78,9 @@ class SftpFs(
                 channel.also { sftp = it }
             } catch (e: Exception) {
                 runCatching { newSsh.close() }
-                throw when (e) {
-                    is SFTPException -> e.translate(FsPath.Root)
+                throw when {
+                    keyRejected -> FsException.Other(FsPath.Root, HostKeyChangedException(e))
+                    e is SFTPException -> e.translate(FsPath.Root)
                     else -> FsException.Other(FsPath.Root, e)
                 }
             }

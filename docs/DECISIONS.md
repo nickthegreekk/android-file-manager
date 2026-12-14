@@ -876,3 +876,65 @@ the same menu (copy/paste etc) in main screen / photos and videos; add an About 
   Copy from Photos → Home → Download bookmark → Paste → test-image (2).png (52.4 KB), trashed and
   Empty trash confirmed; Home long-press: Download bookmark → Open / Remove bookmark; NAS card →
   Open / Paste here / Edit storage / Delete storage. No crashes in logcat.
+
+## 2026-12-14 — Rename, session persistence, incoming share, remote delete, details, media sort/albums, launcher shortcuts (debug only)
+
+User decisions on the suggestion list: Rename yes; "Copy/transfer UX" explained (keep both/replace/skip
+dialog, cancel on the progress banner, foreground-service transfer) — deferred; persistence yes;
+remote storages delete permanently (no Trash); incoming share + archive opener yes; host-key
+warning yes; global search (local + configured storages) yes — deferred; details yes; sort/filter/
+album on Photos/Videos yes; sync polish yes but in a new dedicated section with settings — deferred;
+launcher shortcuts yes; unified media over remote no (latency); workspace tabs yes (session restore);
+app lock no.
+
+- **Rename**: EntryActionMenu (browser + media) and MediaScreen menu got Rename (Icons.Filled.Edit)
+  + Details (Info). BrowserScreen `renameTarget` dialog (prefilled name) → `fs.rename(from,
+  parent.child(new), replace = false)`; MediaScreen renames via FsFactory.resolve. Failure →
+  snackbar "Could not rename: …".
+- **Details**: `ui/PropertiesDialog.kt` — PropertiesDialog(context, storageId, path, onDismiss):
+  Name, Location (label:path), Type (MIME), Size (files: formatBytes; folders: listRecursive file
+  count + total, "Measuring…" until ready), Modified, backend Id.
+- **Remote storages have no Trash**: `BrowserScreen.canTrash = useTrash && (LOCAL || APP_FILES ||
+  volume:)`; delete dialog for remote: "Delete N item(s)?" / "Remote storages have no Trash, so
+  this cannot be undone." with a single Delete button → deletePermanently. MediaScreen:
+  `canTrash = useTrash && targets.all { isLocalStorageId(...) }` (`isLocalStorageId` in
+  StorageLabel.kt).
+- **Session persistence** (`data/SessionStore.kt`, SharedPreferences "session", JSON state
+  {tabs:[{s,p}], active, clip:[{s,p}], cut}): FileManagerApp restores tabs (BrowserTabs.restore —
+  new method) + clipboard (FileClipboard.put(..., cut)) once on start; startDestination = "browse"
+  if tabs were restored else "home"; every change to tabs/active/clipboard saved via LaunchedEffect
+  on snapshots. leaveBrowser = popBackStack() else navigate("home") (browse can now be the start
+  destination; used for onExit and when the last tab closes). Verified: Copy hello.txt → force-stop
+  → relaunch opened on the Download tab with Paste 1 restored.
+- **Incoming share / archive opener** (`ui/Incoming.kt`, MainActivity, manifest): MainActivity gets
+  SEND + SEND_MULTIPLE (*/*) and VIEW (content/file + zip/x-zip-compressed/x-tar/gzip/x-gzip/
+  x-7z-compressed/x-rar-compressed) intent filters; incomingFrom(intent) → Incoming(uris, archive);
+  MainActivity passes it to FileManagerApp (openAsFolder extra for directory shortcuts too);
+  onNewIntent = setIntent + recreate. SEND → saved with saveIncoming(context, uris, storageId,
+  dir) into the last active tab's folder (or local Download): name from OpenableColumns.DISPLAY_NAME
+  or lastPathSegment, uniquified "name (2).ext", .part + rename; Toast "Saved N file(s) to X";
+  navigates to browse at that folder. VIEW archive → copyIncomingArchive to app-files
+  incoming/<name> then navigate archive?storage=appfiles&path=… Verified via am start: SEND
+  test-image.png → test-image (2).png in Download; VIEW slip.zip → ArchiveScreen listing
+  ../escape.txt + ok.txt.
+- **Launcher shortcuts**: `updateBookmarkShortcuts(context, bookmarks)` in HomeShortcut.kt —
+  ShortcutManagerCompat.setDynamicShortcuts with up to min(max-1, 4) bookmarks (intent extras
+  shortcut_storage/shortcut_path/shortcut_dir=true); HomeScreen LaunchedEffect(bookmarks) calls it.
+  FileManagerApp shortcut effect: `tabs.open(openStorage, if (openAsFolder) p else p.parent)`.
+- **MediaScreen sort & albums**: MediaSort enum (Newest first, Oldest first, Largest first, Name
+  A–Z); album filter from MediaItem.bucket (FilterList button → All albums + bucket names); shown =
+  filter + sort; empty text "Nothing in \"album\"". Verified Photos: Sort menu items, picked
+  Largest first; Album menu All albums/Download/Screenshots/Viber.
+- **Host-key warning**: `HostKeyChangedException` in core:sftp HostKeyTrust.kt (IOException
+  "HOST_KEY_CHANGED: the server's host key changed"); SftpFs client() sets keyRejected when
+  hostKeys.verify returns false and wraps the failure in
+  FsException.Other(…, HostKeyChangedException). BrowserScreen error panel: if error contains
+  HOST_KEY_CHANGED → "This server's host key changed" + explanation + "Trust the new key" button
+  (PinnedHostKeys.forget + FsSessions.evict + reload) + Retry. (Not exercised on a live mismatch.)
+- Gotchas: MainActivity already had onNewIntent (setIntent+recreate) — don't add a second; duplicate
+  FsSessions import in BrowserScreen; EntryActionMenu call-site lines are at 36-space indent.
+  Verified on test Redmi b73: Details dialog rows, Rename hello.txt→hello.txt_r→back with on-disk
+  check (keyboard shifts the dialog; tap Rename button after dumping), NAS delete dialog wording
+  (cancelled, server untouched), leaveBrowser from restored browse root → Home, no logcat crashes.
+  Not done from this round: global search, sync section/settings, copy conflict/cancel/foreground
+  service, workspace tab naming.

@@ -12,3 +12,9 @@ fun storageLabel(context: Context, storageId: String): String = when {
         FsFactory.removableVolumes(context).firstOrNull { it.id == storageId }?.label ?: "Removable"
     else -> AppStore(context).storage(storageId)?.name ?: storageId
 }
+
+/** Local storages (internal, app files, removable volume) — the ones that have a Trash. */
+fun isLocalStorageId(storageId: String): Boolean =
+    storageId == FsFactory.STORAGE_LOCAL ||
+        storageId == FsFactory.STORAGE_APP_FILES ||
+        storageId.startsWith("volume:")

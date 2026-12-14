@@ -41,7 +41,9 @@ import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
@@ -97,9 +99,10 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.ClipEntry
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.FileCopier
+import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.data.PinnedHostKeys
 import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.data.FsFactory
-import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
@@ -167,6 +170,8 @@ fun BrowserScreen(
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
     var bookmarksTick by remember { mutableIntStateOf(0) }
+    var renameTarget by remember { mutableStateOf<FsPath?>(null) }
+    var detailsTarget by remember { mutableStateOf<FsPath?>(null) }
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
     val snack = remember { SnackbarHostState() }
@@ -257,6 +262,31 @@ fun BrowserScreen(
                 isArchive(name) -> onOpenArchive(entry.path)
                 isApkPackage(name) -> onInstall(entry.path)
                 else -> scope.launch { snack.showSnackbar("No viewer for .${extensionOf(name)} yet") }
+            }
+        }
+    }
+
+    // Remote storages have no Trash: deleting there is permanent (as in every other manager).
+    val canTrash = useTrash &&
+        (storageId == FsFactory.STORAGE_LOCAL || storageId == FsFactory.STORAGE_APP_FILES || storageId.startsWith("volume:"))
+
+    fun renameEntry(from: FsPath, newName: String) {
+        val trimmed = newName.trim()
+        val parent = from.parent ?: return
+        if (trimmed.isEmpty() || trimmed == from.name) return
+        scope.launch {
+            val failure = try {
+                withContext(Dispatchers.IO) { fs?.rename(from, parent.child(trimmed), replace = false) }
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: e::class.simpleName ?: "failed"
+            }
+            if (failure != null) {
+                snack.showSnackbar("Could not rename: $failure")
+            } else {
+                reload++
             }
         }
     }
@@ -545,11 +575,33 @@ fun BrowserScreen(
                         Modifier.align(Alignment.Center).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Could not read this folder", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(error ?: "", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(12.dp))
-                        Button({ reload++ }) { Text("Retry") }
+                        if (error.orEmpty().contains("HOST_KEY_CHANGED")) {
+                            Text("This server's host key changed", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "The SSH key ${storage?.host ?: "this server"} presents now is different from the one saved when you first connected. " +
+                                    "That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. " +
+                                    "Only trust the new key if you expect this change.",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = {
+                                val s = storage
+                                if (s != null) {
+                                    PinnedHostKeys.forget(context, s.host, s.port)
+                                    FsSessions.evict(storageId)
+                                    reload++
+                                }
+                            }) { Text("Trust the new key") }
+                            TextButton({ reload++ }) { Text("Retry") }
+                        } else {
+                            Text("Could not read this folder", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(error ?: "", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(12.dp))
+                            Button({ reload++ }) { Text("Retry") }
+                        }
                     }
 
                     shown.isEmpty() -> Text(
@@ -585,6 +637,8 @@ fun BrowserScreen(
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onRename = { menuPath = null; renameTarget = entry.path },
+                                    onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
                                     onSelect = { menuPath = null; selected = setOf(entry.path) },
                                     onAddHome = { menuPath = null; addHomeEntry(entry) },
@@ -615,6 +669,8 @@ fun BrowserScreen(
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onRename = { menuPath = null; renameTarget = entry.path },
+                                    onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
                                     onSelect = { menuPath = null; selected = setOf(entry.path) },
                                     onAddHome = { menuPath = null; addHomeEntry(entry) },
@@ -667,19 +723,19 @@ fun BrowserScreen(
         val removeSelected = { selected = emptySet() }
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(if (useTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
+            title = { Text(if (canTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
             text = {
                 Text(
-                    if (useTrash) {
+                    if (canTrash) {
                         "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
                     } else {
-                        "Folders are deleted with everything inside them. This cannot be undone."
+                        "Folders are deleted with everything inside them. Remote storages have no Trash, so this cannot be undone."
                     },
                 )
             },
             confirmButton = {
                 Row {
-                    if (useTrash) {
+                    if (canTrash) {
                         TextButton(onClick = {
                             pendingDelete = null
                             removeSelected()
@@ -689,12 +745,36 @@ fun BrowserScreen(
                     TextButton(onClick = {
                         pendingDelete = null
                         removeSelected()
-                        if (useTrash) moveToTrash(targets) else deletePermanently(targets)
-                    }) { Text(if (useTrash) "Move to Trash" else "Delete") }
+                        if (canTrash) moveToTrash(targets) else deletePermanently(targets)
+                    }) { Text(if (canTrash) "Move to Trash" else "Delete") }
                 }
             },
             dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
         )
+    }
+
+    renameTarget?.let { target ->
+        var newName by remember(target) { mutableStateOf(target.name) }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename") },
+            text = { OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(
+                    enabled = newName.isNotBlank() && newName.trim() != target.name,
+                    onClick = {
+                        val n = newName.trim()
+                        renameTarget = null
+                        renameEntry(target, n)
+                    },
+                ) { Text("Rename") }
+            },
+            dismissButton = { TextButton({ renameTarget = null }) { Text("Cancel") } },
+        )
+    }
+
+    detailsTarget?.let { target ->
+        PropertiesDialog(context, storageId, target) { detailsTarget = null }
     }
 }
 @Composable
@@ -861,6 +941,8 @@ private fun EntryActionMenu(
     onShare: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
+    onRename: () -> Unit,
+    onDetails: () -> Unit,
     onDelete: () -> Unit,
     onSelect: () -> Unit,
     onAddHome: () -> Unit,
@@ -890,6 +972,11 @@ private fun EntryActionMenu(
             onClick = onCut,
         )
         DropdownMenuItem(
+            text = { Text("Rename") },
+            leadingIcon = { Icon(Icons.Filled.Edit, null) },
+            onClick = onRename,
+        )
+        DropdownMenuItem(
             text = { Text("Delete") },
             leadingIcon = { Icon(Icons.Filled.Delete, null) },
             onClick = onDelete,
@@ -899,6 +986,11 @@ private fun EntryActionMenu(
             text = { Text("Select") },
             leadingIcon = { Icon(Icons.Filled.Check, null) },
             onClick = onSelect,
+        )
+        DropdownMenuItem(
+            text = { Text("Details") },
+            leadingIcon = { Icon(Icons.Filled.Info, null) },
+            onClick = onDetails,
         )
         DropdownMenuItem(
             text = { Text("Add to home screen") },

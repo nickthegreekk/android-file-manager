@@ -113,6 +113,7 @@ fun HomeScreen(
     val volumes = remember(refresh, resumeTick) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
     val bookmarks = remember(refresh) { store.bookmarks() }
+    LaunchedEffect(bookmarks) { updateBookmarkShortcuts(context, bookmarks) }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
     val snack = remember { SnackbarHostState() }

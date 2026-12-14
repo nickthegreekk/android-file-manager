@@ -63,6 +63,15 @@ class BrowserTabs {
         }
     }
 
+    /** Loads a saved session (see SessionStore): tabs in order, with the active one restored. */
+    fun restore(saved: List<Pair<String, FsPath>>, activeIndex: Int) {
+        tabs.clear()
+        for ((storageId, path) in saved) {
+            tabs += BrowseTab(nextId++, storageId, path)
+        }
+        activeId = tabs.getOrNull(activeIndex)?.id ?: tabs.lastOrNull()?.id ?: -1L
+    }
+
     fun newTab(storageId: String, path: FsPath = FsPath.Root) {
         val tab = BrowseTab(nextId++, storageId, path)
         tabs += tab
