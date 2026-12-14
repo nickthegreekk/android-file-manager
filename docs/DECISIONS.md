@@ -723,3 +723,26 @@ folder copy with a subfolder visible in-app; listing updates immediately after N
 Paste; immediate file delete and recursive folder delete, checked server-side over ssh with the
 app's session still open. Artifacts cleaned up. 50 core JVM tests green. Version 1.0.3 / code 5,
 FileManager-1.0.3-release.apk (~9.9 MB).
+
+## 2026-12-14 — Cut in the selection toolbar: Paste moves (1.0.4)
+
+`FileClipboard.cut` (mutableState, reset by clear()) marks the clipboard as cut vs copy.
+Selection toolbar now has Copy and Cut (ContentCut) next to Delete; the snackbar says
+"Cut N item(s) — switch tab and Paste to move". Cut items are dimmed (alpha 0.4) in list and grid
+in their own tab. Paste calls `FileCopier.start(..., move = FileClipboard.cut)`.
+
+A move is a **copy followed by deleting the source entry** once every file of the entry has been
+copied and renamed into place — never a rename shortcut, so it works across storages
+(local ↔ SMB ↔ SFTP ↔ OTG) and a failed copy never loses the source. Errors deleting the source
+are reported ("copied, but the original could not be removed (…)"). Moving an entry into the
+folder it already is in is skipped (nothing to do, clipboard kept) and reported as
+"Nothing to move — already in this folder". A fully successful move empties the clipboard
+(`CopyProgress.clearClip`; the browser applies it before showing the snackbar); messages say
+"Moved N files (…)" / "Move failed: …". Partial moves keep the clipboard.
+
+Verified on the test Redmi: local Download → NAS filemanager-test (Cut, Paste) → "Moved 1 file
+(39 B)", file on NAS, local source gone, Paste button gone; then NAS → Download the same way →
+hello.txt back at /sdcard/Download with mtime 13:55 preserved, server folder back to its 3 files;
+same-folder cut→paste shows "Nothing to move — already in this folder" without duplicating.
+Still not done: cancel mid-move, overwrite prompt (always uniquifies), clipboard not persisted.
+Version 1.0.4 / code 6; FileManager-1.0.4-release.apk (1.0.3 APK removed).

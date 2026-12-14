@@ -1,7 +1,10 @@
 package com.nikosm.filemanager.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
@@ -22,11 +25,17 @@ data class ClipEntry(val storageId: String, val path: FsPath)
 /** In-memory clipboard shared by every browser tab (gone when the process dies). */
 object FileClipboard {
     val items = mutableStateListOf<ClipEntry>()
-    fun put(entries: List<ClipEntry>) {
+    /** True when the entries were cut: Paste moves them (copies, then removes the source). */
+    var cut by mutableStateOf(false)
+    fun put(entries: List<ClipEntry>, cut: Boolean = false) {
         items.clear()
         items.addAll(entries)
+        this.cut = cut
     }
-    fun clear() = items.clear()
+    fun clear() {
+        items.clear()
+        cut = false
+    }
 }
 
 data class CopyProgress(
@@ -36,13 +45,19 @@ data class CopyProgress(
     val totalBytes: Long = 0L,
     val finished: String? = null,
     val failed: Boolean = false,
+    /** The run was a move (cut, then Paste). */
+    val moved: Boolean = false,
+    /** A successful move of every entry: the clipboard should be emptied. */
+    val clearClip: Boolean = false,
 )
 
 /**
- * Copies clipboard entries from any storage to any other (local, SMB, SFTP, volumes). Runs in its
- * own scope, so switching tabs or going back does not cancel it. Files are written to
- * "name.part" next to the target and renamed into place when complete — the same commit rule the
- * sync engine uses. A name already present in the target folder gets " (2)", " (3)", …
+ * Copies (or, with [start]'s move flag, moves) clipboard entries from any storage to any other
+ * (local, SMB, SFTP, volumes). Runs in its own scope, so switching tabs or going back does not
+ * cancel it. Files are written to "name.part" next to the target and renamed into place when
+ * complete — the same commit rule the sync engine uses. A name already present in the target
+ * folder gets " (2)", " (3)", … A move is a copy followed by deleting the source entry once every
+ * file of the entry is in place: a failed copy never loses the source.
  */
 object FileCopier {
     private val _state = MutableStateFlow<CopyProgress?>(null)
@@ -55,17 +70,24 @@ object FileCopier {
         if (!busy) _state.value = null
     }
 
-    fun start(context: Context, entries: List<ClipEntry>, destStorageId: String, destDir: FsPath) {
+    fun start(
+        context: Context,
+        entries: List<ClipEntry>,
+        destStorageId: String,
+        destDir: FsPath,
+        move: Boolean = false,
+    ) {
         if (entries.isEmpty() || busy) return
         val app = context.applicationContext
-        _state.value = CopyProgress(running = true)
+        _state.value = CopyProgress(running = true, moved = move)
         job = scope.launch {
             val errors = ArrayList<String>()
             val c = CopyCounters()
             var current = ""
+            var skipped = 0
             fun emit() {
                 c.lastEmit = System.currentTimeMillis()
-                _state.value = CopyProgress(true, current, c.done, c.total)
+                _state.value = CopyProgress(true, current, c.done, c.total, moved = move)
             }
             try {
                 val store = AppStore(app)
@@ -81,6 +103,11 @@ object FileCopier {
                         val srcFs = FsFactory.resolve(app, store, entry.storageId)
                             ?: error("source storage not available")
                         val top = srcFs.stat(entry.path)
+                        if (move && entry.storageId == destStorageId && entry.path.parent == destDir) {
+                            // Moving an entry into the folder it already is in: nothing to do.
+                            skipped++
+                            continue
+                        }
                         if (top.isDirectory && entry.storageId == destStorageId &&
                             destDir.relativeTo(entry.path) != null
                         ) {
@@ -96,9 +123,21 @@ object FileCopier {
                         existing.add(dstName)
                         current = entry.path.name
                         emit()
-                        copyTree(srcFs, entry.path, dstFs, destDir.child(dstName), top.isDirectory, c) { name ->
+                        val dstPath = destDir.child(dstName)
+                        copyTree(srcFs, entry.path, dstFs, dstPath, top.isDirectory, c) { name ->
                             current = name
                             emit()
+                        }
+                        if (move) {
+                            // The copy is committed (renamed into place); only now drop the source.
+                            try {
+                                srcFs.delete(entry.path, recursive = top.isDirectory)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                errors += "${entry.path.name}: copied, but the original could not be removed " +
+                                    "(${e.message ?: e::class.simpleName})"
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -106,23 +145,30 @@ object FileCopier {
                         errors += "${entry.path.name}: ${e.message ?: e::class.simpleName}"
                     }
                 }
+                val verb = if (move) "Moved" else "Copied"
                 _state.value = CopyProgress(
                     running = false,
+                    moved = move,
                     doneBytes = c.done,
                     totalBytes = c.total,
-                    finished = if (errors.isEmpty()) {
-                        "Copied ${c.files} file${if (c.files == 1) "" else "s"} (${formatBytes(c.done)})"
-                    } else {
-                        "Copied ${c.files} file(s), ${errors.size} failed — ${errors.first()}"
+                    finished = when {
+                        errors.isEmpty() && skipped == entries.size ->
+                            "Nothing to move — already in this folder"
+                        errors.isEmpty() ->
+                            "$verb ${c.files} file${if (c.files == 1) "" else "s"} (${formatBytes(c.done)})"
+                        else ->
+                            "$verb ${c.files} file(s), ${errors.size} failed — ${errors.first()}"
                     },
                     failed = errors.isNotEmpty(),
+                    clearClip = move && errors.isEmpty() && skipped == 0,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.value = CopyProgress(
                     running = false,
-                    finished = "Copy failed: ${e.message ?: e::class.simpleName}",
+                    moved = move,
+                    finished = "${if (move) "Move" else "Copy"} failed: ${e.message ?: e::class.simpleName}",
                     failed = true,
                 )
             }

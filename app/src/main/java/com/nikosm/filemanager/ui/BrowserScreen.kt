@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
@@ -77,6 +78,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -176,6 +178,7 @@ fun BrowserScreen(
         val cs = copyState
         if (cs != null && !cs.running) {
             reload++
+            if (cs.clearClip) FileClipboard.clear()
             val msg = cs.finished ?: "Copy finished"
             snack.showSnackbar(msg)
             FileCopier.clear()
@@ -217,6 +220,12 @@ fun BrowserScreen(
         .filter { showHidden || !it.path.name.startsWith(".") }
         .filter { query.isBlank() || it.path.name.contains(query.trim(), ignoreCase = true) }
         .sortedWith(compareBy<FsStat> { !it.isDirectory }.then(if (ascending) comparator else comparator.reversed()))
+
+    val cutHere: Set<FsPath> = if (FileClipboard.cut && clip.isNotEmpty()) {
+        clip.filter { it.storageId == storageId }.map { it.path }.toSet()
+    } else {
+        emptySet()
+    }
 
     fun toggle(entry: FsStat) {
         selected = if (entry.path in selected) selected - entry.path else selected + entry.path
@@ -309,12 +318,32 @@ fun BrowserScreen(
                                 }
                             }
                         }) { Icon(Icons.Filled.ContentCopy, "Copy") }
+                        IconButton(onClick = {
+                            val picked = entries
+                                .filter { it.path in selected }
+                                .map { ClipEntry(storageId, it.path) }
+                            if (picked.isNotEmpty()) {
+                                FileClipboard.put(picked, cut = true)
+                                selected = emptySet()
+                                scope.launch {
+                                    snack.showSnackbar("Cut ${picked.size} item(s) — switch tab and Paste to move")
+                                }
+                            }
+                        }) { Icon(Icons.Filled.ContentCut, "Cut") }
                         IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     } else {
                         if (clip.isNotEmpty()) {
                             IconButton(
                                 enabled = copyState?.running != true,
-                                onClick = { FileCopier.start(context, clip.toList(), storageId, path) },
+                                onClick = {
+                                    FileCopier.start(
+                                        context,
+                                        clip.toList(),
+                                        storageId,
+                                        path,
+                                        move = FileClipboard.cut,
+                                    )
+                                },
                             ) { Icon(Icons.Filled.ContentPaste, "Paste ${clip.size}") }
                         }
                         IconButton({
@@ -436,6 +465,7 @@ fun BrowserScreen(
                             GridEntry(
                                 entry = entry,
                                 selected = entry.path in selected,
+                                dimmed = entry.path in cutHere,
                                 onClick = { openEntry(entry) },
                                 onLongClick = { toggle(entry) },
                             )
@@ -447,6 +477,7 @@ fun BrowserScreen(
                             ListEntry(
                                 entry = entry,
                                 selected = entry.path in selected,
+                                dimmed = entry.path in cutHere,
                                 onClick = { openEntry(entry) },
                                 onLongClick = { toggle(entry) },
                             )
@@ -553,10 +584,11 @@ private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ListEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ListEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .alpha(if (dimmed) 0.4f else 1f)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -585,10 +617,11 @@ private fun ListEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onL
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridEntry(entry: FsStat, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun GridEntry(entry: FsStat, selected: Boolean, dimmed: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
     Column(
         Modifier
             .padding(4.dp)
+            .alpha(if (dimmed) 0.4f else 1f)
             .fillMaxWidth()
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
