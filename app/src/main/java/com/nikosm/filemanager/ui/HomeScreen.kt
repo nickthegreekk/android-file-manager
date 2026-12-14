@@ -236,6 +236,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     FsSessions.evict(s.id)
+                    if (s.kind == StorageKind.SFTP) com.nikosm.filemanager.data.PinnedHostKeys.forget(context, s.host, s.port)
                     store.deleteStorage(s.id)
                     deleteStorage = null
                     refresh++

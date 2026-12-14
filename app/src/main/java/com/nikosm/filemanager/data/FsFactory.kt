@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object FsFactory {
 
-    fun open(storage: Storage, String: String): Fs = when (storage.kind) {
+    fun open(context: Context, storage: Storage, String: String): Fs = when (storage.kind) {
         StorageKind.SMB -> SmbFs(
             SmbTarget(host = storage.host, share = storage.share, username = storage.username, port = storage.port),
             String,
@@ -27,6 +27,7 @@ object FsFactory {
         StorageKind.SFTP -> SftpFs(
             SftpTarget(host = storage.host, username = storage.username, port = storage.port),
             String,
+            PinnedHostKeys.get(context),
         )
     }
 
@@ -106,7 +107,7 @@ object FsSessions {
     private val sessions = ConcurrentHashMap<String, Fs>()
 
     fun get(store: AppStore, storage: Storage): Fs =
-        sessions.getOrPut(storage.id) { FsFactory.open(storage, store.String(storage.id)) }
+        sessions.getOrPut(storage.id) { FsFactory.open(store.appContext, storage, store.String(storage.id)) }
 
     fun evict(id: String) {
         sessions.remove(id)?.let { FsFactory.close(it) }

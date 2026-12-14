@@ -271,6 +271,18 @@ Verified on the phone: video playing → HOME → `dumpsys media_session` shows 
 `state=3` (PLAYING) with position advancing, PlaybackService running, notification record present;
 MEDIA_PAUSE key → state=2 (PAUSED). Note: `onTaskRemoved` stops the service only when paused.
 
+## 2026-12-14 — SSH host-key pinning (TOFU)
+
+`HostKeyTrust` (core:sftp) is the decision point for a server's host key; `SftpFs` takes one
+(default `HostKeyTrust.Promiscuous`, **tests only**). The app passes `PinnedHostKeys`
+(SharedPreferences "ssh_host_keys", keyed by `host:port`): first connection pins the OpenSSH-style
+`SHA256:<base64>` fingerprint; any later connection presenting a different key is refused and the
+SSH handshake fails before auth. The pin is forgotten when the storage is deleted. JF:
+`FsFactory.open(context, storage, pass)` now takes the Context it needs for the pin store.
+Covered by a JVM test against the in-process sshd: the same server reports the same key twice and
+a rejecting trust makes the connection throw. Not exercised against a real SFTP server on the
+phone yet (no SFTP storage configured there).
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

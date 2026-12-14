@@ -132,7 +132,7 @@ fun AddStorageScreen(onDone: () -> Unit) {
                             val message = withContext(Dispatchers.IO) {
                                 var fs: Fs? = null
                                 try {
-                                    fs = FsFactory.open(probeStorage(), pass)
+                                    fs = FsFactory.open(context, probeStorage(), pass)
                                     "Connected — root lists ${fs.list(FsPath.Root).size} entries"
                                 } catch (e: Exception) {
                                     "ERROR ${e::class.simpleName}: ${e.message}"

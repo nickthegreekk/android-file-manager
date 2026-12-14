@@ -16,7 +16,8 @@ import net.schmizz.sshj.sftp.RenameFlags
 import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
-import net.schmizz.sshj.transport.verification.PromiscuousVerifier
+import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import java.security.PublicKey
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -33,8 +34,8 @@ import java.io.OutputStream
  * run on [Dispatchers.IO]; every sshj error is translated to an [FsException].
  *
  * Known gaps, deliberately:
- * - **Host keys are not verified yet** ([PromiscuousVerifier]). Fine for a harness on a home LAN,
- *   *not* fine for a released app: pin the host key on first connection and refuse a change.
+ * - Host keys go through [hostKeys]: the app passes a trust-on-first-use pinner; the default
+ *   [HostKeyTrust.Promiscuous] exists only for tests and must never be used by the app.
  * - SFTP v3 timestamps are whole seconds, so [setMtime] rounds down and [FsStat.mtimeMillis] is a
  *   multiple of 1000. That is one of the differences the sync engine's 2 s mtime slack exists for.
  * - sshj's `rename` is POSIX rename and overwrites, while SFTP v3 has no "replace" flag. So
@@ -44,6 +45,7 @@ import java.io.OutputStream
 class SftpFs(
     private val target: SftpTarget,
     private val String: String,
+    private val hostKeys: HostKeyTrust = HostKeyTrust.Promiscuous,
 ) : Fs, Closeable {
 
     override val scheme: String = "sftp"
@@ -56,7 +58,12 @@ class SftpFs(
         sftp ?: run {
             val newSsh = SSHClient()
             try {
-                newSsh.addHostKeyVerifier(PromiscuousVerifier())
+                newSsh.addHostKeyVerifier(object : HostKeyVerifier {
+                    override fun verify(hostname: String, port: Int, key: PublicKey): Boolean =
+                        hostKeys.verify(hostname, port, key)
+
+                    override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
+                })
                 newSsh.connect(target.host, target.port)
                 newSsh.authPassword(target.username, String)
                 val channel = newSsh.newSFTPClient()

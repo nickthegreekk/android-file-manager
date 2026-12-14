@@ -16,6 +16,7 @@ import com.nikosm.filemanager.sync.SyncMode
 class AppStore(context: Context) {
 
     private val app = context.applicationContext
+    val appContext: Context get() = app
     private val helper = Helper(app)
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
         app,

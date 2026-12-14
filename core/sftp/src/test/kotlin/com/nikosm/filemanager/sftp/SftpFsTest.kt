@@ -162,4 +162,21 @@ class SftpFsTest {
             assertEquals(stamp, fs.stat(p).mtimeMillis)
         }
     }
+
+    @Test
+    fun `host keys go through the trust callback and a refusal fails the connection`(): Unit = runBlocking {
+        val seen = java.util.Collections.synchronizedList(ArrayList<java.security.PublicKey>())
+        val accept = HostKeyTrust { _, _, key -> seen.add(key); true }
+        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", accept).use { fs -> fs.list(FsPath.Root) }
+        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", accept).use { fs -> fs.list(FsPath.Root) }
+        org.junit.Assert.assertTrue("the server key should be reported on every handshake", seen.size >= 2)
+        org.junit.Assert.assertEquals("same server, same key", 1, seen.distinct().size)
+
+        val reject = HostKeyTrust { _, _, _ -> false }
+        assertThrows(com.nikosm.filemanager.fs.FsException.Other::class.java) {
+            runBlocking {
+                SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", reject).use { fs -> fs.list(FsPath.Root) }
+            }
+        }
+    }
 }
