@@ -1,0 +1,252 @@
+package com.nikosm.filemanager.sftp
+
+import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsException
+import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.fs.FsStat
+import com.nikosm.filemanager.fs.WriteMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.sftp.FileAttributes
+import net.schmizz.sshj.sftp.FileMode
+import net.schmizz.sshj.sftp.OpenMode
+import net.schmizz.sshj.sftp.RemoteFile
+import net.schmizz.sshj.sftp.RenameFlags
+import net.schmizz.sshj.sftp.Response
+import net.schmizz.sshj.sftp.SFTPClient
+import net.schmizz.sshj.sftp.SFTPException
+import net.schmizz.sshj.transport.verification.PromiscuousVerifier
+import java.io.Closeable
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * An SFTP server as an [Fs], over sshj.
+ *
+ * Paths are **absolute on the server**: an [FsPath] of `a/b` is `/a/b` there. (SMB paths are relative
+ * to their share root; the protocols genuinely differ, and pretending otherwise would make one
+ * root mean two different things.)
+ *
+ * One SSH connection and one SFTP channel per instance, opened on first use and reused. All calls
+ * run on [Dispatchers.IO]; every sshj error is translated to an [FsException].
+ *
+ * Known gaps, deliberately:
+ * - **Host keys are not verified yet** ([PromiscuousVerifier]). Fine for a harness on a home LAN,
+ *   *not* fine for a released app: pin the host key on first connection and refuse a change.
+ * - SFTP v3 timestamps are whole seconds, so [setMtime] rounds down and [FsStat.mtimeMillis] is a
+ *   multiple of 1000. That is one of the differences the sync engine's 2 s mtime slack exists for.
+ * - sshj's `rename` is POSIX rename and overwrites, while SFTP v3 has no "replace" flag. So
+ *   `rename(..., replace = false)` checks the target first and refuses; a race window remains that
+ *   no v3 server can close.
+ */
+class SftpFs(
+    private val target: SftpTarget,
+    private val String: String,
+) : Fs, Closeable {
+
+    override val scheme: String = "sftp"
+
+    private val lock = Any()
+    private var ssh: SSHClient? = null
+    private var sftp: SFTPClient? = null
+
+    private fun client(): SFTPClient = synchronized(lock) {
+        sftp ?: run {
+            val newSsh = SSHClient()
+            try {
+                newSsh.addHostKeyVerifier(PromiscuousVerifier())
+                newSsh.connect(target.host, target.port)
+                newSsh.authPassword(target.username, String)
+                val channel = newSsh.newSFTPClient()
+                ssh = newSsh
+                channel.also { sftp = it }
+            } catch (e: Exception) {
+                runCatching { newSsh.close() }
+                throw when (e) {
+                    is SFTPException -> e.translate(FsPath.Root)
+                    else -> FsException.Other(FsPath.Root, e)
+                }
+            }
+        }
+    }
+
+    private fun remote(path: FsPath): String = "/" + path.segments.joinToString("/")
+
+    private suspend fun <T> onSftp(on: FsPath, block: SFTPClient.() -> T): T = withContext(Dispatchers.IO) {
+        val channel = client()
+        try {
+            channel.block()
+        } catch (e: SFTPException) {
+            throw e.translate(on)
+        } catch (e: IOException) {
+            throw FsException.Other(on, e)
+        }
+    }
+
+    private fun SFTPException.translate(path: FsPath): FsException = when (statusCode) {
+        Response.StatusCode.NO_SUCH_FILE, Response.StatusCode.NO_SUCH_PATH -> FsException.NotFound(path, this)
+        Response.StatusCode.PERMISSION_DENIED -> FsException.AccessDenied(path, this)
+        else -> FsException.Other(path, this)
+    }
+
+    private fun ensureDir(path: FsPath) {
+        val channel = client()
+        for (depth in 1..path.segments.size) {
+            val prefix = FsPath(path.segments.take(depth))
+            if (channel.statExistence(remote(prefix)) == null) channel.mkdir(remote(prefix))
+        }
+    }
+
+    override suspend fun stat(path: FsPath): FsStat = onSftp(path) {
+        val attributes = stat(remote(path))
+        FsStat(
+            path = path,
+            isDirectory = attributes.type == FileMode.Type.DIRECTORY,
+            size = attributes.size,
+            mtimeMillis = attributes.mtime * 1000L,
+        )
+    }
+
+    override suspend fun list(path: FsPath): List<FsStat> = onSftp(path) {
+        ls(remote(path))
+            .filter { it.name != "." && it.name != ".." }
+            .map { entry ->
+                FsStat(
+                    path = path.child(entry.name),
+                    isDirectory = entry.isDirectory,
+                    size = entry.attributes.size,
+                    mtimeMillis = entry.attributes.mtime * 1000L,
+                )
+            }
+            .sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
+    }
+
+    override suspend fun openRead(path: FsPath, offset: Long): InputStream = onSftp(path) {
+        SftpInputStream(open(remote(path), setOf(OpenMode.READ)), offset)
+    }
+
+    override suspend fun openWrite(path: FsPath, mode: WriteMode): OutputStream {
+        val parent = path.parent
+        if (parent != null && !parent.isRoot) {
+            withContext(Dispatchers.IO) { ensureDir(parent) }
+        }
+        return onSftp(path) {
+            val openModes = when (mode) {
+                WriteMode.Truncate -> setOf(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
+                WriteMode.Append -> setOf(OpenMode.WRITE, OpenMode.CREAT)
+                is WriteMode.Resume -> setOf(OpenMode.WRITE)
+            }
+            val file = open(remote(path), openModes)
+            when (mode) {
+                WriteMode.Truncate -> SftpOutputStream(file, 0L)
+                WriteMode.Append -> SftpOutputStream(file, file.length())
+                is WriteMode.Resume -> {
+                    val length = file.length()
+                    if (length < mode.offset) {
+                        file.close()
+                        throw FsException.Other(
+                            path,
+                            IOException("cannot resume at ${mode.offset}: the file is only $length bytes"),
+                        )
+                    }
+                    SftpOutputStream(file, mode.offset)
+                }
+            }
+        }
+    }
+
+    override suspend fun createDirectory(path: FsPath): Unit = withContext(Dispatchers.IO) { ensureDir(path) }
+
+    override suspend fun delete(path: FsPath, recursive: Boolean): Unit = onSftp(path) {
+        val attributes = statExistence(remote(path)) ?: throw FsException.NotFound(path)
+        if (attributes.type == FileMode.Type.DIRECTORY) {
+            if (recursive) rmdirs(remote(path)) else rmdir(remote(path))
+        } else {
+            rm(remote(path))
+        }
+    }
+
+    override suspend fun rename(from: FsPath, to: FsPath, replace: Boolean): Unit = onSftp(from) {
+        if (!replace && statExistence(remote(to)) != null) {
+            throw FsException.Other(to, IOException("$to already exists"))
+        }
+        // The OVERWRITE flag is what lets a server replace the target; without it some (Apache
+        // MINA) fail instead of doing bare POSIX overwrite.
+        if (replace) {
+            rename(remote(from), remote(to), setOf(RenameFlags.OVERWRITE))
+        } else {
+            rename(remote(from), remote(to))
+        }
+    }
+
+    override suspend fun setMtime(path: FsPath, mtimeMillis: Long): Unit = onSftp(path) {
+        val attributes = stat(remote(path))
+        setattr(
+            remote(path),
+            FileAttributes.Builder()
+                .withAtimeMtime(attributes.atime, mtimeMillis / 1000L)
+                .build(),
+        )
+    }
+
+    override fun close() {
+        synchronized(lock) {
+            runCatching { sftp?.close() }
+            runCatching { ssh?.close() }
+            sftp = null
+            ssh = null
+        }
+    }
+}
+
+/** Reads from an absolute offset; sshj's own stream only starts at 0. */
+private class SftpInputStream(private val file: RemoteFile, start: Long) : InputStream() {
+
+    private var position = start
+    private var closed = false
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        val n = read(one, 0, 1)
+        return if (n <= 0) -1 else one[0].toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (closed) throw IOException("stream closed")
+        if (len == 0) return 0
+        val n = file.read(position, b, off, len)
+        if (n <= 0) return -1
+        position += n
+        return n
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        file.close()
+    }
+}
+
+/** Writes at an absolute offset — the write half of a resumed transfer. */
+private class SftpOutputStream(private val file: RemoteFile, start: Long) : OutputStream() {
+
+    private var position = start
+    private var closed = false
+
+    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        if (closed) throw IOException("stream closed")
+        if (len == 0) return
+        file.write(position, b, off, len)
+        position += len
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        file.close()
+    }
+}

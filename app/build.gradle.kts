@@ -48,6 +48,7 @@ dependencies {
     implementation(project(":core:fs"))
     implementation(project(":core:smb"))
     implementation(project(":core:sync"))
+    implementation(project(":core:sftp"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

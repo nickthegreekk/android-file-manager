@@ -97,6 +97,34 @@ the share; the next run resumed from it and read only the tail (progress started
 16 MiB), then SHA-256 of both sides matched. `svc wifi disable` cut the link but `svc wifi enable`
 did **not** bring it back — `cmd wifi set-wifi-enabled enabled` did.
 
+## 2026-12-14 — SFTP backend (milestone 4)
+
+**sshj 0.50.0**, not JSch. Modern API (offset `RemoteFile.read/write`, `FileAttributes.Builder`,
+`SFTPClient`), Apache-2.0, and aligns with the bcprov/bcpkix 1.87 already in the dependency graph.
+Cost: the larger of the two Java SSH libraries; JSch would be smaller but its API is older and its
+fork churn is a known problem.
+
+**Paths are absolute on the server** (`FsPath("a/b")` → `/a/b`), unlike SMB where they are relative
+to the share root. The protocols genuinely differ; hiding that would make one `FsConfig.fsRoot`
+mean two things. In the app, the pair's `remoteRoot` is what the user picks.
+
+**Host keys are accepted promiscuously for now** (`PromiscuousVerifier`). Acceptable for a harness
+on the LAN, **not** acceptable in a release: the UI milestone must pin the server key on first
+connection and refuse a change (TOFU). Listed here so it cannot be "forgotten" out of the release.
+
+**SFTP v3 mtimes are whole seconds** — `setMtime` rounds down, `FsStat.mtimeMillis` is a multiple of
+1000. The per-side index and the 2 s slack added for SMB already cover this: a sync-over-SFTP test
+with a local mtime of `1_700_000_000_000` converges on the second run.
+
+**rename**: SFTP v3 has no replace flag, and servers differ — Apache MINA fails rather than doing a
+bare POSIX overwrite. So `replace = false` checks existence first and refuses, and `replace = true`
+sends `RenameFlags.OVERWRITE`. A race window in the check remains; no v3 server can close it.
+
+**Tests run against a real SFTP server in-process**: Apache MINA sshd 2.20.1 on 127.0.0.1, rooted at
+a temp dir (`VirtualFileSystemFactory`), password auth. No external sshd, no network beyond
+loopback: 9 `SftpFsTest` + 2 `SftpSyncTest`, and the sync tests use the **unchanged**
+`SyncExecutor`/`SyncPlanner` — the payoff of the `Fs` abstraction.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

@@ -20,6 +20,8 @@ smbj = "0.15.0"
 bcprov = "1.87"
 slf4j = "2.0.20"
 junit = "4.13.2"
+sshj = "0.50.0"
+sshd = "2.20.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -40,6 +42,9 @@ bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "b
 slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4j" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
+sshd-core = { group = "org.apache.sshd", name = "sshd-core", version.ref = "sshd" }
+sshd-sftp = { group = "org.apache.sshd", name = "sshd-sftp", version.ref = "sshd" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

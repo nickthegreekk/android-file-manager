@@ -52,7 +52,7 @@ other apps' "Open with" lands here) · USB OTG browsing.
 3. **Pair persistence + real device run.** Index in Room (KSP); one real pair
    `/sdcard/…/test ⇄ hdd320/filemanager-test`; interrupt a 200 MB transfer mid-flight, kill the app,
    resume, verify by hash on both sides.
-4. **SFTP backend** (sshj), dropped straight into the same sync path.
+4. ~~**SFTP backend** (sshj)~~ **DONE 2026-12-14** — dropped straight into the same sync path, no engine change.
 5. **Browser UI.** Compose with **Material 3 Expressive** — the current Material look, motion
    included, not a 2019 list with rounded corners. Multiple storages, list/grid, sort, search,
    multi-select operations, gesture-driven, predictive back. This is where "elegant" is either true
