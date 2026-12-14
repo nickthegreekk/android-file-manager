@@ -84,14 +84,38 @@ class SftpFs(
 
     private fun remote(path: FsPath): String = "/" + path.segments.joinToString("/")
 
+    private fun reset() {
+        synchronized(lock) {
+            runCatching { sftp?.close() }
+            runCatching { ssh?.close() }
+            sftp = null
+            ssh = null
+        }
+    }
+
+    /**
+     * A dead SSH transport (Wi-Fi change, sleep, idle timeout) never recovers on its own, so on a
+     * non-SFTP failure drop the cached client and retry once on a fresh connection. SFTP status
+     * codes (NO_SUCH_FILE, PERMISSION_DENIED, …) are real results and are never retried.
+     */
     private suspend fun <T> onSftp(on: FsPath, block: SFTPClient.() -> T): T = withContext(Dispatchers.IO) {
-        val channel = client()
         try {
-            channel.block()
+            client().block()
         } catch (e: SFTPException) {
             throw e.translate(on)
-        } catch (e: IOException) {
-            throw FsException.Other(on, e)
+        } catch (e: FsException) {
+            throw e
+        } catch (e: Exception) {
+            reset()
+            try {
+                client().block()
+            } catch (e2: SFTPException) {
+                throw e2.translate(on)
+            } catch (e2: FsException) {
+                throw e2
+            } catch (e2: Exception) {
+                throw FsException.Other(on, e2)
+            }
         }
     }
 
@@ -101,11 +125,10 @@ class SftpFs(
         else -> FsException.Other(path, this)
     }
 
-    private fun ensureDir(path: FsPath) {
-        val channel = client()
+    private suspend fun ensureDir(path: FsPath): Unit = onSftp(path) {
         for (depth in 1..path.segments.size) {
             val prefix = FsPath(path.segments.take(depth))
-            if (channel.statExistence(remote(prefix)) == null) channel.mkdir(remote(prefix))
+            if (statExistence(remote(prefix)) == null) mkdir(remote(prefix))
         }
     }
 
@@ -139,9 +162,7 @@ class SftpFs(
 
     override suspend fun openWrite(path: FsPath, mode: WriteMode): OutputStream {
         val parent = path.parent
-        if (parent != null && !parent.isRoot) {
-            withContext(Dispatchers.IO) { ensureDir(parent) }
-        }
+        if (parent != null && !parent.isRoot) ensureDir(parent)
         return onSftp(path) {
             val openModes = when (mode) {
                 WriteMode.Truncate -> setOf(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
@@ -167,7 +188,7 @@ class SftpFs(
         }
     }
 
-    override suspend fun createDirectory(path: FsPath): Unit = withContext(Dispatchers.IO) { ensureDir(path) }
+    override suspend fun createDirectory(path: FsPath): Unit = ensureDir(path)
 
     override suspend fun delete(path: FsPath, recursive: Boolean): Unit = onSftp(path) {
         val attributes = statExistence(remote(path)) ?: throw FsException.NotFound(path)
@@ -201,14 +222,7 @@ class SftpFs(
         )
     }
 
-    override fun close() {
-        synchronized(lock) {
-            runCatching { sftp?.close() }
-            runCatching { ssh?.close() }
-            sftp = null
-            ssh = null
-        }
-    }
+    override fun close() = reset()
 }
 
 /** Reads from an absolute offset; sshj's own stream only starts at 0. */

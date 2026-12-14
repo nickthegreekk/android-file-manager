@@ -85,13 +85,41 @@ class SmbFs(
         return path.segments.joinToString("\\")
     }
 
+    private fun reset() {
+        synchronized(lock) {
+            runCatching { diskShare?.close() }
+            runCatching { client?.close() }
+            diskShare = null
+            client = null
+        }
+    }
+
+    /**
+     * Runs [block] on the share. A connection-level failure (Wi-Fi dropped, device sleep, the server
+     * closing an idle session) leaves the cached session permanently dead — smbj then says e.g.
+     * "… has already been closed" forever, even after a Retry. So drop the session and retry once
+     * on a fresh connection. Server answers ([SMBApiException]) are real results and are
+     * never retried.
+     */
     private suspend fun <T> onShare(on: FsPath, block: DiskShare.() -> T): T =
         withContext(Dispatchers.IO) {
-            val share = share()
             try {
-                share.block()
+                share().block()
             } catch (e: SMBApiException) {
                 throw e.translate(on)
+            } catch (e: FsException) {
+                throw e
+            } catch (e: Exception) {
+                reset()
+                try {
+                    share().block()
+                } catch (e2: SMBApiException) {
+                    throw e2.translate(on)
+                } catch (e2: FsException) {
+                    throw e2
+                } catch (e2: Exception) {
+                    throw FsException.Other(on, e2)
+                }
             }
         }
 
@@ -229,14 +257,7 @@ class SmbFs(
         )
     }
 
-    override fun close() {
-        synchronized(lock) {
-            runCatching { diskShare?.close() }
-            runCatching { client?.close() }
-            diskShare = null
-            client = null
-        }
-    }
+    override fun close() = reset()
 }
 
 /**

@@ -633,3 +633,22 @@ sync-test.txt was on the server with the same content.
   Installing it over the debug-signed build needs an uninstall (data such as saved passwords and
   pairs is lost); the phone currently runs the minified debug-signed build.
 - Core JVM tests: 50 tests, 0 failures (fs, sync, sftp).
+
+## 2026-12-14 — edit a storage in place; recover from a dead SMB/SFTP session (1.0.1)
+
+- **Edit storage**: Home's storage card now has an Edit button (next to delete) → `AddStorageScreen`
+  in edit mode (`addStorage?edit=<id>`): every field prefilled, the password field empty and
+  "leave empty to keep the saved password"; Save keeps the same storage id, saves the new values (or
+  the old password), evicts the cached FsSessions connection (so a changed host/port/password takes
+  effect) and, for SFTP with a changed host/port, forgets the pinned host key. "Test connection"
+  uses the typed password or the saved one. Verified on the test phone: rename NAS → NASX →
+  open (lists files, saved password still works) → rename back to NAS.
+- **"opening the SMB point works the first time but not the second time"**: reproduced with the
+  test phone by toggling Wi-Fi between opens: `Could not read this folder — <class> has already been
+  closed`. FsSessions keeps the SmbFs (and SftpFs) cached with its session; when the connection dies
+  outside the app (Wi-Fi change, sleep, idle timeout) smbj/sshj never recover and Retry fails forever.
+  Fix: `SmbFs.onShare` and `SftpFs.onSftp` now drop the cached session (`reset()`) and retry the call
+  once on a fresh connection when the failure is not a protocol error (SMBApiException/SFTPException
+  and FsException are real results and are never retried); `ensureDir` on SFTP goes through onSftp so
+  it retries too. Verified: NAS → Home → Wi-Fi off/on → NAS lists the share again.
+- Release APK 1.0.1 (versionCode 3), FileManager-1.0.1-release.apk; core tests green.

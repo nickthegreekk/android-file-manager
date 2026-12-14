@@ -41,6 +41,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.data.PinnedHostKeys
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
 import com.nikosm.filemanager.fs.Fs
@@ -51,17 +53,21 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 @Composable
-fun AddStorageScreen(onDone: () -> Unit) {
+fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val scope = rememberCoroutineScope()
 
-    var kind by remember { mutableStateOf(StorageKind.SMB) }
-    var name by remember { mutableStateOf("") }
-    var host by remember { mutableStateOf("") }
-    var port by remember { mutableStateOf("445") }
-    var share by remember { mutableStateOf("") }
-    var user by remember { mutableStateOf("") }
+    // Edit mode: an existing storage prefilled; a blank password field keeps the saved one.
+    val existing = remember { editId?.let { store.storage(it) } }
+    val savedSecret = remember(existing) { existing?.let { store.String(it.id) } ?: "" }
+
+    var kind by remember { mutableStateOf(existing?.kind ?: StorageKind.SMB) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var host by remember { mutableStateOf(existing?.host ?: "") }
+    var port by remember { mutableStateOf(existing?.port?.takeIf { it > 0 }?.toString() ?: "445") }
+    var share by remember { mutableStateOf(existing?.share ?: "") }
+    var user by remember { mutableStateOf(existing?.username ?: "") }
     var pass by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -83,7 +89,7 @@ fun AddStorageScreen(onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add storage") },
+                title = { Text(if (existing != null) "Edit storage" else "Add storage") },
                 navigationIcon = {
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
@@ -119,6 +125,9 @@ fun AddStorageScreen(onDone: () -> Unit) {
             OutlinedTextField(
                 pass, { pass = it }, label = { Text("Password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
+                placeholder = if (existing != null) {
+                    { Text("Leave empty to keep the saved password") }
+                } else null,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
 
@@ -132,7 +141,7 @@ fun AddStorageScreen(onDone: () -> Unit) {
                             val message = withContext(Dispatchers.IO) {
                                 var fs: Fs? = null
                                 try {
-                                    fs = FsFactory.open(context, probeStorage(), pass)
+                                    fs = FsFactory.open(context, probeStorage(), pass.ifEmpty { savedSecret })
                                     "Connected — root lists ${fs.list(FsPath.Root).size} entries"
                                 } catch (e: Exception) {
                                     "ERROR ${e::class.simpleName}: ${e.message}"
@@ -155,16 +164,24 @@ fun AddStorageScreen(onDone: () -> Unit) {
                 Button(
                     enabled = valid && !testing,
                     onClick = {
+                        val old = existing
                         val storage = Storage(
-                            id = UUID.randomUUID().toString(),
+                            id = old?.id ?: UUID.randomUUID().toString(),
                             name = name.trim().ifEmpty { host.trim() },
                             kind = kind,
                             host = host.trim(),
                             port = portInt ?: 0,
-                            share = share.trim(),
+                            share = if (kind == StorageKind.SMB) share.trim() else "",
                             username = user.trim(),
                         )
-                        store.saveStorage(storage, pass)
+                        store.saveStorage(storage, pass.ifEmpty { savedSecret })
+                        if (old != null) {
+                            // Cached connections used the old host/port/password (or kind): drop them.
+                            FsSessions.evict(old.id)
+                            if (old.kind == StorageKind.SFTP && (old.host != storage.host || old.port != storage.port)) {
+                                PinnedHostKeys.forget(context, old.host, old.port)
+                            }
+                        }
                         onDone()
                     },
                 ) { Text("Save") }

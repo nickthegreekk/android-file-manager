@@ -68,6 +68,7 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onAddPair = { nav.navigate("addPair") },
                     onOpenApps = { nav.navigate("apps") },
+                    onEditStorage = { id -> nav.navigate("addStorage?edit=$id") },
                 )
             }
             composable(
@@ -86,8 +87,14 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable("addStorage") {
-                AddStorageScreen(onDone = { nav.popBackStack() })
+            composable(
+                route = "addStorage?edit={edit}",
+                arguments = listOf(navArgument("edit") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
+                AddStorageScreen(
+                    onDone = { nav.popBackStack() },
+                    editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
+                )
             }
             composable(
                 route = "browse?storage={storage}&path={path}",

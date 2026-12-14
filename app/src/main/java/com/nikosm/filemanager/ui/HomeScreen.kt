@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Sync
@@ -75,6 +76,7 @@ fun HomeScreen(
     onOpenPair: (String) -> Unit,
     onAddPair: () -> Unit,
     onOpenApps: () -> Unit,
+    onEditStorage: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -202,6 +204,9 @@ fun HomeScreen(
                         Column(Modifier.weight(1f)) {
                             Text(storage.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             Text(storage.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton({ onEditStorage(storage.id) }) {
+                            Icon(Icons.Filled.Edit, "Edit storage")
                         }
                         IconButton({ deleteStorage = storage }) {
                             Icon(Icons.Filled.DeleteOutline, "Delete storage")
