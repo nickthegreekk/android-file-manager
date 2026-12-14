@@ -3,9 +3,12 @@
 package com.nikosm.filemanager.ui
 
 import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,10 +20,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -29,13 +34,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.SqliteSyncIndex
+import com.nikosm.filemanager.data.SyncScheduler
+import com.nikosm.filemanager.data.SyncStatus
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncAction
 import com.nikosm.filemanager.sync.SyncExecutor
@@ -45,20 +54,38 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** One sync pair: its settings, a "Sync now" button, live progress and the last report. */
+private val INTERVALS = listOf(15, 60, 360, 720, 1440)
+
+private fun intervalLabel(minutes: Int): String = when {
+    minutes < 60 -> "${minutes}m"
+    minutes < 1440 -> "${minutes / 60}h"
+    else -> "${minutes / 1440}d"
+}
+
+/** One sync pair: its settings, scheduling, a "Sync now" button, live progress and the last report. */
 @Composable
 fun PairScreen(pairId: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
-    val pair = remember(pairId) { store.pair(pairId) }
-    val storage = remember(pairId) { pair?.let { store.storage(it.storageId) } }
+    var pair by remember(pairId) { mutableStateOf(store.pair(pairId)) }
+    val storage = pair?.let { store.storage(it.storageId) }
     val scope = rememberCoroutineScope()
 
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<String?>(null) }
     var notes by remember { mutableStateOf(emptyList<String>()) }
     var report by remember { mutableStateOf<String?>(null) }
+    var lastStatus by remember(pairId) { mutableStateOf(SyncStatus.read(context, pairId)) }
+
+    fun saveAndReschedule(updated: com.nikosm.filemanager.data.PairConfig) {
+        store.savePair(updated)
+        if (updated.autoSync) SyncScheduler.schedule(context, updated) else SyncScheduler.cancel(context, updated.id)
+        pair = updated
+    }
 
     Scaffold(
         topBar = {
@@ -73,19 +100,50 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
         Column(
             Modifier.padding(padding).padding(16.dp).fillMaxSize().verticalScroll(rememberScrollState()),
         ) {
-            if (pair == null || storage == null) {
+            val current = pair
+            if (current == null || storage == null) {
                 Text("Pair or storage not found.")
                 return@Column
             }
-            Text("Local folder: ${pair.localFolder}", style = MaterialTheme.typography.bodyMedium)
+            Text("Local folder: ${current.localFolder}", style = MaterialTheme.typography.bodyMedium)
             Text("Server: ${storage.name} (${storage.url})", style = MaterialTheme.typography.bodyMedium)
-            Text("Server folder: ${pair.remotePath.ifEmpty { "/" }}", style = MaterialTheme.typography.bodyMedium)
+            Text("Server folder: ${current.remotePath.ifEmpty { "/" }}", style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Direction: ${pair.mode.label()} · " +
-                    if (pair.propagateDeletes) "deletes propagate" else "deletes stay where they are",
+                "Direction: ${current.mode.label()} · " +
+                    if (current.propagateDeletes) "deletes propagate" else "deletes stay where they are",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = current.autoSync,
+                    onCheckedChange = { checked -> saveAndReschedule(current.copy(autoSync = checked)) },
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Runs automatically on Wi-Fi (unmetered network) at the interval below.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (current.autoSync) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    INTERVALS.forEach { minutes ->
+                        FilterChip(
+                            selected = current.intervalMinutes == minutes,
+                            onClick = { saveAndReschedule(current.copy(intervalMinutes = minutes)) },
+                            label = { Text(intervalLabel(minutes)) },
+                        )
+                    }
+                }
+            }
 
             Button(
                 enabled = !running,
@@ -97,18 +155,18 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                     scope.launch {
                         try {
                             val summary = withContext(Dispatchers.IO) {
-                                val local = com.nikosm.filemanager.data.FsFactory.localFolder(context, pair.localFolder)
+                                val local = FsFactory.localFolder(context, current.localFolder)
                                 val remote = FsSessions.get(store, storage)
-                                val index = SqliteSyncIndex(context, pair.id)
+                                val index = SqliteSyncIndex(context, current.id)
                                 try {
                                     val syncPair = SyncPair(
-                                        id = pair.id,
+                                        id = current.id,
                                         local = local,
                                         localRoot = FsPath.Root,
                                         remote = remote,
-                                        remoteRoot = FsPath.of(pair.remotePath),
-                                        mode = pair.mode,
-                                        propagateDeletes = pair.propagateDeletes,
+                                        remoteRoot = FsPath.of(current.remotePath),
+                                        mode = current.mode,
+                                        propagateDeletes = current.propagateDeletes,
                                     )
                                     var lastProgressAt = 0L
                                     val result = SyncExecutor().run(syncPair, index, object : SyncListener {
@@ -140,6 +198,10 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                             }
                             report = summary
                             Log.i("SyncUI", summary)
+                            val stamp = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
+                            val line = "Manual run $stamp: " + summary.lineSequence().first()
+                            SyncStatus.write(context, pairId, line)
+                            lastStatus = line
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -166,6 +228,14 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
             progress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
             report?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
+            lastStatus?.let {
+                Text(
+                    "Last run: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }

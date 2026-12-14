@@ -283,6 +283,24 @@ Covered by a JVM test against the in-process sshd: the same server reports the s
 a rejecting trust makes the connection throw. Not exercised against a real SFTP server on the
 phone yet (no SFTP storage configured there).
 
+## 2026-12-14 — WorkManager scheduled sync
+
+- Pair schema v2: `auto_sync` (boolean) and `interval_minutes` (default 720), added by `ALTER TABLE`
+  in AppStore's onUpgrade. PairScreen has the Scheduled sync switch, interval chips
+  (15m/1h/6h/12h/1d) and a "Last run" line.
+- `SyncScheduler` enqueues unique periodic work per pair (`sync-<pairId>`, UPDATE policy,
+  UNMETERED network constraint = Wi-Fi only); cancel on pair delete (HomeScreen).
+- `SyncWorker : CoroutineWorker` runs the same SyncExecutor + SqliteSyncIndex; writes a
+  "Scheduled run <stamp>: ok/incomplete/failed" summary via SyncStatus (SharedPreferences
+  "sync_status"); Result.retry() on failure. Manual "Sync now" also writes a "Manual run" line.
+- Verified on the phone: created storage NAS (SMB 192.168.2.60/hdd320) and pair NAS/pairsync ⇄
+  filemanager-test; toggled Scheduled sync + 15m; JobScheduler showed WorkManager's
+  SystemJobService job; roughly 15 min later it fired by itself and SyncStatus read
+  "Scheduled run 14 Dec 14:47: ok — 3 file(s), 421444392 bytes"; pairsync/ contained big.bin,
+  the conflict copy and video.mp4. (Forcing job 0 by hand did not find it — the job id is not 0;
+  no need, the periodic run happened on its own.)
+- Note: the pair name became "NAS" because adb input text stops at a space — test artifact only.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

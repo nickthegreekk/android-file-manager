@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.security.crypto)
     implementation(libs.commons.compress)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(project(":core:fs"))
     implementation(project(":core:smb"))

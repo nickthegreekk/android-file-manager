@@ -78,6 +78,8 @@ class AppStore(context: Context) {
                     localFolder = c.getString(c.getColumnIndexOrThrow("local_folder")),
                     mode = SyncMode.valueOf(c.getString(c.getColumnIndexOrThrow("mode"))),
                     propagateDeletes = c.getInt(c.getColumnIndexOrThrow("propagate_deletes")) != 0,
+                    autoSync = c.getInt(c.getColumnIndexOrThrow("auto_sync")) != 0,
+                    intervalMinutes = c.getInt(c.getColumnIndexOrThrow("interval_minutes")),
                 )
             }
             out
@@ -94,6 +96,8 @@ class AppStore(context: Context) {
             put("local_folder", pair.localFolder)
             put("mode", pair.mode.name)
             put("propagate_deletes", if (pair.propagateDeletes) 1 else 0)
+            put("auto_sync", if (pair.autoSync) 1 else 0)
+            put("interval_minutes", pair.intervalMinutes)
         }
         helper.writableDatabase.insertWithOnConflict("sync_pair", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -102,7 +106,7 @@ class AppStore(context: Context) {
         helper.writableDatabase.delete("sync_pair", "id = ?", arrayOf(id))
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 1) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -117,12 +121,18 @@ class AppStore(context: Context) {
                 CREATE TABLE sync_pair (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL,
                     remote_path TEXT NOT NULL, local_folder TEXT NOT NULL,
-                    mode TEXT NOT NULL, propagate_deletes INTEGER NOT NULL
+                    mode TEXT NOT NULL, propagate_deletes INTEGER NOT NULL,
+                    auto_sync INTEGER NOT NULL DEFAULT 0, interval_minutes INTEGER NOT NULL DEFAULT 720
                 )
                 """.trimIndent(),
             )
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 2) {
+                db.execSQL("ALTER TABLE sync_pair ADD COLUMN auto_sync INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE sync_pair ADD COLUMN interval_minutes INTEGER NOT NULL DEFAULT 720")
+            }
+        }
     }
 }

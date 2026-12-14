@@ -57,6 +57,7 @@ import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
+import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.sync.SyncMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -252,6 +253,7 @@ fun HomeScreen(
             text = { Text("\"${p.name}\" is removed from this app. Files on both sides stay where they are.") },
             confirmButton = {
                 TextButton(onClick = {
+                    SyncScheduler.cancel(context, p.id)
                     store.deletePair(p.id)
                     deletePair = null
                     refresh++

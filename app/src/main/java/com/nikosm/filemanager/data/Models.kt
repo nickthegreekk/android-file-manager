@@ -29,4 +29,6 @@ data class PairConfig(
     val localFolder: String,
     val mode: SyncMode,
     val propagateDeletes: Boolean,
+    val autoSync: Boolean = false,
+    val intervalMinutes: Int = 720,
 )
