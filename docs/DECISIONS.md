@@ -983,3 +983,11 @@ global search = agreed (local + remote).
   "video": "Internal storage: 2 found · App files: 1 found · NAS: 1 found · zipsftp: no matches",
   results from App files/NAS/internal, tapping the NAS hit opened NAS filemanager-test. big (2).bin
   removed from ziptie afterwards. No logcat crashes.
+
+## 2026-12-14 — version bump to 1.0.7 (code 9)
+
+All work since 1.0.6 (Rename, Details, session persistence, incoming share/archive opener, remote
+permanent delete, host-key warning, media sort+albums, bookmark launcher shortcuts, transfer
+Cancel/Hide + TransferService background notification, global search) was debug-tested on the test
+Redmi (b73/b75). Release 1.0.7 built from this state: FileManager-1.0.7-release.apk (1.0.6 APK
+removed). Remaining: sync section + settings, workspace tab naming, copy conflict dialog.
