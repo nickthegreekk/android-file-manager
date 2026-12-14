@@ -441,3 +441,28 @@ toolbar in the browser has an "Add to home screen" action. On LineageOS' Launche
 up a pin-confirmation overlay first ("Touch & hold the widget…" / Cancel / Add to home screen) —
 the shortcut only exists after confirming. Verified on the phone: pin `hello.txt` → confirm → icon
 on the home screen → tap → text editor opens the file.
+
+## 2026-12-14 — video gestures, in-app sensor rotation, audio focus
+
+Video (the local-ExoPlayer path) now draws its own control bar (`PlayerView.useController = !video`;
+audio keeps the native controller): single tap toggles the controls (auto-hide 4 s while playing),
+double tap pauses/resumes, a vertical swipe on the left half changes the **window** brightness
+(`WindowManager.LayoutParams.screenBrightness`, reset to `BRIGHTNESS_OVERRIDE_NONE` when the player
+is left — the system brightness setting is never touched), on the right half the media volume. A
+centre chip shows `Brightness N%` / `Volume N%`. The bar has a Material3 Slider (seek verified
+4:17 → 26:49) and play/pause. All verified on the phone in the sensor-rotated landscape.
+
+- Testing note: two `adb shell input tap`s run back-to-back (~50 ms apart) are too fast for
+  Compose's double-tap minimum and are ignored; two separate invocations ~120 ms apart register.
+- Rotation: while the video PlayerScreen is composed the activity requests
+  `SCREEN_ORIENTATION_SENSOR` and restores the activity's base orientation on dispose; the system
+  auto-rotate setting is never written. Manifest configChanges extended with
+  `screenLayout|smallestScreenSize` so rotation does not recreate the activity/player. An in-player
+  "auto rotate" toggle was built and **removed**: switching it off (either UNSPECIFIED or LOCKED)
+  made the platform adopt the landscape into the global `user_rotation` lock; simply leaving the
+  screen restores cleanly (5/5 trials: player at 90°, `user_rotation` unchanged, back → portrait).
+- Audio focus: both the local video ExoPlayer and PlaybackService's ExoPlayer are built with
+  `setAudioAttributes(USAGE_MEDIA / CONTENT_TYPE_MOVIE|MUSIC, handleAudioFocus = true)` and
+  `setHandleAudioBecomingNoisy(true)`, so a phone call or another player pauses us, a transient
+  loss (call) resumes afterwards. Verified AudioFocusManager requested focus and our app is on the
+  dumpsys audio focus stack; a real incoming call has not been placed.

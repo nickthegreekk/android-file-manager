@@ -2,6 +2,8 @@ package com.nikosm.filemanager.playback
 
 import android.content.Intent
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -26,8 +28,16 @@ class PlaybackService : MediaSessionService() {
         // DTS, TrueHD, ...); platform MediaCodec is still preferred where it works.
         val renderers = DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        // Audio focus: a phone call or another player takes focus → ExoPlayer pauses; after a
+        // transient loss (a call) it resumes on its own. Becoming noisy (headphones out) pauses too.
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
         val exo = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(FsUriDataSourceFactory(this)))
+            .setAudioAttributes(audioAttrs, /* handleAudioFocus = */ true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
         player = exo
         session = MediaSession.Builder(this, exo).build()

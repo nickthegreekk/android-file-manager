@@ -4,19 +4,32 @@
 package com.nikosm.filemanager.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
+import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,12 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -72,28 +88,43 @@ import com.nikosm.filemanager.playback.subtitleLanguageName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * The media screen. The actual player lives in [PlaybackService] (a MediaSessionService), so
- * audio keeps playing in the background and shows in the media notification; this screen only
- * holds a [MediaController] and a PlayerView. The media item's URI is `sbfs://…`, resolved by
+ * The media screen. Audio plays in [PlaybackService] (a MediaSessionService) so it keeps going in
+ * the background with the media notification and this screen holds a [MediaController]. Video plays
+ * on a local [ExoPlayer]: a MediaSession does not carry subtitle cues to a MediaController, and a
+ * video must not keep playing off-screen anyway. The media item's URI is `sbfs://…`, resolved by
  * FsUriDataSource back to the storage + FsPath, so SMB/SFTP streams play with no local copy.
  *
  * Subtitles: embedded tracks (MKV/MP4) are picked up from the file, external `Name.srt` /
  * `Name.en.srt` / `Name.pt-BR.srt` / `.vtt` siblings are discovered next to the video. Preferred
  * languages are en → el → es → pt → pt-BR; the CC button lets you choose any track or turn them off.
  * Leaving a video stops playback; a saved position resumes with a "Resumed at …" notice.
+ *
+ * Video gestures (PlayerView's own controller is off so the touches are ours): single tap shows /
+ * hides the control bar, double tap pauses / resumes, a vertical swipe on the left half changes the
+ * window brightness, on the right half the media volume. Audio focus is requested (handleAudioFocus),
+ * so a phone call or another player pauses us and we resume after a transient loss.
  */
 @Composable
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val video = isVideo(path.name)
     var controller by remember { mutableStateOf<Player?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var audioNotice by remember { mutableStateOf<String?>(null) }
     var resumedNotice by remember { mutableStateOf<String?>(null) }
     var textTracks by remember { mutableStateOf<List<Tracks.Group>>(emptyList()) }
     var ccMenu by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableStateOf(0L) }
+    var durationMs by remember { mutableStateOf(0L) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubMs by remember { mutableStateOf(0L) }
+    var controlsVisible by remember { mutableStateOf(false) }
+    var gestureLabel by remember { mutableStateOf<String?>(null) }
 
     val externalSubs by produceState<List<MediaItem.SubtitleConfiguration>?>(initialValue = null, storageId, path) {
         value = externalSubtitles(context, storageId, path)
@@ -104,6 +135,51 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             delay(4000)
             resumedNotice = null
         }
+    }
+
+    LaunchedEffect(gestureLabel) {
+        if (gestureLabel != null) {
+            delay(900)
+            gestureLabel = null
+        }
+    }
+
+    LaunchedEffect(controlsVisible, playing, scrubbing) {
+        if (controlsVisible && playing && !scrubbing) {
+            delay(4000)
+            controlsVisible = false
+        }
+    }
+
+    LaunchedEffect(controller, controlsVisible, scrubbing) {
+        if (!controlsVisible) return@LaunchedEffect
+        val c = controller ?: return@LaunchedEffect
+        while (true) {
+            if (!scrubbing) positionMs = c.currentPosition.coerceAtLeast(0)
+            val d = c.duration
+            if (d > 0) durationMs = d
+            delay(250)
+        }
+    }
+
+    // Sensor rotation for video only, and only for this activity — the system auto-rotate setting
+    // is never touched. The manifest's configChanges keeps the player alive through the rotation.
+    val activity = remember(context) { context.findActivity() }
+    val baseOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    DisposableEffect(activity, video) {
+        if (activity != null && video) {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+            onDispose { activity.requestedOrientation = baseOrientation }
+        } else {
+            onDispose { }
+        }
+    }
+
+    // The brightness gesture changes only this window; put it back when the player is left.
+    DisposableEffect(Unit) {
+        onDispose { context.clearWindowBrightness() }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -169,6 +245,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playing = isPlaying
                     if (!isPlaying) rememberPosition(c)
                 }
             }
@@ -187,13 +264,21 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 c.playWhenReady = true
                 controller = c
             }
-            if (isVideo(path.name)) {
+            if (video) {
                 // A MediaController gets no cues from the MediaSession, so a video needs its own
                 // local player for subtitles; a video also must not keep playing off-screen.
                 val renderers = DefaultRenderersFactory(context)
                     .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                // Audio focus: a phone call or another player takes focus → ExoPlayer pauses, and
+                // after a transient loss (a call) it resumes on its own.
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build()
                 val exo = ExoPlayer.Builder(context, renderers)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(FsUriDataSourceFactory(context)))
+                    .setAudioAttributes(audioAttrs, /* handleAudioFocus = */ true)
+                    .setHandleAudioBecomingNoisy(true)
                     .build()
                 start(exo)
                 onDispose {
@@ -277,14 +362,119 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             AndroidView(
                 factory = {
                     PlayerView(it).apply {
-                        useController = true
+                        // Video draws its own gesture-aware control bar; audio keeps the native one.
+                        useController = !video
                         keepScreenOn = true
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
-                update = { it.player = controller },
+                update = {
+                    it.player = controller
+                    it.useController = !video
+                },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (video) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(controller) {
+                            detectTapGestures(
+                                onTap = { controlsVisible = !controlsVisible },
+                                onDoubleTap = {
+                                    controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
+                                    controlsVisible = false
+                                },
+                            )
+                        }
+                        .pointerInput(controller) {
+                            var brightness = false
+                            var startFraction = 0f
+                            var moved = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { start ->
+                                    brightness = start.x < size.width / 2f
+                                    startFraction = if (brightness) {
+                                        context.currentBrightness()
+                                    } else {
+                                        context.currentVolumeFraction()
+                                    }
+                                    moved = 0f
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    moved += -dragAmount / size.height
+                                    val f = (startFraction + moved).coerceIn(0f, 1f)
+                                    if (brightness) {
+                                        context.setWindowBrightness(f)
+                                        gestureLabel = "Brightness ${(f * 100).roundToInt()}%"
+                                    } else {
+                                        context.setVolumeFraction(f)
+                                        gestureLabel = "Volume ${(f * 100).roundToInt()}%"
+                                    }
+                                },
+                            )
+                        },
+                )
+                gestureLabel?.let { label ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.92f),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        Text(
+                            label,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                if (controlsVisible) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val shown = if (scrubbing) scrubMs else positionMs
+                            Text(timeLabel(shown), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = shown.coerceIn(0L, maxOf(durationMs, 1L)).toFloat(),
+                                valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
+                                onValueChange = {
+                                    scrubbing = true
+                                    scrubMs = it.toLong()
+                                },
+                                onValueChangeFinished = {
+                                    controller?.seekTo(scrubMs)
+                                    positionMs = scrubMs
+                                    scrubbing = false
+                                },
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            )
+                            Text(timeLabel(durationMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = {
+                                controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
+                            }) {
+                                Icon(
+                                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = if (playing) "Pause" else "Play",
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             error?.let {
                 Text(
                     it,
@@ -313,4 +503,59 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** The window's own brightness if the gesture already set it, else the system slider value. */
+private fun Context.currentBrightness(): Float {
+    val windowValue = findActivity()?.window?.attributes?.screenBrightness ?: -1f
+    if (windowValue >= 0f) return windowValue
+    val system = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+    return (system / 255f).coerceIn(0f, 1f)
+}
+
+private fun Context.setWindowBrightness(value: Float) {
+    val activity = findActivity() ?: return
+    val lp = activity.window.attributes
+    lp.screenBrightness = value.coerceIn(0.01f, 1f)
+    activity.window.attributes = lp
+}
+
+private fun Context.clearWindowBrightness() {
+    val activity = findActivity() ?: return
+    val lp = activity.window.attributes
+    lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    activity.window.attributes = lp
+}
+
+private fun Context.currentVolumeFraction(): Float {
+    val am = getSystemService(AudioManager::class.java) ?: return 0f
+    val min = am.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+    val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    if (max <= min) return 0f
+    return ((am.getStreamVolume(AudioManager.STREAM_MUSIC) - min).toFloat() / (max - min)).coerceIn(0f, 1f)
+}
+
+private fun Context.setVolumeFraction(fraction: Float) {
+    val am = getSystemService(AudioManager::class.java) ?: return
+    val min = am.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+    val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    val index = (min + fraction.coerceIn(0f, 1f) * (max - min)).roundToInt().coerceIn(min, max)
+    if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != index) {
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
+    }
+}
+
+private fun timeLabel(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+    else String.format(Locale.US, "%d:%02d", m, s)
 }
