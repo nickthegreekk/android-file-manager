@@ -1,9 +1,14 @@
 package com.nikosm.filemanager.docs
 
+import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.os.CancellationSignal
 import android.os.Environment
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.ProxyFileDescriptorCallback
+import android.os.storage.StorageManager
 import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -21,7 +26,7 @@ import com.nikosm.filemanager.ui.mimeTypeOf
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.FileOutputStream
+import java.io.InputStream
 
 /**
  * Exposes the configured storages (SMB/SFTP), app files, shared storage and removable volumes as
@@ -153,22 +158,19 @@ class RemoteDocumentsProvider : DocumentsProvider() {
             return ParcelFileDescriptor.open(file, flags)
         }
         if (mode != "r") throw UnsupportedOperationException("Writing to remote storage is not supported yet")
+        // A pipe is not seekable: MediaPlayer (gallery preview, etc.) fails on it with
+        // "setDataSourceFD failed". A proxy file descriptor is seekable and reads through Fs.
         val fs = fsFor(storageId)
-        val (read, write) = ParcelFileDescriptor.createPipe()
-        Thread({
-            try {
-                runBlocking {
-                    fs.openRead(path).use { input ->
-                        FileOutputStream(write.fileDescriptor).use { output -> input.copyTo(output) }
-                    }
-                }
-            } catch (_: Exception) {
-                // the reader sees a truncated stream
-            } finally {
-                runCatching { write.close() }
-            }
-        }, "docs-pipe-${path.name}").start()
-        return read
+        val storageManager = ctx.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+        return storageManager.openProxyFileDescriptor(
+            ParcelFileDescriptor.MODE_READ_ONLY,
+            FsProxyFileCallback(fs, path),
+            proxyThreadHandler,
+        )
+    }
+
+    private val proxyThreadHandler: Handler by lazy {
+        Handler(HandlerThread("docs-proxy").apply { start() }.looper)
     }
 
     private fun rootTitle(storageId: String): String = when (storageId) {
@@ -204,4 +206,38 @@ class RemoteDocumentsProvider : DocumentsProvider() {
 /** Tiny helper so the mime lookup gets the display name, not a path. */
 private object DisplayNames {
     fun forStat(name: String): String = name
+}
+
+/**
+ * Serves a remote file through a seekable proxy file descriptor: onRead(offset, …) reopens the Fs
+ * stream at the requested offset when it is not sequential. Runs on the provider's handler thread.
+ */
+private class FsProxyFileCallback(private val fs: Fs, private val path: FsPath) : ProxyFileDescriptorCallback() {
+
+    private var size = -1L
+    private var input: InputStream? = null
+    private var position = -1L
+
+    override fun onGetSize(): Long {
+        if (size < 0) size = runBlocking { fs.stat(path).size }
+        return size
+    }
+
+    override fun onRead(offset: Long, length: Int, data: ByteArray): Int {
+        var stream = input
+        if (stream == null || offset != position) {
+            runCatching { stream?.close() }
+            stream = runBlocking { fs.openRead(path, offset) }
+            input = stream
+            position = offset
+        }
+        val n = stream.read(data, 0, length)
+        if (n > 0) position += n
+        return if (n < 0) 0 else n
+    }
+
+    override fun onRelease() {
+        runCatching { input?.close() }
+        input = null
+    }
 }

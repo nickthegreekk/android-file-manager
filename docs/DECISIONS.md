@@ -319,9 +319,17 @@ Opened the system DocumentsUI (`ACTION_OPEN_DOCUMENT`) and drove it on the phone
   **Internal storage** ("This device"), **Linux-Ventoy** ("Removable storage"), and the SMB
   **NAS** root.
 - Tapping **NAS** listed the share (queryRoots/queryChildDocuments), `filemanager-test` showed
-  `big.bin`, the conflict copy and `video.mp4` (queryDocument), and tapping
-  "Preview the file video.mp4" started Gallery's `MovieActivity` — i.e. `openDocument`'s remote
-  pipe handed the bytes to another app. No provider errors in logcat.
+  `big.bin`, the conflict copy and `video.mp4` (queryDocument).
+- **Correction:** the first "preview video.mp4 → MovieActivity started, so it works" was premature.
+  The activity started but Gallery's MediaPlayer failed: `setDataSourceFD failed` /
+  `prepareAsync called in state 1` — a **pipe file descriptor is not seekable**, and MediaPlayer
+  needs seek. Fixed by replacing the pipe in `openDocument` with
+  `StorageManager.openProxyFileDescriptor(MODE_READ_ONLY, FsProxyFileCallback, handler)`:
+  `FsProxyFileCallback.onRead(offset, …)` serves seekable random reads from `Fs.openRead(path,
+  offset)` (reopens the stream when the offset is not sequential) and `onGetSize` stats the file.
+  Re-tested: no `setDataSourceFD` error; Gallery got `getMetadata`, requested audio focus, showed
+  MovieActivity and stopped cleanly. (The one SecurityException in the log was the *old* gallery
+  process from before the reinstall, not the new one.)
 - Note: the OTG drive was still mounted during this test, which is why Linux-Ventoy appears as a
   root.
 - Earlier `content query` on the provider URI from adb shell is refused (needs ACTION_OPEN_DOCUMENT),
