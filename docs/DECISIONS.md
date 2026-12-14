@@ -991,3 +991,9 @@ permanent delete, host-key warning, media sort+albums, bookmark launcher shortcu
 Cancel/Hide + TransferService background notification, global search) was debug-tested on the test
 Redmi (b73/b75). Release 1.0.7 built from this state: FileManager-1.0.7-release.apk (1.0.6 APK
 removed). Remaining: sync section + settings, workspace tab naming, copy conflict dialog.
+
+## Release files live in Releases/
+
+The user keeps release APKs in `/mnt/SSD1TB/Android_File_Manager/Releases/` — stage new builds
+there (`Releases/FileManager-X.Y.Z-release.apk`), keep the old versions there, and don't leave a
+second copy in the project root.
