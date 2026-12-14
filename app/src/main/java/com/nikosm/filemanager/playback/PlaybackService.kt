@@ -26,7 +26,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         // EXTENSION_RENDERER_MODE_ON: FFmpeg decodes audio formats the platform can't (E-AC3/AC-3,
         // DTS, TrueHD, ...); platform MediaCodec is still preferred where it works.
-        val renderers = DefaultRenderersFactory(this)
+        val renderers = AudioRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Audio focus: a phone call or another player takes focus → ExoPlayer pauses; after a
         // transient loss (a call) it resumes on its own. Becoming noisy (headphones out) pauses too.

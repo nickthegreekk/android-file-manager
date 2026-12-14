@@ -85,6 +85,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.playback.AudioRenderersFactory
 import com.nikosm.filemanager.playback.PREFERRED_SUBTITLE_LANGUAGES
 import com.nikosm.filemanager.playback.FsUriDataSourceFactory
 import com.nikosm.filemanager.playback.PlaybackService
@@ -291,7 +292,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             if (video) {
                 // A MediaController gets no cues from the MediaSession, so a video needs its own
                 // local player for subtitles; a video also must not keep playing off-screen.
-                val renderers = DefaultRenderersFactory(context)
+                val renderers = AudioRenderersFactory(context)
                     .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 // Audio focus: a phone call or another player takes focus → ExoPlayer pauses, and
                 // after a transient loss (a call) it resumes on its own.

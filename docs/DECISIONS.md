@@ -513,3 +513,24 @@ centre chip shows `Brightness N%` / `Volume N%`. The bar has a Material3 Slider 
 - Test note: force-stopping the app while the video screen is in sensor-landscape lets the platform
   adopt `user_rotation=1`; later touch tests need `adb shell settings put system user_rotation 0`
   and a ~2 s wait, otherwise portrait coordinates miss.
+
+## 2026-12-14 — volume did nothing on 5.1 video: DIRECT output ignores STREAM_MUSIC; downmix to stereo
+
+Root cause: the MKV's EAC3 5.1 audio is decoded by the FFmpeg extension to 6-channel PCM, and on
+this phone (Redmi Note 9 Pro / joyeuse) AudioTrack routes 6-channel PCM to a **DIRECT output
+thread**. That path is not attenuated by the STREAM_MUSIC index: at volume 0 AudioFlinger's dB
+table for the DIRECT thread reads `3:-inf` and the HAL logs `out_set_volume 0.0`, yet the HAL's
+measured signal power on that thread stayed at −36…−42 dB (audible). The earlier "volume works"
+checks only proved the index / HAL call changed — not the audible level. The user was right.
+
+Fix: `playback/AudioRenderersFactory.kt` overrides `DefaultRenderersFactory.buildAudioSink` to
+build a `DefaultAudioSink` with `StereoDownmixAudioProcessor` first in `setAudioProcessors(...)`
+(the default chain keeps silence-skipping and Sonic). The processor feeds media3's
+`ChannelMixingAudioProcessor` with `ChannelMixingMatrix.createForConstantPower(n, 2)` whenever the
+decoded PCM has more than 2 channels, and returns `AudioFormat.NOT_SET` (inactive, untouched) for
+mono/stereo. Both the video ExoPlayer and `PlaybackService` use the new factory.
+
+Verified: the app's track is now on AudioOut_15 (**MIXER**), 2 channels; stream-3 dB is 0 at vol 15
+and `-inf` at 0; measured HAL power drops ~20 dB at vol 8 (−21 dB stream) and returns at 15; the
+right-half swipe walks 15 → 8 → 15. Trade-off: 5.1 is downmixed to stereo (phone output is stereo
+anyway). A 5.1 track would still bypass volume on devices with the same DIRECT-output bug.
