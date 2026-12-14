@@ -99,6 +99,46 @@ class AppStore(context: Context) {
         helper.writableDatabase.delete("bookmark", "id = ?", arrayOf(id))
     }
 
+    fun trashEntries(): List<TrashEntry> =
+        helper.readableDatabase.query("trash", null, null, null, null, null, "deleted_at DESC").use { c ->
+            val out = ArrayList<TrashEntry>()
+            while (c.moveToNext()) {
+                out += TrashEntry(
+                    id = c.getString(c.getColumnIndexOrThrow("id")),
+                    name = c.getString(c.getColumnIndexOrThrow("name")),
+                    storageId = c.getString(c.getColumnIndexOrThrow("storage_id")),
+                    storageName = c.getString(c.getColumnIndexOrThrow("storage_name")),
+                    originalPath = c.getString(c.getColumnIndexOrThrow("original_path")),
+                    isDirectory = c.getInt(c.getColumnIndexOrThrow("is_dir")) != 0,
+                    size = c.getLong(c.getColumnIndexOrThrow("size")),
+                    deletedAt = c.getLong(c.getColumnIndexOrThrow("deleted_at")),
+                )
+            }
+            out
+        }
+
+    fun addTrashEntry(entry: TrashEntry) {
+        val values = ContentValues().apply {
+            put("id", entry.id)
+            put("name", entry.name)
+            put("storage_id", entry.storageId)
+            put("storage_name", entry.storageName)
+            put("original_path", entry.originalPath)
+            put("is_dir", if (entry.isDirectory) 1 else 0)
+            put("size", entry.size)
+            put("deleted_at", entry.deletedAt)
+        }
+        helper.writableDatabase.insertWithOnConflict("trash", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteTrashEntry(id: String) {
+        helper.writableDatabase.delete("trash", "id = ?", arrayOf(id))
+    }
+
+    fun clearTrashEntries() {
+        helper.writableDatabase.delete("trash", null, null)
+    }
+
     fun pairs(): List<PairConfig> =
         helper.readableDatabase.query("sync_pair", null, null, null, null, null, "name COLLATE NOCASE").use { c ->
             val out = ArrayList<PairConfig>()
@@ -139,7 +179,7 @@ class AppStore(context: Context) {
         helper.writableDatabase.delete("sync_pair", "id = ?", arrayOf(id))
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 3) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 4) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -166,6 +206,7 @@ class AppStore(context: Context) {
                 )
                 """.trimIndent(),
             )
+            db.execSQL(TRASH_TABLE)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -179,6 +220,17 @@ class AppStore(context: Context) {
                         "id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL, path TEXT NOT NULL)",
                 )
             }
+            if (oldVersion < 4) {
+                db.execSQL(TRASH_TABLE)
+            }
+        }
+
+        companion object {
+            const val TRASH_TABLE =
+                "CREATE TABLE IF NOT EXISTS trash (" +
+                    "id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL, " +
+                    "storage_name TEXT NOT NULL, original_path TEXT NOT NULL, is_dir INTEGER NOT NULL, " +
+                    "size INTEGER NOT NULL, deleted_at INTEGER NOT NULL)"
         }
     }
 }

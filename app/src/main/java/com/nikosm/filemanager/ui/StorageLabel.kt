@@ -1,0 +1,14 @@
+package com.nikosm.filemanager.ui
+
+import android.content.Context
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+
+/** Human name for a storage id (internal, app files, volume, or the saved storage's name). */
+fun storageLabel(context: Context, storageId: String): String = when {
+    storageId == FsFactory.STORAGE_LOCAL -> "Internal storage"
+    storageId == FsFactory.STORAGE_APP_FILES -> "App files"
+    storageId.startsWith("volume:") ->
+        FsFactory.removableVolumes(context).firstOrNull { it.id == storageId }?.label ?: "Removable"
+    else -> AppStore(context).storage(storageId)?.name ?: storageId
+}

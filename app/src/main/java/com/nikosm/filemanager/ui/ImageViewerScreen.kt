@@ -289,7 +289,7 @@ private suspend fun decodeSampled(fs: Fs, path: FsPath): Bitmap? {
     return applyExifOrientation(decoded, orientation)
 }
 
-private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
     val matrix = Matrix()
     when (orientation) {
         ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)

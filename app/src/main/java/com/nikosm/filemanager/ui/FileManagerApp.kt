@@ -81,6 +81,7 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                         tabs.open(bookmark.storageId, bookmark.path)
                         nav.navigate("browse")
                     },
+                    onOpenTrash = { nav.navigate("trash") },
                 )
             }
             composable(
@@ -107,6 +108,9 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     onDone = { nav.popBackStack() },
                     editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
                 )
+            }
+            composable("trash") {
+                TrashScreen(onBack = { nav.popBackStack() })
             }
             composable("browse") {
                 val tab = tabs.active

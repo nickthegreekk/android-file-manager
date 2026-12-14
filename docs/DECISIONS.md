@@ -830,3 +830,49 @@ text → the popup menu, plain tap anywhere still opens the file/folder.
 - Verified Redmi (debug b65, list + grid): hold icon → "1 selected" + selection toolbar; hold name
   → popup (Open with, Share, Copy, Cut, Delete, Select, Add to home screen); plain tap on name
   still opens hello.txt in the text editor. List layout restored afterwards. No release built.
+
+## 2026-12-14 — thumbnails, Trash can, media/Home menus, About (debug only)
+
+User: photos/videos bring thumbnails (keep mini icons in a .folder or db); add a trash can; enable
+the same menu (copy/paste etc) in main screen / photos and videos; add an About somewhere with
+"first your name and mine second".
+
+- **Thumbnails** (`ui/Thumbs.kt`): cached 256 px JPEGs in `filesDir/thumbs/<storage>/<sha256>.jpg`
+  (hash of storageId + path + size + mtime), 128-entry LruCache in memory. Images: downsample while
+  decoding via Fs stream, EXIF rotation (applyExifOrientation in ImageViewerScreen made non-private).
+  Videos: MediaMetadataRetriever over `FsMediaDataSource` (256 KiB block cache, `fs.openRead(path,
+  offset)`), works for SMB/SFTP without copying the file. Failure → null → plain kind icon.
+  `rememberThumb(context, storageId, path, size, mtime)` produceState. Used by BrowserScreen's new
+  `EntryGlyph` (list 38dp, grid 48dp) and MediaScreen's MediaRow (44dp).
+- **Trash can** (`data/Trash.kt`, TrashEntry, AppStore DB v4 `trash` table, `Prefs.useTrash` default
+  on, toggle "Move deleted items to Trash" in the browser ⋮ menu): Move = copy into
+  `filesDir/trash/<uuid>` (dirs recursively via Fs) then delete original, DB row keeps name,
+  storage, original path, size, date. Restore copies back to the original folder (uniquifies name
+  if taken, "Restored X as Y"), Delete forever removes the copy, Empty trash clears all.
+  Browser and MediaScreen delete dialogs: "Move N item(s) to Trash?" with Delete forever /
+  Move to Trash (or plain Delete when the pref is off). `ui/TrashScreen.kt` via the Home top-bar
+  Trash icon (Icons.Filled.DeleteSweep), route "trash"; `storageLabel()` helper in StorageLabel.kt.
+- **MediaScreen** rewritten: hold icon starts multi-selection, hold name opens the entry popup
+  (Open with, Share, Copy, Cut, Delete, Select, Add to home screen), selection toolbar (Share/Copy/
+  Cut/Delete), Back clears selection / leaves, Copy/Cut fill the shared FileClipboard so a browser
+  tab's Paste picks the item up, delete is trash-aware, rows show thumbnails.
+- **HomeScreen**: TopAppBar actions Trash (DeleteSweep) and About (Info). Long-press any card
+  (`combinedClickable`) opens an AlertDialog menu: Internal storage / App files / volumes → Open ·
+  Paste here (or "Move here (Paste)" when cut) · …; saved storage → Open · Paste here · Edit storage
+  · Delete storage; bookmark → Open · Remove bookmark; sync pair → Open · Delete sync pair.
+  Paste here starts FileCopier into the storage root; Home has a snackbar host and the same
+  LaunchedEffect(copyState) completion handling as the browser.
+- **About** (Home top bar Info): "File Manager", version from packageManager, GPL-3.0 line,
+  "Made by" with **Claude** first and **Nikos** second.
+- Bugs hit: `return` inside non-inline `withContext {}` / `scope.launch {}` lambdas (use
+  `return@withContext` / `return@launch`); `FileCopier`/Trash helpers must `reload++` BEFORE a
+  suspending `snack.showSnackbar` (otherwise the list refreshed only after the snackbar closed).
+- Verified Redmi debug b68 (no release built, version still 1.0.6): About dialog (Claude then
+  Nikos); thumbs JPEGs in files/thumbs/local (14) and files/thumbs/<NAS-id> for SMB video.mp4;
+  Trash: cut flow copy→paste hello (2).txt → Delete → "Move 1 item to Trash?" → Move to Trash →
+  file in files/trash/<uuid>, listing updates immediately; Home → Trash shows name + origin + size
+  + date → Restore → file back at /sdcard/Download (39 B) and Trash empty; re-trash → Delete
+  forever → Trash is empty; Photos screen: hold name → popup, hold icon → "1 selected" toolbar,
+  Copy from Photos → Home → Download bookmark → Paste → test-image (2).png (52.4 KB), trashed and
+  Empty trash confirmed; Home long-press: Download bookmark → Open / Remove bookmark; NAS card →
+  Open / Paste here / Edit storage / Delete storage. No crashes in logcat.

@@ -4,6 +4,7 @@ package com.nikosm.filemanager.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -79,12 +80,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -93,6 +97,7 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.ClipEntry
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.FileCopier
+import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.Prefs
@@ -163,6 +168,7 @@ fun BrowserScreen(
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
     var bookmarksTick by remember { mutableIntStateOf(0) }
     val showHidden by Prefs.showHidden.collectAsState()
+    val useTrash by Prefs.useTrash.collectAsState()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clip = FileClipboard.items
@@ -303,6 +309,34 @@ fun BrowserScreen(
         }
     }
 
+    fun deletePermanently(targets: List<FsPath>) {
+        scope.launch {
+            var failures = 0
+            for (target in targets) {
+                try {
+                    withContext(Dispatchers.IO) { fs?.delete(target, recursive = true) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("FileManager", "delete failed: $target", e)
+                    failures++
+                }
+            }
+            reload++
+            if (failures > 0) snack.showSnackbar("$failures of ${targets.size} could not be deleted")
+        }
+    }
+
+    fun moveToTrash(targets: List<FsPath>) {
+        scope.launch {
+            val result = Trash.move(context, storageId, rootLabel, targets)
+            reload++
+            result
+                .onSuccess { moved -> if (moved > 0) snack.showSnackbar("Moved $moved item(s) to Trash") }
+                .onFailure { e -> snack.showSnackbar("Could not move to Trash: ${e.message ?: e::class.simpleName}") }
+        }
+    }
+
     // System Back: leave selection, then climb one folder, and only at the storage root leave
     // the browser for Home.
     BackHandler {
@@ -437,6 +471,12 @@ fun BrowserScreen(
                                     }
                                 },
                             )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Move deleted items to Trash") },
+                                trailingIcon = { if (useTrash) Icon(Icons.Filled.Check, "On") },
+                                onClick = { Prefs.setUseTrash(context, !useTrash) },
+                            )
                         }
                         IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
                     }
@@ -527,6 +567,7 @@ fun BrowserScreen(
                         items(shown, key = { it.path.toString() }) { entry ->
                             Box {
                                 GridEntry(
+                                    storageId = storageId,
                                     entry = entry,
                                     selected = entry.path in selected,
                                     dimmed = entry.path in cutHere,
@@ -556,6 +597,7 @@ fun BrowserScreen(
                         items(shown, key = { it.path.toString() }) { entry ->
                             Box {
                                 ListEntry(
+                                    storageId = storageId,
                                     entry = entry,
                                     selected = entry.path in selected,
                                     dimmed = entry.path in cutHere,
@@ -620,36 +662,41 @@ fun BrowserScreen(
     }
 
     pendingDelete?.let { targets ->
+        val n = targets.size
+        val plural = if (n == 1) "" else "s"
+        val removeSelected = { selected = emptySet() }
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${targets.size} item${if (targets.size == 1) "" else "s"}?") },
-            text = { Text("Folders are deleted with everything inside them. This cannot be undone.") },
+            title = { Text(if (useTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
+            text = {
+                Text(
+                    if (useTrash) {
+                        "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
+                    } else {
+                        "Folders are deleted with everything inside them. This cannot be undone."
+                    },
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDelete = null
-                    selected = emptySet()
-                    scope.launch {
-                        var failures = 0
-                        for (target in targets) {
-                            try {
-                                withContext(Dispatchers.IO) { fs?.delete(target, recursive = true) }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                android.util.Log.w("FileManager", "delete failed: $target", e)
-                                failures++
-                            }
-                        }
-                        if (failures > 0) snack.showSnackbar("$failures of ${targets.size} could not be deleted")
-                        reload++
+                Row {
+                    if (useTrash) {
+                        TextButton(onClick = {
+                            pendingDelete = null
+                            removeSelected()
+                            deletePermanently(targets)
+                        }) { Text("Delete forever") }
                     }
-                }) { Text("Delete") }
+                    TextButton(onClick = {
+                        pendingDelete = null
+                        removeSelected()
+                        if (useTrash) moveToTrash(targets) else deletePermanently(targets)
+                    }) { Text(if (useTrash) "Move to Trash" else "Delete") }
+                }
             },
             dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
         )
     }
 }
-
 @Composable
 private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> Unit) {
     Row(
@@ -681,6 +728,7 @@ private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ListEntry(
+    storageId: String,
     entry: FsStat,
     selected: Boolean,
     dimmed: Boolean = false,
@@ -704,12 +752,7 @@ private fun ListEntry(
                 .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                fileIcon(entry.path.name, entry.isDirectory),
-                null,
-                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
+            EntryGlyph(storageId, entry, iconSize = 28.dp, thumbSize = 38.dp)
         }
         Spacer(Modifier.width(6.dp))
         // Holding the name (and its details) opens the action menu.
@@ -732,6 +775,7 @@ private fun ListEntry(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridEntry(
+    storageId: String,
     entry: FsStat,
     selected: Boolean,
     dimmed: Boolean = false,
@@ -759,12 +803,7 @@ private fun GridEntry(
                 .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                fileIcon(entry.path.name, entry.isDirectory),
-                null,
-                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(40.dp),
-            )
+            EntryGlyph(storageId, entry, iconSize = 40.dp, thumbSize = 48.dp)
         }
         Spacer(Modifier.height(4.dp))
         // Holding the name opens the action menu.
@@ -780,6 +819,32 @@ private fun GridEntry(
                 .padding(vertical = 4.dp),
         )
     }
+}
+
+/**
+ * File kind icon, or — for photos and videos — a cached thumbnail when one could be made
+ * (see Thumbs: filesDir/thumbs, hash keyed by storage+path+size+mtime, works over SMB/SFTP too).
+ */
+@Composable
+private fun EntryGlyph(storageId: String, entry: FsStat, iconSize: Dp, thumbSize: Dp) {
+    if (!entry.isDirectory && (isImage(entry.path.name) || isVideo(entry.path.name))) {
+        val thumb = rememberThumb(LocalContext.current, storageId, entry.path, entry.size, entry.mtimeMillis)
+        if (thumb != null) {
+            Image(
+                bitmap = thumb,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(thumbSize).clip(MaterialTheme.shapes.small),
+            )
+            return
+        }
+    }
+    Icon(
+        fileIcon(entry.path.name, entry.isDirectory),
+        null,
+        tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(iconSize),
+    )
 }
 
 /**

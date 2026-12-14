@@ -1,10 +1,12 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.nikosm.filemanager.ui
 
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
@@ -37,15 +42,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +69,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.Bookmark
+import com.nikosm.filemanager.data.FileClipboard
+import com.nikosm.filemanager.data.FileCopier
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.MediaIndex
@@ -67,8 +79,10 @@ import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
 import com.nikosm.filemanager.data.SyncScheduler
+import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -81,6 +95,7 @@ fun HomeScreen(
     onOpenApps: () -> Unit,
     onEditStorage: (String) -> Unit,
     onOpenBookmark: (Bookmark) -> Unit,
+    onOpenTrash: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -100,6 +115,29 @@ fun HomeScreen(
     val bookmarks = remember(refresh) { store.bookmarks() }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
     var deletePair by remember { mutableStateOf<PairConfig?>(null) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val copyState by FileCopier.state.collectAsState()
+    val clip = FileClipboard.items
+    var aboutOpen by remember { mutableStateOf(false) }
+    var homeMenu by remember { mutableStateOf<HomeMenu?>(null) }
+
+    // A paste started from a Home card reports its outcome here.
+    LaunchedEffect(copyState) {
+        val cs = copyState
+        if (cs != null && !cs.running) {
+            refresh++
+            if (cs.clearClip) FileClipboard.clear()
+            val msg = cs.finished ?: "Copy finished"
+            snack.showSnackbar(msg)
+            FileCopier.clear()
+        }
+    }
+
+    fun pasteInto(storageId: String) {
+        if (FileClipboard.items.isEmpty()) return
+        FileCopier.start(context, FileClipboard.items.toList(), storageId, FsPath.Root, move = FileClipboard.cut)
+    }
 
     val usage = remember(refresh) {
         val stat = StatFs(Environment.getExternalStorageDirectory().path)
@@ -111,13 +149,31 @@ fun HomeScreen(
         value = withContext(Dispatchers.IO) { MediaIndex.counts(context) }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Files") }) }) { padding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Files") },
+                actions = {
+                    IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
+                    IconButton({ aboutOpen = true }) { Icon(Icons.Filled.Info, "About") }
+                },
+            )
+        },
+    ) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
             item { SectionLabel("On this device") }
-            item { StorageUsageCard(usage.first, usage.second) { onOpenStorage(LOCAL_STORAGE_ID) } }
+            item {
+                StorageUsageCard(
+                    used = usage.first,
+                    total = usage.second,
+                    onClick = { onOpenStorage(LOCAL_STORAGE_ID) },
+                    onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, "Internal storage") },
+                )
+            }
             item {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -131,7 +187,10 @@ fun HomeScreen(
             item {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenStorage(LOCAL_STORAGE_ID) },
+                        .combinedClickable(
+                            onClick = { onOpenStorage(LOCAL_STORAGE_ID) },
+                            onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, "Internal storage") },
+                        ),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -146,7 +205,10 @@ fun HomeScreen(
             item {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenStorage(APP_FILES_ID) },
+                        .combinedClickable(
+                            onClick = { onOpenStorage(APP_FILES_ID) },
+                            onLongClick = { homeMenu = HomeMenu.PasteTarget(APP_FILES_ID, "App files") },
+                        ),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -176,7 +238,10 @@ fun HomeScreen(
             items(volumes, key = { it.id }) { volume ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenStorage(volume.id) },
+                        .combinedClickable(
+                            onClick = { onOpenStorage(volume.id) },
+                            onLongClick = { homeMenu = HomeMenu.PasteTarget(volume.id, volume.label) },
+                        ),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -203,7 +268,10 @@ fun HomeScreen(
                 }
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenBookmark(bookmark) },
+                        .combinedClickable(
+                            onClick = { onOpenBookmark(bookmark) },
+                            onLongClick = { homeMenu = HomeMenu.BookmarkMenu(bookmark) },
+                        ),
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -240,7 +308,10 @@ fun HomeScreen(
             items(storages, key = { it.id }) { storage ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenStorage(storage.id) },
+                        .combinedClickable(
+                            onClick = { onOpenStorage(storage.id) },
+                            onLongClick = { homeMenu = HomeMenu.StorageMenu(storage) },
+                        ),
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -279,7 +350,10 @@ fun HomeScreen(
                 val storageName = storages.firstOrNull { it.id == pair.storageId }?.name ?: "?"
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { onOpenPair(pair.id) },
+                        .combinedClickable(
+                            onClick = { onOpenPair(pair.id) },
+                            onLongClick = { homeMenu = HomeMenu.PairMenu(pair) },
+                        ),
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Sync, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
@@ -346,16 +420,110 @@ fun HomeScreen(
             dismissButton = { TextButton({ deletePair = null }) { Text("Cancel") } },
         )
     }
+
+    if (aboutOpen) {
+        val version = remember {
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+        }
+        AlertDialog(
+            onDismissRequest = { aboutOpen = false },
+            title = { Text("About") },
+            text = {
+                Column {
+                    Text("File Manager", style = MaterialTheme.typography.titleMedium)
+                    Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Open source · GNU General Public License v3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Made by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Claude", style = MaterialTheme.typography.bodyLarge)
+                    Text("Nikos", style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+            confirmButton = { TextButton(onClick = { aboutOpen = false }) { Text("Close") } },
+        )
+    }
+
+    homeMenu?.let { menu ->
+        val dismiss = { homeMenu = null }
+        val title = when (menu) {
+            is HomeMenu.BookmarkMenu -> menu.bookmark.name
+            is HomeMenu.StorageMenu -> menu.storage.name
+            is HomeMenu.PairMenu -> menu.pair.name
+            is HomeMenu.PasteTarget -> menu.title
+        }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(title) },
+            text = {
+                Column {
+                    when (menu) {
+                        is HomeMenu.BookmarkMenu -> {
+                            MenuRow("Open") { dismiss(); onOpenBookmark(menu.bookmark) }
+                            MenuRow("Remove bookmark") {
+                                store.deleteBookmark(menu.bookmark.id)
+                                dismiss()
+                                refresh++
+                            }
+                        }
+                        is HomeMenu.StorageMenu -> {
+                            MenuRow("Open") { dismiss(); onOpenStorage(menu.storage.id) }
+                            if (clip.isNotEmpty()) {
+                                MenuRow(if (FileClipboard.cut) "Move here (Paste)" else "Paste here") {
+                                    dismiss()
+                                    pasteInto(menu.storage.id)
+                                }
+                            }
+                            MenuRow("Edit storage") { dismiss(); onEditStorage(menu.storage.id) }
+                            MenuRow("Delete storage") { dismiss(); deleteStorage = menu.storage }
+                        }
+                        is HomeMenu.PairMenu -> {
+                            MenuRow("Open") { dismiss(); onOpenPair(menu.pair.id) }
+                            MenuRow("Delete sync pair") { dismiss(); deletePair = menu.pair }
+                        }
+                        is HomeMenu.PasteTarget -> {
+                            MenuRow("Open") { dismiss(); onOpenStorage(menu.storageId) }
+                            if (clip.isNotEmpty()) {
+                                MenuRow(if (FileClipboard.cut) "Move here (Paste)" else "Paste here") {
+                                    dismiss()
+                                    pasteInto(menu.storageId)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        )
+    }
+}
+
+/** What a long press on a Home card offers. */
+private sealed interface HomeMenu {
+    data class BookmarkMenu(val bookmark: Bookmark) : HomeMenu
+    data class StorageMenu(val storage: Storage) : HomeMenu
+    data class PairMenu(val pair: PairConfig) : HomeMenu
+    data class PasteTarget(val storageId: String, val title: String) : HomeMenu
+}
+
+@Composable
+private fun MenuRow(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+    )
 }
 
 /** A ring icon with the used percentage, plus the numbers next to it. Tapping opens shared storage. */
 @Composable
-private fun StorageUsageCard(used: Long, total: Long, onClick: () -> Unit) {
+private fun StorageUsageCard(used: Long, total: Long, onClick: () -> Unit, onLongClick: () -> Unit) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val accent = MaterialTheme.colorScheme.primary
     val ratio = if (total > 0) (used.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) else 0f
     Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {

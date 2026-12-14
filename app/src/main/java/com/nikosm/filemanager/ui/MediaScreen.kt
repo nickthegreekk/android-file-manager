@@ -2,7 +2,12 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,10 +21,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddToHomeScreen
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,10 +45,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,18 +59,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.ClipEntry
+import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.MediaIndex
 import com.nikosm.filemanager.data.MediaItem
 import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.PlaybackPositions
+import com.nikosm.filemanager.data.Prefs
+import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +92,17 @@ fun mediaIcon(kind: MediaKind): ImageVector = when (kind) {
     MediaKind.AUDIO -> Icons.Filled.MusicNote
 }
 
-/** All videos / photos / music on the device, via MediaStore, newest first. */
+private fun mediaKey(item: MediaItem): String =
+    item.storageId + ":" + item.path.toString()
+
+/**
+ * All videos / photos / music on the device, via MediaStore, newest first.
+ *
+ * Gestures match the browser: hold the icon (thumbnail) starts multi-selection, hold the name
+ * opens the entry menu (Open with / Share / Copy / Cut / Delete / Select), a plain tap opens the
+ * item or toggles it while selecting. Copy/Cut use the shared [FileClipboard], so the Paste button
+ * of any browser tab picks the item up.
+ */
 @Composable
 fun MediaScreen(
     kind: MediaKind,
@@ -74,6 +111,9 @@ fun MediaScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val store = remember { AppStore(context) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(FsFactory.hasSharedAccess()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -91,6 +131,10 @@ fun MediaScreen(
     var items by remember { mutableStateOf<List<MediaItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var menuKey by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<MediaItem>?>(null) }
+    val useTrash by Prefs.useTrash.collectAsState()
 
     LaunchedEffect(kind, granted, reload) {
         if (!granted) return@LaunchedEffect
@@ -103,17 +147,128 @@ fun MediaScreen(
             error = e.message ?: e::class.simpleName
         }
     }
+    LaunchedEffect(kind) { selected = emptySet() }
 
+    fun openItem(item: MediaItem) {
+        if (selected.isNotEmpty()) {
+            selected = if (mediaKey(item) in selected) selected - mediaKey(item) else selected + mediaKey(item)
+            return
+        }
+        if (kind == MediaKind.IMAGE) onOpenImage(item.storageId, item.path)
+        else onPlay(item.storageId, item.path)
+    }
+
+    fun copyItems(chosen: List<MediaItem>, cut: Boolean) {
+        if (chosen.isEmpty()) return
+        FileClipboard.put(chosen.map { ClipEntry(it.storageId, it.path) }, cut = cut)
+        selected = emptySet()
+        scope.launch {
+            snack.showSnackbar(
+                if (cut) "Cut ${chosen.size} item(s) — open a folder tab and Paste to move"
+                else "Copied ${chosen.size} item(s) — open a folder tab and Paste",
+            )
+        }
+    }
+
+    fun shareItems(chosen: List<MediaItem>) {
+        val groups = chosen.groupBy { it.storageId }
+        scope.launch {
+            for ((storageId, group) in groups) {
+                // One share at a time across storages: the first sheet is the one the user sees.
+                launchShare(context, storageId, group.map { it.path }).onFailure { e ->
+                    snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
+                }
+                return@launch
+            }
+        }
+    }
+
+    fun openWithItem(item: MediaItem) {
+        scope.launch {
+            launchOpenWith(context, item.storageId, item.path).onFailure { e ->
+                snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    fun addHomeItem(item: MediaItem) {
+        if (!pinFileShortcut(context, item.storageId, item.path)) {
+            scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+        }
+    }
+
+    fun deletePermanently(chosen: List<MediaItem>) {
+        scope.launch {
+            var failures = 0
+            for (item in chosen) {
+                try {
+                    withContext(Dispatchers.IO) {
+                        FsFactory.resolve(context, store, item.storageId)?.delete(item.path, recursive = false)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("FileManager", "delete failed: ${item.path}", e)
+                    failures++
+                }
+            }
+            reload++
+            if (failures > 0) snack.showSnackbar("$failures of ${chosen.size} could not be deleted")
+        }
+    }
+
+    fun moveToTrash(chosen: List<MediaItem>) {
+        scope.launch {
+            var moved = 0
+            var failure: Throwable? = null
+            for ((storageId, group) in chosen.groupBy { it.storageId }) {
+                val label = storageLabel(context, storageId)
+                Trash.move(context, storageId, label, group.map { it.path })
+                    .onSuccess { moved += it }
+                    .onFailure { e -> failure = e }
+            }
+            reload++
+            if (failure != null) {
+                snack.showSnackbar("Could not move to Trash: ${failure?.message ?: failure?.let { it::class.simpleName }}")
+            } else if (moved > 0) {
+                snack.showSnackbar("Moved $moved item(s) to Trash")
+            }
+        }
+    }
+
+    BackHandler {
+        if (selected.isNotEmpty()) selected = emptySet() else onBack()
+    }
+
+    val current = items
     Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text(kind.label) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(if (selected.isNotEmpty()) "${selected.size} selected" else kind.label) },
+                navigationIcon = {
+                    IconButton({
+                        if (selected.isNotEmpty()) selected = emptySet() else onBack()
+                    }) {
+                        Icon(
+                            if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                            "Back",
+                        )
+                    }
+                },
+                actions = {
+                    if (selected.isNotEmpty()) {
+                        val chosen = current.orEmpty().filter { mediaKey(it) in selected }
+                        IconButton({ shareItems(chosen) }) { Icon(Icons.Filled.Share, "Share") }
+                        IconButton({ copyItems(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
+                        IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
+                        IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, "Delete") }
+                    }
+                },
             )
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            val current = items
             when {
                 !granted -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
                 error != null -> Text(error ?: "", modifier = Modifier.align(Alignment.Center).padding(24.dp))
@@ -124,10 +279,60 @@ fun MediaScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(current, key = { it.storageId + ":" + it.path.toString() }) { item ->
-                        MediaRow(item, kind, resumeTick) {
-                            if (kind == MediaKind.IMAGE) onOpenImage(item.storageId, item.path)
-                            else onPlay(item.storageId, item.path)
+                    items(current, key = { mediaKey(it) }) { item ->
+                        val key = mediaKey(item)
+                        val isSelected = key in selected
+                        Box {
+                            MediaRow(
+                                item = item,
+                                kind = kind,
+                                resumeTick = resumeTick,
+                                selected = isSelected,
+                                onClick = { openItem(item) },
+                                onLongSelect = {
+                                    selected = if (selected.isEmpty()) setOf(key)
+                                    else if (key in selected) selected - key else selected + key
+                                },
+                                onLongMenu = { menuKey = key },
+                            )
+                            DropdownMenu(expanded = menuKey == key, onDismissRequest = { menuKey = null }) {
+                                DropdownMenuItem(
+                                    text = { Text("Open with") },
+                                    leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
+                                    onClick = { menuKey = null; openWithItem(item) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Share") },
+                                    leadingIcon = { Icon(Icons.Filled.Share, null) },
+                                    onClick = { menuKey = null; shareItems(listOf(item)) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Copy") },
+                                    leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+                                    onClick = { menuKey = null; copyItems(listOf(item), cut = false) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Cut") },
+                                    leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
+                                    onClick = { menuKey = null; copyItems(listOf(item), cut = true) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete") },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                                    onClick = { menuKey = null; pendingDelete = listOf(item) },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Select") },
+                                    leadingIcon = { Icon(Icons.Filled.Check, null) },
+                                    onClick = { menuKey = null; selected = setOf(key) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Add to home screen") },
+                                    leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
+                                    onClick = { menuKey = null; addHomeItem(item) },
+                                )
+                            }
                         }
                         HorizontalDivider()
                     }
@@ -135,18 +340,86 @@ fun MediaScreen(
             }
         }
     }
+
+    pendingDelete?.let { targets ->
+        val n = targets.size
+        val plural = if (n == 1) "" else "s"
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(if (useTrash) "Move $n item$plural to Trash?" else "Delete $n item$plural?") },
+            text = {
+                Text(
+                    if (useTrash) "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
+                    else "This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                Row {
+                    if (useTrash) {
+                        TextButton(onClick = {
+                            pendingDelete = null
+                            selected = emptySet()
+                            deletePermanently(targets)
+                        }) { Text("Delete forever") }
+                    }
+                    TextButton(onClick = {
+                        pendingDelete = null
+                        selected = emptySet()
+                        if (useTrash) moveToTrash(targets) else deletePermanently(targets)
+                    }) { Text(if (useTrash) "Move to Trash" else "Delete") }
+                }
+            },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MediaRow(item: MediaItem, kind: MediaKind, resumeTick: Int, onClick: () -> Unit) {
+private fun MediaRow(
+    item: MediaItem,
+    kind: MediaKind,
+    resumeTick: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        // The icon / thumbnail is the multi-select handle.
+        Box(
+            Modifier
+                .size(48.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
+            contentAlignment = Alignment.Center,
+        ) {
+            val thumb = if (kind == MediaKind.IMAGE || kind == MediaKind.VIDEO) {
+                rememberThumb(context, item.storageId, item.path, item.size, item.dateMillis)
+            } else null
+            if (thumb != null) {
+                Image(
+                    bitmap = thumb,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(44.dp).clip(MaterialTheme.shapes.small),
+                )
+            } else {
+                Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        // The name area is the menu handle.
+        Column(
+            Modifier.weight(1f).combinedClickable(onClick = onClick, onLongClick = onLongMenu),
+        ) {
             Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val meta = buildString {
                 append(formatBytes(item.size))
@@ -164,5 +437,6 @@ private fun MediaRow(item: MediaItem, kind: MediaKind, resumeTick: Int, onClick:
             }
             Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
     }
 }

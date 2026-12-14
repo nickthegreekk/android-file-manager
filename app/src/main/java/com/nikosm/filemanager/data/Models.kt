@@ -41,3 +41,15 @@ data class Bookmark(
     val storageId: String,
     val path: FsPath,
 )
+
+/** One item in the app-managed trash (files live under filesDir/trash/<id>). */
+data class TrashEntry(
+    val id: String,
+    val name: String,
+    val storageId: String,
+    val storageName: String,
+    val originalPath: String,
+    val isDirectory: Boolean,
+    val size: Long,
+    val deletedAt: Long,
+)
