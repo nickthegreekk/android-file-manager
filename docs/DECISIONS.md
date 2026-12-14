@@ -413,3 +413,31 @@ What the run proved, and what it changed:
 The harness that did this is `app/…/ui/SmbTestScreen.kt`, opened by
 `adb shell am start -e host … -e share … -e user …`; it touches only `<dir>/smoke-*`. It is
 development scaffolding and should not ship in a release build.
+
+## 2026-12-14 — subtitles, and why video no longer goes through the MediaSession
+
+External sibling subtitles (`Name.srt`, `Name.en.srt`, `Name.pt-BR.srt`, `.vtt`) are discovered next
+to the video by `externalSubtitles()` and attached as `MediaItem.SubtitleConfiguration`s, read
+through the same `sbfs://` data source so they work on SMB/SFTP too. Preferred text languages are
+en → el → es → pt → pt-BR. Embedded tracks are picked from the CC menu: named languages first,
+unnamed `und` tracks numbered (`Subtitle 1…`).
+
+**A MediaController gets no subtitle cues.** media3 1.11's `MediaSession` has no cue forwarding at
+all (no cue/text classes in the session artifact), so `Player.Listener.onCues` never fires on the
+controller and a `PlayerView` attached to it draws no captions, even though the text track shows
+`isSelected = true`. Found by pausing a frame and diffing screenshots with the English track
+selected vs `Off`: identical. Fix: **video plays on a local `ExoPlayer`** built in `PlayerScreen`
+(same renderers + `FsUriDataSourceFactory`, released on leaving — video never plays off-screen
+anyway), while **audio stays on the `MediaController`/`PlaybackService`** for background playback
+and the media notification. After the change the same diff shows the caption band redraw (439
+rows). No parser error was involved: the external English track was loaded and selected all along.
+
+## 2026-12-14 — home-screen shortcuts to files
+
+`HomeShortcut.pinFileShortcut` uses `ShortcutManagerCompat.requestPinShortcut` with
+`shortcut_storage`/`shortcut_path` extras; `FileManagerApp` routes those to image/text/pdf/play/
+archive, and `MainActivity` handles the extras on create and `onNewIntent`. The single-select
+toolbar in the browser has an "Add to home screen" action. On LineageOS' Launcher3 the request puts
+up a pin-confirmation overlay first ("Touch & hold the widget…" / Cancel / Add to home screen) —
+the shortcut only exists after confirming. Verified on the phone: pin `hello.txt` → confirm → icon
+on the home screen → tap → text editor opens the file.

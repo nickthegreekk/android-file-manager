@@ -1,5 +1,6 @@
 package com.nikosm.filemanager
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +25,8 @@ class MainActivity : ComponentActivity() {
         val sync = extras?.getStringExtra("sync") != null
         val stream = extras?.getStringExtra("stream") != null
         val host = extras?.getStringExtra("host")
+        val shortcutStorage = extras?.getStringExtra("shortcut_storage")
+        val shortcutPath = extras?.getStringExtra("shortcut_path")
         setContent {
             when {
                 stream -> MaterialTheme {
@@ -54,8 +57,14 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                else -> FileManagerApp()
+                else -> FileManagerApp(openStorage = shortcutStorage, openPath = shortcutPath)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
@@ -250,6 +251,12 @@ fun BrowserScreen(
                                     }
                                 }
                             }) { Icon(Icons.Filled.OpenInNew, "Open with") }
+                            IconButton(onClick = {
+                                val entry = entries.firstOrNull { it.path in selected } ?: return@IconButton
+                                if (!pinFileShortcut(context, storageId, entry.path)) {
+                                    scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+                                }
+                            }) { Icon(Icons.Filled.AddToHomeScreen, "Add to home screen") }
                         }
                         IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     } else {

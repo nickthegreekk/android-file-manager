@@ -2,6 +2,11 @@ package com.nikosm.filemanager.ui
 
 import android.util.Base64
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -28,8 +33,30 @@ private fun decodePath(encoded: String?): FsPath {
 }
 
 @Composable
-fun FileManagerApp() {
+fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
     val nav = rememberNavController()
+    // A launcher shortcut carries the file to open in the launch intent.
+    var shortcutHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!shortcutHandled && openStorage != null && openPath != null) {
+            shortcutHandled = true
+            val p = try {
+                FsPath.of(openPath)
+            } catch (e: Exception) {
+                FsPath.Root
+            }
+            val enc = encodePath(p)
+            val route = when {
+                isImage(p.name) -> "image?storage=$openStorage&path=$enc"
+                isText(p.name) -> "text?storage=$openStorage&path=$enc"
+                isPdf(p.name) -> "pdf?storage=$openStorage&path=$enc"
+                isMedia(p.name) -> "play?storage=$openStorage&path=$enc"
+                isArchive(p.name) -> "archive?storage=$openStorage&path=$enc"
+                else -> "browse?storage=$openStorage&path=${encodePath(p.parent ?: FsPath.Root)}"
+            }
+            nav.navigate(route)
+        }
+    }
     FileManagerTheme {
         NavHost(navController = nav, startDestination = "home") {
             composable("home") {
