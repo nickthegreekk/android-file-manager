@@ -252,6 +252,25 @@ verified: 57 videos, 67 photos, 1 music track; tapping Photos listed real items)
 **Still open:** FTP is out; background playback (MediaSessionService), WorkManager scheduling,
 SSH host-key pinning, testing the SAF provider from a real picker, OTG.
 
+## 2026-12-14 — global hidden-files toggle + background media playback
+
+**Hidden files** (`Prefs.showHidden`, `SharedPreferences` "settings"): one global switch, off by
+default, applied in the browser filter (`name.startsWith(".")` hidden unless the switch is on).
+Toggle lives in the browser sort menu ("Show hidden files" with a check), persisted across app
+restarts and every folder/storage. Verified on the phone: off → hidden dotfile absent, on → present,
+still on after re-entering the folder and after force-stop + relaunch, off again hides it.
+
+**Background playback** (`PlaybackService : MediaSessionService`, media3-session 1.11.1): the
+player now lives in a foreground service with a `MediaSession`, so it keeps playing after the
+screen is gone/locked. `PlayerScreen` holds only a `MediaController` + `PlayerView`; the media item
+is an `sbfs://file?storage=…&path=<base64url>` URI, resolved by `FsUriDataSource` (resolves to
+storage + FsPath on each open) so SMB/SFTP streams still play with no local copy. Manifest:
+FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS (requested at runtime),
+service with `foregroundServiceType="mediaPlayback"` and the MediaSessionService intent filter.
+Verified on the phone: video playing → HOME → `dumpsys media_session` shows our session
+`state=3` (PLAYING) with position advancing, PlaybackService running, notification record present;
+MEDIA_PAUSE key → state=2 (PAUSED). Note: `onTaskRemoved` stops the service only when paused.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

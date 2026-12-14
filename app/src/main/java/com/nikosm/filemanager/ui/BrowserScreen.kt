@@ -45,6 +45,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +79,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
@@ -139,6 +142,7 @@ fun BrowserScreen(
     var selected by remember { mutableStateOf(setOf<FsPath>()) }
     var newFolderOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
+    val showHidden by Prefs.showHidden.collectAsState()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -174,6 +178,7 @@ fun BrowserScreen(
         SortBy.TYPE -> compareBy { it.path.name.substringAfterLast('.', "").lowercase() }
     }
     val shown = entries
+        .filter { showHidden || !it.path.name.startsWith(".") }
         .filter { query.isBlank() || it.path.name.contains(query.trim(), ignoreCase = true) }
         .sortedWith(compareBy<FsStat> { !it.isDirectory }.then(if (ascending) comparator else comparator.reversed()))
 
@@ -270,6 +275,12 @@ fun BrowserScreen(
                                     },
                                 )
                             }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Show hidden files") },
+                                trailingIcon = { if (showHidden) Icon(Icons.Filled.Check, "On") },
+                                onClick = { Prefs.setShowHidden(context, !showHidden) },
+                            )
                         }
                         IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
                     }

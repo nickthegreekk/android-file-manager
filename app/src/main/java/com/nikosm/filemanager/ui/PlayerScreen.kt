@@ -1,8 +1,14 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
+@file:androidx.annotation.OptIn(UnstableApi::class)
 
 package com.nikosm.filemanager.ui
 
-import androidx.annotation.OptIn
+import android.Manifest
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,60 +36,66 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.nikosm.filemanager.data.AppStore
-import com.nikosm.filemanager.data.FsFactory
-import com.nikosm.filemanager.data.FsSessions
-import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
-import com.nikosm.filemanager.playback.FsDataSourceFactory
+import com.nikosm.filemanager.playback.PlaybackService
+import com.nikosm.filemanager.playback.fsMediaUri
 
 /**
- * The real media viewer: plays whatever [Fs] the route names (SMB, SFTP or local) through
- * [FsDataSourceFactory] — nothing is copied to the device first. PlayerView brings the seek bar,
- * play/pause and fullscreen controls.
+ * The media screen. The actual player lives in [PlaybackService] (a MediaSessionService), so
+ * playback continues in the background and shows in the media notification; this screen only holds
+ * a [MediaController] and a PlayerView. The media item's URI is `sbfs://…`, resolved by
+ * FsUriDataSource back to the storage + FsPath, so SMB/SFTP streams play with no local copy.
  */
-@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
-    val store = remember { AppStore(context) }
-    val fs: Fs? = remember(storageId) { FsFactory.resolve(context, store, storageId) }
-
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(Unit) {
-        onDispose { player?.release() }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
-    LaunchedEffect(fs, path) {
-        if (fs == null) {
-            error = "Storage not found"
-            return@LaunchedEffect
-        }
-        val exo = ExoPlayer.Builder(context).build()
-        exo.addListener(object : Player.Listener {
-            override fun onPlayerError(e: PlaybackException) {
-                error = "${e.errorCodeName}: ${e.message}"
+    DisposableEffect(storageId, path) {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            try {
+                val c = future.get()
+                c.addListener(object : Player.Listener {
+                    override fun onPlayerError(e: PlaybackException) {
+                        error = "${e.errorCodeName}: ${e.message}"
+                    }
+                })
+                c.setMediaItem(MediaItem.fromUri(fsMediaUri(storageId, path)))
+                c.prepare()
+                c.playWhenReady = true
+                controller = c
+            } catch (e: Exception) {
+                error = e.message ?: "playback service unavailable"
             }
-        })
-        val uri = android.net.Uri.Builder().scheme("fs").authority(storageId).appendPath("file")
-            .apply { path.segments.forEach { appendPath(it) } }
-            .build()
-        val source = ProgressiveMediaSource.Factory(FsDataSourceFactory(fs, path))
-            .createMediaSource(MediaItem.fromUri(uri))
-        exo.setMediaSource(source)
-        exo.prepare()
-        exo.playWhenReady = true
-        player = exo
+        }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            MediaController.releaseFuture(future)
+            controller = null
+        }
     }
 
     Scaffold(
@@ -105,7 +117,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
-                update = { it.player = player },
+                update = { it.player = controller },
                 modifier = Modifier.fillMaxSize(),
             )
             error?.let {
