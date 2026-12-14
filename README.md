@@ -28,6 +28,15 @@ The SDK lives at `/mnt/SSD1TB/android-sdk` (recorded in `local.properties`).
 ./gradlew :core:fs:test :core:sync:test
 ```
 
+## Prior art
+
+Independent implementation — no code from another file manager has been copied. Projects whose
+existence informed the scope, and exactly what was read from each, are listed in
+`docs/PROVENANCE.md`. In short: `Local1stDotApp/XFiles` (GPL-3.0) is offline by design, so it cannot
+sync to a server; `SysAdminDoc/FileExplorer` (MIT) has transfers, which are not synchronisation —
+it has no index, no change detection, no conflicts and no resume. Neither has the thing this project
+is built around.
+
 ## Licence
 
 GPL-3.0 (see `LICENSE`). Chosen to sit alongside the ecosystem this app belongs to (Material
