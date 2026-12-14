@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,10 +53,13 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.playback.PlaybackService
 import com.nikosm.filemanager.playback.fsMediaUri
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * The media screen. The actual player lives in [PlaybackService] (a MediaSessionService), so
@@ -65,10 +67,9 @@ import kotlinx.coroutines.launch
  * holds a [MediaController] and a PlayerView. The media item's URI is `sbfs://…`, resolved by
  * FsUriDataSource back to the storage + FsPath, so SMB/SFTP streams play with no local copy.
  *
- * Leaving a **video** stops playback (a video that keeps going off-screen has no upside); leaving
- * an audio file leaves it playing. If the file's audio track has no decoder on this device (e.g.
- * Dolby E-AC3 on LineageOS), a notice offers "Open with" so an app with its own decoder (VLC) can
- * take over.
+ * Leaving a **video** stops playback; leaving an audio file leaves it playing. A saved position
+ * (PlaybackPositions) resumes playback with a short "Resumed at …" notice. If the audio track still
+ * has no decoder on this device (e.g. a codec FFmpeg wasn't built with), a notice offers "Open with".
  */
 @Composable
 fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
@@ -77,6 +78,14 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var audioNotice by remember { mutableStateOf<String?>(null) }
+    var resumedNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(resumedNotice) {
+        if (resumedNotice != null) {
+            delay(4000)
+            resumedNotice = null
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -90,9 +99,17 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         }
     }
 
+    fun rememberPosition(player: Player?) {
+        val c = player ?: return
+        val pos = c.currentPosition
+        if (pos <= 0) return
+        PlaybackPositions.save(context, storageId, path, pos, c.duration)
+    }
+
     DisposableEffect(storageId, path) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
+        var resumed = false
         future.addListener({
             try {
                 val c = future.get()
@@ -104,10 +121,36 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     override fun onTracksChanged(tracks: Tracks) {
                         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                         audioNotice = if (audio.isNotEmpty() && audio.none { it.isSupported }) {
-                            "This file's audio has no decoder on this device (e.g. Dolby E-AC3). Open it with VLC to hear it."
+                            "This file's audio has no decoder on this device. Open it with VLC to hear it."
                         } else {
                             null
                         }
+                    }
+
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_READY && !resumed) {
+                            resumed = true
+                            val saved = PlaybackPositions.get(context, storageId, path)
+                            val duration = c.duration
+                            if (saved > 0 && (duration <= 0 || saved < duration - 10_000)) {
+                                c.seekTo(saved)
+                                val totalSeconds = saved / 1000
+                                val h = totalSeconds / 3600
+                                val m = (totalSeconds % 3600) / 60
+                                val s = totalSeconds % 60
+                                resumedNotice = "Resumed at " + if (h > 0) {
+                                    String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+                                } else {
+                                    String.format(Locale.US, "%d:%02d", m, s)
+                                }
+                            }
+                        } else if (state == Player.STATE_ENDED) {
+                            PlaybackPositions.clear(context, storageId, path)
+                        }
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isPlaying) rememberPosition(c)
                     }
                 })
                 c.setMediaItem(MediaItem.fromUri(fsMediaUri(storageId, path)))
@@ -119,12 +162,15 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            rememberPosition(controller)
             // A video must not keep playing after the user leaves its screen; music should.
             if (isVideo(path.name)) controller?.stop()
             MediaController.releaseFuture(future)
             controller = null
         }
     }
+
+    val notice = audioNotice ?: resumedNotice
 
     Scaffold(
         topBar = {
@@ -156,7 +202,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
             }
-            audioNotice?.let { notice ->
+            notice?.let { text ->
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
@@ -165,10 +211,12 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            scope.launch { launchOpenWith(context, storageId, path) }
-                        }) { Text("Open with") }
+                        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (audioNotice != null) {
+                            TextButton(onClick = {
+                                scope.launch { launchOpenWith(context, storageId, path) }
+                            }) { Text("Open with") }
+                        }
                     }
                 }
             }

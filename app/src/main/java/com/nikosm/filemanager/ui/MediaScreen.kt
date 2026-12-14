@@ -52,6 +52,7 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.MediaIndex
 import com.nikosm.filemanager.data.MediaItem
 import com.nikosm.filemanager.data.MediaKind
+import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -75,9 +76,13 @@ fun MediaScreen(
     val context = LocalContext.current
     var granted by remember { mutableStateOf(FsFactory.hasSharedAccess()) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) granted = FsFactory.hasSharedAccess()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = FsFactory.hasSharedAccess()
+                resumeTick++
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -120,7 +125,7 @@ fun MediaScreen(
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(current, key = { it.storageId + ":" + it.path.toString() }) { item ->
-                        MediaRow(item, kind) {
+                        MediaRow(item, kind, resumeTick) {
                             if (kind == MediaKind.IMAGE) onOpenImage(item.storageId, item.path)
                             else onPlay(item.storageId, item.path)
                         }
@@ -133,7 +138,8 @@ fun MediaScreen(
 }
 
 @Composable
-private fun MediaRow(item: MediaItem, kind: MediaKind, onClick: () -> Unit) {
+private fun MediaRow(item: MediaItem, kind: MediaKind, resumeTick: Int, onClick: () -> Unit) {
+    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -151,6 +157,9 @@ private fun MediaRow(item: MediaItem, kind: MediaKind, onClick: () -> Unit) {
                     append(" · ")
                     val totalSeconds = it / 1000
                     append("${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}")
+                }
+                if (kind != MediaKind.IMAGE && resumeTick >= 0) {
+                    PlaybackPositions.label(context, item.storageId, item.path)?.let { append(" · "); append(it) }
                 }
             }
             Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

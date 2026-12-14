@@ -47,3 +47,12 @@ because
 
 - 2026-12-14 — repository created, `docs/SCOPE.md` and this file added. No third-party source in
   the tree; `git log` starts from the project's own first commit.
+
+## Third-party source and libraries added later
+
+| Thing | Licence | Where | Why it is here |
+|---|---|---|---|
+| `androidx.media3:media3-exoplayer` FFmpeg extension sources (tag 1.11.1): `FfmpegAudioRenderer`, `FfmpegAudioDecoder`, `FfmpegLibrary`, `FfmpegDecoderException`, `ExperimentalFfmpegVideoRenderer`, `ffmpeg_jni.cc`, `CMakeLists.txt` | Apache-2.0 | `app/src/main/java/androidx/media3/decoder/ffmpeg/`, `app/src/main/jni/` | Not published to Maven; the platform has no E-AC3/AC-3 decoder and the user's MKV (Dolby Digital Plus) played silently. One annotation (`@MonotonicNonNull`, Checker Framework) was removed so no extra build dependency is needed. |
+| FFmpeg 6.0, built statically (no `--enable-gpl`) | LGPL-2.1+ | source + built `libavcodec.a`, `libavutil.a`, `libswresample.a` under `app/src/main/jni/ffmpeg/` (gitignored; `tools/build-ffmpeg.sh` rebuilds it) | Decoders Android/LineageOS lacks: E-AC3, AC-3, DTS, TrueHD/MLP, ALAC, FLAC, Opus, Vorbis. LGPL is compatible with the app's GPL-3.0; the build is scripted so the source is reproducible. |
+
+No other code from any file manager has been copied.

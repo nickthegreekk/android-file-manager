@@ -353,6 +353,32 @@ keeps playing in the background, but for video that meant going back to the fold
 Verified on the phone: opening the MKV shows the notice + Open with, session state=3 while playing,
 and state=0 after pressing back onto the list.
 
+## 2026-12-14 — E-AC3/AC-3 audio in-app (FFmpeg extension) + resume markers
+
+**FFmpeg decoder extension.** media3 does not ship the FFmpeg decoder on Maven, so the official
+`libraries/decoder_ffmpeg` sources (tag 1.11.1, Apache-2.0) were copied into the app
+(`androidx/media3/decoder/ffmpeg/*.java`, `app/src/main/jni/ffmpeg_jni.cc`, `CMakeLists.txt`);
+FFmpeg 6.0 is built **statically for arm64-v8a** by `tools/build-ffmpeg.sh` with just the needed
+decoders (ac3, eac3, dca, truehd, mlp, alac, flac, opus, vorbis) into
+`app/src/main/jni/ffmpeg/android-libs/arm64-v8a` (gitignored). CMake (SDK 3.22.1, NDK 28.2) links it
+into `libffmpegJNI.so` (~1.4 MB in the APK). `PlaybackService` uses
+`DefaultRenderersFactory.setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)`, so MediaCodec is
+still preferred and FFmpeg fills the gaps. Licensing: FFmpeg built without `--enable-gpl` is
+LGPL-2.1+, compatible with the app's GPL-3.0 (recorded in PROVENANCE.md). The
+`@MonotonicNonNull` Checker Framework annotation in FfmpegLibrary was dropped to avoid a build
+dependency. Only arm64-v8a is built now — add ABIs in the script if needed.
+
+**Resume markers.** `PlaybackPositions` (SharedPreferences `playback_positions`, key
+`storageId|/fs/path`) saves the position (≥15 s, not within 30 s of the end) on pause, on leaving
+PlayerScreen and on `STATE_ENDED` (clears it). On `STATE_READY` PlayerScreen seeks to a saved
+position and shows "Resumed at mm:ss" for 4 s. MediaScreen rows show "· Resume mm:ss" (audio and
+video, not images); it recomputes via a `resumeTick` bumped on `ON_RESUME` because the list stays
+composed under the player and has no other state change on return.
+
+**Verified on the phone:** `Loaded FfmpegAudioRenderer`, no decoder notice, E-AC3 MKV plays with
+audio; position saved (24 535 ms), reopen resumed at 24 544 ms with "Resumed at 0:24"; Video list
+row went from "Resume 0:24" to "Resume 0:43" after an 18 s watch.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*

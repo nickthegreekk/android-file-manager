@@ -11,3 +11,5 @@ captures/
 *.apk
 *.aab
 .DS_Store
+# FFmpeg source + built static libs (recreate with tools/build-ffmpeg.sh)
+app/src/main/jni/ffmpeg/

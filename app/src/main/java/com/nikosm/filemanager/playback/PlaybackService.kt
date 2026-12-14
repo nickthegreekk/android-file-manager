@@ -3,6 +3,7 @@ package com.nikosm.filemanager.playback
 import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -21,7 +22,11 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val exo = ExoPlayer.Builder(this)
+        // EXTENSION_RENDERER_MODE_ON: FFmpeg decodes audio formats the platform can't (E-AC3/AC-3,
+        // DTS, TrueHD, ...); platform MediaCodec is still preferred where it works.
+        val renderers = DefaultRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val exo = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(FsUriDataSourceFactory(this)))
             .build()
         player = exo
