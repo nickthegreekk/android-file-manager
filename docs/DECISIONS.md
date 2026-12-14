@@ -312,6 +312,21 @@ app is open appears when you come back) and the card shows the mount path
 (`Removable storage · /storage/XXXX-XXXX`) for confirmation. `RemovableVolume` gained a `path`
 field. Note: an unsupported filesystem never reaches the app (Android offers to format it).
 
+## 2026-12-14 — SAF DocumentsProvider tested from the real picker
+
+Opened the system DocumentsUI (`ACTION_OPEN_DOCUMENT`) and drove it on the phone:
+- The roots drawer showed our provider's roots: **App files** ("File Manager private folder"),
+  **Internal storage** ("This device"), **Linux-Ventoy** ("Removable storage"), and the SMB
+  **NAS** root.
+- Tapping **NAS** listed the share (queryRoots/queryChildDocuments), `filemanager-test` showed
+  `big.bin`, the conflict copy and `video.mp4` (queryDocument), and tapping
+  "Preview the file video.mp4" started Gallery's `MovieActivity` — i.e. `openDocument`'s remote
+  pipe handed the bytes to another app. No provider errors in logcat.
+- Note: the OTG drive was still mounted during this test, which is why Linux-Ventoy appears as a
+  root.
+- Earlier `content query` on the provider URI from adb shell is refused (needs ACTION_OPEN_DOCUMENT),
+  which is expected.
+
 ## Open questions
 
 1. **Sync semantics.** `SyncPlanner` supports UPLOAD / DOWNLOAD / TWO_WAY, and defaults to *not*
