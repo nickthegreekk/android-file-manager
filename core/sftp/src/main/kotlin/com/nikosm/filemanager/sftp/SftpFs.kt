@@ -18,6 +18,8 @@ import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import java.security.PublicKey
+import java.security.Security
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -56,6 +58,7 @@ class SftpFs(
 
     private fun client(): SFTPClient = synchronized(lock) {
         sftp ?: run {
+            ensureBundledBouncyCastle()
             val newSsh = SSHClient()
             try {
                 newSsh.addHostKeyVerifier(object : HostKeyVerifier {
@@ -255,5 +258,25 @@ private class SftpOutputStream(private val file: RemoteFile, start: Long) : Outp
         if (closed) return
         closed = true
         file.close()
+    }
+}
+
+/**
+ * Android registers its own stripped Bouncy Castle provider under the name "BC" (no X25519),
+ * and sshj only adds its Bouncy Castle when that name is free — so curve25519-sha256 (the KEX
+ * every modern OpenSSH prefers) fails with "no such algorithm: X25519 for provider BC". Replace
+ * the "BC" provider with the bundled bcprov, which has X25519. Harmless on a desktop JVM.
+ */
+private fun ensureBundledBouncyCastle() {
+    try {
+        val existing = Security.getProvider("BC")
+        if (existing != null && existing !is BouncyCastleProvider) {
+            Security.removeProvider("BC")
+        }
+        if (Security.getProvider("BC") == null) {
+            Security.insertProviderAt(BouncyCastleProvider(), 1)
+        }
+    } catch (t: Throwable) {
+        // provider setup must never break SFTP
     }
 }

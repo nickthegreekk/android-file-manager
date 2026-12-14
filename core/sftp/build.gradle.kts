@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":core:fs"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.sshj)
+    implementation(libs.bcprov)
     implementation(libs.slf4j.api)
 
     testImplementation(libs.junit)

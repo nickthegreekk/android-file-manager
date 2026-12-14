@@ -568,3 +568,29 @@ anyway). A 5.1 track would still bypass volume on devices with the same DIRECT-o
     Installed ✓.
 - Manifest: QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES, PACKAGE_USAGE_STATS (tools:ignore) and
   receiver `.apps.InstallResultReceiver` exported=false. `Ftp`-like leftovers: none.
+
+## 2026-12-14 — SFTP on the phone (CT 113 on ziptie), and an Android BC-provider trap
+
+Test server: ziptie CT 113 "sftp" (Debian 13, 192.168.2.36). Chrooted SFTP-only user `sftp` (home
+`/files` inside the chroot; `/srv/sftp` root-owned 755, `/srv/sftp/files` sftp-owned), sshd drop-in
+`/etc/ssh/sshd_config.d/10-sftp.conf` (`Match User sftp`: ChrootDirectory /srv/sftp, ForceCommand
+internal-sftp, PasswordAuthentication yes, PermitTTY no, no forwarding). The password was generated on the
+container (kept root-only in /root/sftp-pw.txt; never in the repo) and is saved on the phone in the
+app's EncryptedSharedPreferences. Gotcha: `systemctl reload ssh` fails in this LXC ("Cannot bind
+any address" on SIGHUP) — `systemctl restart ssh` works.
+
+**Bug found on the phone:** first connect failed with `no such algorithm: X25519 for provider BC`.
+sshj 0.50 does curve25519-sha256 (what every modern OpenSSH prefers) via the JCE "BC" provider.
+It creates its BouncyCastleProvider reflectively but only calls `Security.addProvider` when the
+name "BC" is free — and Android registers its own stripped BC as "BC" (no X25519), so sshj used
+that one. Fix: `SftpFs.ensureBundledBouncyCastle()` before creating the SSHClient — if the "BC"
+provider is not `org.bouncycastle.jce.provider.BouncyCastleProvider`, remove it and insert the
+bundled bcprov-jdk18on 1.87 (now an explicit dependency of core:sftp). The in-process sshd tests
+stay green.
+
+Phone-verified against the real server: Add storage (SFTP, 192.168.2.36:22, user sftp) → "Connected
+— root lists 1 entries" → root shows `files`, hello.txt opens in the text editor; editing + Save
+wrote 11 B, server content matched and no `.part` was left; bg-test.mp4 played over SFTP (local
+ExoPlayer, 0:20/0:20, frames rendered); sync pair "sftpsync" (Upload, app-files `sftpsync` →
+server `files`) ran: "Planned 1 action(s), transferred 1 file(s), 28 B … Sync complete", and
+sync-test.txt was on the server with the same content.
