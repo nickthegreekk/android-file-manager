@@ -14,11 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -30,6 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
@@ -49,11 +56,13 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -78,6 +87,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.ClipEntry
+import com.nikosm.filemanager.data.FileClipboard
+import com.nikosm.filemanager.data.FileCopier
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.Prefs
@@ -112,6 +124,7 @@ fun BrowserScreen(
     onOpenPdf: (FsPath) -> Unit,
     onOpenArchive: (FsPath) -> Unit,
     onInstall: (FsPath) -> Unit,
+    tabStrip: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -147,6 +160,27 @@ fun BrowserScreen(
     val showHidden by Prefs.showHidden.collectAsState()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val clip = FileClipboard.items
+    val copyState by FileCopier.state.collectAsState()
+
+    // Selection never carries over to another folder or tab; the filter resets on a tab switch.
+    LaunchedEffect(storageId, path) { selected = emptySet() }
+    LaunchedEffect(storageId) {
+        query = ""
+        searchOpen = false
+    }
+
+    // A finished copy refreshes this listing and reports the outcome. The snackbar is shown
+    // before clearing the state: clearing changes the effect key and would cancel it.
+    LaunchedEffect(copyState) {
+        val cs = copyState
+        if (cs != null && !cs.running) {
+            reload++
+            val msg = cs.finished ?: "Copy finished"
+            snack.showSnackbar(msg)
+            FileCopier.clear()
+        }
+    }
 
     LaunchedEffect(fs, path, reload, needsPermission) {
         if (needsPermission) {
@@ -214,7 +248,10 @@ fun BrowserScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
+            Column(Modifier.statusBarsPadding()) {
+            tabStrip()
             TopAppBar(
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 title = {
                     if (selected.isNotEmpty()) {
                         Text("${selected.size} selected")
@@ -260,8 +297,26 @@ fun BrowserScreen(
                                 }
                             }) { Icon(Icons.Filled.AddToHomeScreen, "Add to home screen") }
                         }
+                        IconButton(onClick = {
+                            val picked = entries
+                                .filter { it.path in selected }
+                                .map { ClipEntry(storageId, it.path) }
+                            if (picked.isNotEmpty()) {
+                                FileClipboard.put(picked)
+                                selected = emptySet()
+                                scope.launch {
+                                    snack.showSnackbar("Copied ${picked.size} item(s) — switch tab and Paste")
+                                }
+                            }
+                        }) { Icon(Icons.Filled.ContentCopy, "Copy") }
                         IconButton({ deleteOpen = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     } else {
+                        if (clip.isNotEmpty()) {
+                            IconButton(
+                                enabled = copyState?.running != true,
+                                onClick = { FileCopier.start(context, clip.toList(), storageId, path) },
+                            ) { Icon(Icons.Filled.ContentPaste, "Paste ${clip.size}") }
+                        }
                         IconButton({
                             searchOpen = !searchOpen
                             if (!searchOpen) query = ""
@@ -295,6 +350,7 @@ fun BrowserScreen(
                     }
                 },
             )
+            }
         },
         floatingActionButton = {
             if (selected.isEmpty()) {
@@ -306,6 +362,40 @@ fun BrowserScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Breadcrumbs(path, rootLabel, onNavigate)
+            copyState?.let { cs ->
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        val label = if (cs.running) {
+                            val name = cs.currentName.ifEmpty { "…" }
+                            if (cs.totalBytes > 0) {
+                                "Copying $name — ${formatBytes(cs.doneBytes)} / ${formatBytes(cs.totalBytes)}"
+                            } else {
+                                "Copying $name…"
+                            }
+                        } else {
+                            cs.finished ?: ""
+                        }
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (cs.running) {
+                            val frac = if (cs.totalBytes > 0) {
+                                (cs.doneBytes.toFloat() / cs.totalBytes).coerceIn(0f, 1f)
+                            } else 0f
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
             if (searchOpen) {
                 OutlinedTextField(
                     query,
@@ -419,6 +509,7 @@ fun BrowserScreen(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
+                                android.util.Log.w("FileManager", "delete failed: $target", e)
                                 failures++
                             }
                         }

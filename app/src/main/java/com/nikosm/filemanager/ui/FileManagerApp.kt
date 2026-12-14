@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
@@ -35,6 +36,7 @@ private fun decodePath(encoded: String?): FsPath {
 @Composable
 fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
     val nav = rememberNavController()
+    val tabs = remember { BrowserTabs() }
     // A launcher shortcut carries the file to open in the launch intent.
     var shortcutHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -53,7 +55,10 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                 isMedia(p.name) -> "play?storage=$openStorage&path=$enc"
                 isArchive(p.name) -> "archive?storage=$openStorage&path=$enc"
                 isApkPackage(p.name) -> "install?storage=$openStorage&path=$enc"
-                else -> "browse?storage=$openStorage&path=${encodePath(p.parent ?: FsPath.Root)}"
+                else -> {
+                    tabs.open(openStorage, p.parent ?: FsPath.Root)
+                    "browse"
+                }
             }
             nav.navigate(route)
         }
@@ -62,7 +67,10 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
         NavHost(navController = nav, startDestination = "home") {
             composable("home") {
                 HomeScreen(
-                    onOpenStorage = { id -> nav.navigate("browse?storage=$id&path=${encodePath(FsPath.Root)}") },
+                    onOpenStorage = { id ->
+                        tabs.open(id)
+                        nav.navigate("browse")
+                    },
                     onOpenMedia = { kind -> nav.navigate("media?kind=${kind.name}") },
                     onAddStorage = { nav.navigate("addStorage") },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
@@ -96,29 +104,26 @@ fun FileManagerApp(openStorage: String? = null, openPath: String? = null) {
                     editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
                 )
             }
-            composable(
-                route = "browse?storage={storage}&path={path}",
-                arguments = listOf(
-                    navArgument("storage") { type = NavType.StringType; defaultValue = APP_FILES_ID },
-                    navArgument("path") { type = NavType.StringType; defaultValue = "" },
-                ),
-            ) { entry ->
-                val storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID
-                val path = decodePath(entry.arguments?.getString("path"))
-                BrowserScreen(
-                    storageId = storageId,
-                    path = path,
-                    onNavigate = { next ->
-                        nav.navigate("browse?storage=$storageId&path=${encodePath(next)}") { launchSingleTop = true }
-                    },
-                    onExit = { nav.popBackStack() },
-                    onPlay = { file -> nav.navigate("play?storage=$storageId&path=${encodePath(file)}") },
-                    onOpenImage = { file -> nav.navigate("image?storage=$storageId&path=${encodePath(file)}") },
-                    onOpenText = { file -> nav.navigate("text?storage=$storageId&path=${encodePath(file)}") },
-                    onOpenPdf = { file -> nav.navigate("pdf?storage=$storageId&path=${encodePath(file)}") },
-                    onOpenArchive = { file -> nav.navigate("archive?storage=$storageId&path=${encodePath(file)}") },
-                    onInstall = { file -> nav.navigate("install?storage=$storageId&path=${encodePath(file)}") },
-                )
+            composable("browse") {
+                val tab = tabs.active
+                if (tab == null) {
+                    // No tab left (last one was closed): back to Home.
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    BrowserScreen(
+                        storageId = tab.storageId,
+                        path = tab.path,
+                        onNavigate = { next -> tabs.navigate(tab.id, next) },
+                        onExit = { nav.popBackStack() },
+                        onPlay = { file -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onOpenImage = { file -> nav.navigate("image?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onOpenText = { file -> nav.navigate("text?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onOpenPdf = { file -> nav.navigate("pdf?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onOpenArchive = { file -> nav.navigate("archive?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onInstall = { file -> nav.navigate("install?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        tabStrip = { BrowserTabStrip(tabs) },
+                    )
+                }
             }
             composable(
                 route = "archive?storage={storage}&path={path}",

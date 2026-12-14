@@ -6,6 +6,7 @@ import com.hierynomus.mserref.NtStatus
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileAllInformation
 import com.hierynomus.msfscc.fileinformation.FileBasicInformation
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
 import com.hierynomus.msfscc.fileinformation.FileStandardInformation
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
@@ -22,6 +23,8 @@ import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
+import java.io.FilterInputStream
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -144,7 +147,7 @@ class SmbFs(
     }
 
     override suspend fun list(path: FsPath): List<FsStat> = onShare(path) {
-        list(smbPath(path))
+        listFresh(smbPath(path))
             .filter { it.fileName != "." && it.fileName != ".." }
             .map { entry ->
                 FsStat(
@@ -157,6 +160,31 @@ class SmbFs(
                 )
             }
             .sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
+    }
+
+    /**
+     * Lists a directory by opening a handle and querying it, the same call the non-leased branch
+     * of [DiskShare.list] makes, instead of [DiskShare.list] itself.
+     *
+     * smbj 0.15 routes list() through a client-side directory-lease cache when the server
+     * negotiates directory leasing (Samba 4.22 does). That cache is not invalidated by our own
+     * writes: a folder pasted or created through this class did not appear when the listing was
+     * fetched again. A direct query always asks the server.
+     */
+    private fun DiskShare.listFresh(remote: String): List<FileIdBothDirectoryInformation> {
+        val dir = openDirectory(
+            remote,
+            setOf(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES, AccessMask.FILE_READ_EA),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            null,
+        )
+        try {
+            return dir.list(FileIdBothDirectoryInformation::class.java, "*")
+        } finally {
+            dir.closeSilently()
+        }
     }
 
     override suspend fun openRead(path: FsPath, offset: Long): InputStream = onShare(path) {
@@ -175,7 +203,7 @@ class SmbFs(
             if (skipped <= 0) break
             left -= skipped
         }
-        stream
+        ClosingInputStream(file, stream)
     }
 
     override suspend fun openWrite(path: FsPath, mode: WriteMode): OutputStream = onShare(path) {
@@ -202,8 +230,8 @@ class SmbFs(
             null,
         )
         when (mode) {
-            WriteMode.Truncate -> handle.getOutputStream(false)
-            WriteMode.Append -> handle.getOutputStream(true)
+            WriteMode.Truncate -> ClosingOutputStream(handle, handle.getOutputStream(false))
+            WriteMode.Append -> ClosingOutputStream(handle, handle.getOutputStream(true))
             is WriteMode.Resume -> OffsetOutputStream(handle, mode.offset)
         }
     }
@@ -218,7 +246,31 @@ class SmbFs(
 
     override suspend fun delete(path: FsPath, recursive: Boolean): Unit = onShare(path) {
         val remote = smbPath(path)
-        if (folderExists(remote)) rmdir(remote, recursive) else rm(remote)
+        if (folderExists(remote)) {
+            if (recursive) deleteTree(remote) else rmdir(remote, false)
+        } else {
+            rm(remote)
+        }
+    }
+
+    /**
+     * Deletes a directory tree without smbj's rmdir(path, true). That one enumerates through
+     * [DiskShare.list], whose directory-lease cache keeps a handle on the folder open and can
+     * serve a listing from before our own deletes: the top folder was left behind, and retrying
+     * failed on a stale "not empty". Here every level is listed directly, its files removed, its
+     * subfolders recursed into, and the folder itself removed last.
+     */
+    private fun DiskShare.deleteTree(remote: String) {
+        for (entry in listFresh(remote)) {
+            if (entry.fileName == "." || entry.fileName == "..") continue
+            val child = remote + "\\" + entry.fileName
+            if (entry.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L) {
+                deleteTree(child)
+            } else {
+                rm(child)
+            }
+        }
+        rmdir(remote, false)
     }
 
     override suspend fun rename(from: FsPath, to: FsPath, replace: Boolean): Unit = onShare(from) {
@@ -267,6 +319,33 @@ class SmbFs(
  * an offset, so the bookkeeping is ours. `closeNoWait` is deliberate: every write is already
  * acknowledged by the server, so waiting for the close response buys nothing.
  */
+/**
+ * smbj's file streams do not own the SMB handle: FileInputStream.close() only drops its buffer
+ * and FileOutputStream.close() just flushes, leaving the handle open on the server until the
+ * whole session ends. That kept a copied file from being deleted (the delete stayed pending)
+ * and its write time unfinalised until the app was killed. Closing the stream must close the
+ * handle, as [OffsetOutputStream] already did.
+ */
+private class ClosingInputStream(private val handle: File, stream: InputStream) : FilterInputStream(stream) {
+    override fun close() {
+        try {
+            super.close()
+        } finally {
+            handle.close()
+        }
+    }
+}
+
+private class ClosingOutputStream(private val handle: File, stream: OutputStream) : FilterOutputStream(stream) {
+    override fun close() {
+        try {
+            super.close()
+        } finally {
+            handle.close()
+        }
+    }
+}
+
 private class OffsetOutputStream(private val file: File, start: Long) : OutputStream() {
 
     private var position = start

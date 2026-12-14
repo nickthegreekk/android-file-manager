@@ -673,3 +673,53 @@ layouts 3,4,5,6,7,8 and 12 (7.1.4 = 7.1 + TFL TFR TBL TBR), unknown counts alter
 Verified on the daily driver with 1.0.2 (installed over adb — Install-via-USB is enabled now):
 the same episode plays — AudioTrack 48000 Hz / 2 ch active, frames changing, no playback error.
 Version 1.0.2 / code 4; APK FileManager-1.0.2-release.apk.
+
+## 2026-12-14 — browser tabs + copy/paste between storages (1.0.3); two smbj 0.15 bugs
+
+**Tabs.** `ui/BrowserTabs.kt`: `BrowserTabs` (remembered in FileManagerApp, survives navigating to
+viewers but not process death) holds a list of (id, storageId, path) and one active id. Home's
+storage cards call `tabs.open(id)` (reuses that storage's tab or adds one, at root); launcher
+shortcuts open the parent folder in a tab. The nav route is now plain `browse` reading the active
+tab. The tab strip (chip per tab labelled with the folder name, or the storage name at root; a
+close button; "+" opens a picker of local, app files, volumes and saved storages) is passed to
+BrowserScreen as a `tabStrip` slot rendered above the TopAppBar. The topBar Column takes
+statusBarsPadding and the TopAppBar keeps only horizontal insets — without that the strip was drawn
+under the status bar and "+" was untappable. Selection clears on folder/tab change; the filter
+resets on a tab switch.
+
+**Clipboard + copier.** `data/FileTransfer.kt`: `FileClipboard` is an in-memory list of
+(storageId, path) shared by all tabs. The selection toolbar has Copy; the normal toolbar shows
+"Paste N" while the clipboard is non-empty. `FileCopier` runs on its own scope (survives tab
+switches and going back), resolves both sides through FsFactory (local ↔ SMB ↔ SFTP ↔ OTG),
+pre-measures total bytes with listRecursive, copies folder trees through openRead/openWrite
+(64 KB buffer, progress throttled to ~120 ms), writes "name.part" beside the target and renames it
+into place (same commit rule as sync), removes the .part on failure, carries mtime over with
+setMtime, refuses to copy a folder into itself, and uniquifies a taken name to "name (2).ext".
+Progress banner above the list ("Copying X — done / total" + bar); on completion the listing
+refreshes and the snackbar says "Copied N files (…)" (or the first failure). clear() must come
+after showSnackbar: clearing changes the effect key and would cancel the message.
+Not done yet: move/cut, cancel, overwrite choice — a taken name is always uniquified.
+
+**Two pre-existing SmbFs bugs (smbj 0.15.0) found while verifying against Samba 4.22 on ziptie.**
+
+- `DiskShare.list()` routes through smbj's client-side directory-lease cache when the server
+  negotiates directory leasing (Samba 4.22 does); our own writes never invalidate it, so a folder
+  just created or pasted did not appear in any listing (even after Refresh) until reconnecting.
+  SmbFs.list now uses `listFresh`: openDirectory(FILE_LIST_DIRECTORY|FILE_READ_ATTRIBUTES|
+  FILE_READ_EA, share ALL, FILE_OPEN) + dir.list(FileIdBothDirectoryInformation, "*") +
+  closeSilently — the non-leased branch of DiskShare.list. For the same reason
+  DiskShare.rmdir(path, true) (which enumerates via the leased list and keeps a cached directory
+  handle open) left the top folder behind and made retries fail on a stale listing; SmbFs.delete
+  now recurses itself with listFresh + rm / rmdir(remote, false).
+- smbj's FileInputStream.close() and FileOutputStream.close() do not close the SMB File handle:
+  every openRead/openWrite leaked an open handle until the whole session ended. A file copied in
+  the session could not be deleted (the delete stayed pending until the app was killed) and its
+  mtime only settled at session end. SmbFs wraps both streams in ClosingInputStream /
+  ClosingOutputStream whose close() closes the File handle too (OffsetOutputStream already did).
+
+Verified on the test Redmi (storage NAS = Samba 192.168.2.60 / hdd320 = ziptie /mnt/pve/hdd320):
+local→SMB file copy; SMB→local copy (byte-identical, existing name became "hello (2).txt");
+folder copy with a subfolder visible in-app; listing updates immediately after New folder and after
+Paste; immediate file delete and recursive folder delete, checked server-side over ssh with the
+app's session still open. Artifacts cleaned up. 50 core JVM tests green. Version 1.0.3 / code 5,
+FileManager-1.0.3-release.apk (~9.9 MB).
