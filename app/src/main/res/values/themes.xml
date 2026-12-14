@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; this only avoids a flash of an ActionBar at launch. -->
+    <style name="Theme.FileManager" parent="android:Theme.Material.NoActionBar" />
+</resources>

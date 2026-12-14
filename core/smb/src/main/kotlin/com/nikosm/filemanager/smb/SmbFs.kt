@@ -1,0 +1,220 @@
+package com.nikosm.filemanager.smb
+
+import com.hierynomus.msdtyp.AccessMask
+import com.hierynomus.msdtyp.FileTime
+import com.hierynomus.mserref.NtStatus
+import com.hierynomus.msfscc.FileAttributes
+import com.hierynomus.msfscc.fileinformation.FileAllInformation
+import com.hierynomus.msfscc.fileinformation.FileBasicInformation
+import com.hierynomus.mssmb2.SMB2CreateDisposition
+import com.hierynomus.mssmb2.SMB2ShareAccess
+import com.hierynomus.mssmb2.SMBApiException
+import com.hierynomus.smbj.SMBClient
+import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.share.DiskShare
+import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsException
+import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.fs.FsStat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.Closeable
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * An SMB2/3 share as an [Fs], over smbj.
+ *
+ * One SMB session per instance, opened on first use and reused: reconnecting per operation is what
+ * makes naive SMB clients slow. All calls run on [Dispatchers.IO], and every smbj error is
+ * translated into an [FsException] so callers never see NTSTATUS.
+ *
+ * Still missing before this is useful against a real share, and known on purpose:
+ * writes at an offset for resumed transfers (smbj's File.write(buffer, offset) is there, the
+ * bookkeeping is not), and verification of [setMtime] against Samba — see docs/DECISIONS.md.
+ */
+class SmbFs(
+    private val target: SmbTarget,
+    private val password: String,
+) : Fs, Closeable {
+
+    override val scheme: String = "smb"
+
+    private val lock = Any()
+    private var client: SMBClient? = null
+    private var diskShare: DiskShare? = null
+
+    private fun share(): DiskShare = synchronized(lock) {
+        diskShare ?: run {
+            val newClient = SMBClient()
+            try {
+                val connection = newClient.connect(target.host, target.port)
+                val session = connection.authenticate(
+                    AuthenticationContext(target.username, password.toCharArray(), target.domain),
+                )
+                val connected = session.connectShare(target.share) as? DiskShare
+                    ?: throw FsException.Unsupported(
+                        "connect to \"${target.share}\" as a disk share",
+                        FsPath.Root,
+                    )
+                client = newClient
+                connected.also { diskShare = it }
+            } catch (e: Exception) {
+                runCatching { newClient.close() }
+                throw when (e) {
+                    is FsException -> e
+                    is SMBApiException -> e.translate(FsPath.Root)
+                    else -> FsException.Other(FsPath.Root, e)
+                }
+            }
+        }
+    }
+
+    /**
+     * smbj addresses the share root as "" and separates segments with '\', which is why an [FsPath]
+     * holding a literal backslash cannot be represented on SMB.
+     */
+    private fun smbPath(path: FsPath): String {
+        path.segments.firstOrNull { '\\' in it }?.let {
+            throw FsException.Unsupported("a filename containing a backslash", path)
+        }
+        return path.segments.joinToString("\\")
+    }
+
+    private suspend fun <T> onShare(on: FsPath, block: DiskShare.() -> T): T =
+        withContext(Dispatchers.IO) {
+            val share = share()
+            try {
+                share.block()
+            } catch (e: SMBApiException) {
+                throw e.translate(on)
+            }
+        }
+
+    private fun SMBApiException.translate(path: FsPath): FsException = when (status) {
+        NtStatus.STATUS_OBJECT_NAME_NOT_FOUND,
+        NtStatus.STATUS_OBJECT_PATH_NOT_FOUND,
+        -> FsException.NotFound(path, this)
+
+        NtStatus.STATUS_ACCESS_DENIED -> FsException.AccessDenied(path, this)
+        else -> FsException.Other(path, this)
+    }
+
+    override suspend fun stat(path: FsPath): FsStat = onShare(path) {
+        val info = getFileInformation(smbPath(path), FileAllInformation::class.java)
+        FsStat(
+            path = path,
+            isDirectory = info.standardInformation.isDirectory,
+            size = info.standardInformation.endOfFile,
+            mtimeMillis = info.basicInformation.lastWriteTime.toEpochMillis(),
+            fileId = info.internalInformation.indexNumber.toString(),
+        )
+    }
+
+    override suspend fun list(path: FsPath): List<FsStat> = onShare(path) {
+        list(smbPath(path))
+            .filter { it.fileName != "." && it.fileName != ".." }
+            .map { entry ->
+                FsStat(
+                    path = path.child(entry.fileName),
+                    // smbj exposes the directory-entry attributes as the raw 32-bit mask, not a set.
+                    isDirectory = entry.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L,
+                    size = entry.endOfFile,
+                    mtimeMillis = entry.lastWriteTime.toEpochMillis(),
+                    fileId = entry.fileId.toString(),
+                )
+            }
+            .sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
+    }
+
+    override suspend fun openRead(path: FsPath, offset: Long): InputStream = onShare(path) {
+        val file = openFile(
+            smbPath(path),
+            setOf(AccessMask.GENERIC_READ),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            null,
+        )
+        val stream = file.inputStream
+        var left = offset
+        while (left > 0) {
+            val skipped = stream.skip(left)
+            if (skipped <= 0) break
+            left -= skipped
+        }
+        stream
+    }
+
+    override suspend fun openWrite(path: FsPath, append: Boolean): OutputStream = onShare(path) {
+        val disposition =
+            if (append) SMB2CreateDisposition.FILE_OPEN_IF else SMB2CreateDisposition.FILE_OVERWRITE_IF
+        val file = openFile(
+            smbPath(path),
+            setOf(AccessMask.GENERIC_WRITE, AccessMask.GENERIC_READ),
+            null,
+            SMB2ShareAccess.ALL,
+            disposition,
+            null,
+        )
+        file.getOutputStream(append)
+    }
+
+    override suspend fun createDirectory(path: FsPath): Unit = onShare(path) {
+        // SMB has no mkdir -p: every missing level is created on its own.
+        for (depth in 1..path.segments.size) {
+            val prefix = FsPath(path.segments.take(depth))
+            if (!folderExists(smbPath(prefix))) mkdir(smbPath(prefix))
+        }
+    }
+
+    override suspend fun delete(path: FsPath, recursive: Boolean): Unit = onShare(path) {
+        val remote = smbPath(path)
+        if (folderExists(remote)) rmdir(remote, recursive) else rm(remote)
+    }
+
+    override suspend fun rename(from: FsPath, to: FsPath, replace: Boolean): Unit = onShare(from) {
+        // smbj 0.15 exposes no rename on the share: it is an operation on an open handle
+        // (FileRenameInformation), so the source is opened with DELETE access first. This is still
+        // a server-side rename, not a copy-then-delete, so it stays atomic within the directory —
+        // which is what committing a ".part" transfer relies on.
+        val handle = openFile(
+            smbPath(from),
+            setOf(AccessMask.DELETE, AccessMask.GENERIC_READ),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            null,
+        )
+        try {
+            handle.rename(smbPath(to), replace)
+        } finally {
+            handle.closeNoWait()
+        }
+    }
+
+    override suspend fun setMtime(path: FsPath, mtimeMillis: Long): Unit = onShare(path) {
+        // SMB has no "set the mtime" call, only "replace the whole basic-information record", so
+        // every other field is read first and passed back unchanged.
+        val current = getFileInformation(smbPath(path), FileBasicInformation::class.java)
+        setFileInformation(
+            smbPath(path),
+            FileBasicInformation(
+                current.creationTime,
+                current.lastAccessTime,
+                FileTime.ofEpochMillis(mtimeMillis),
+                current.changeTime,
+                current.fileAttributes,
+            ),
+        )
+    }
+
+    override fun close() {
+        synchronized(lock) {
+            runCatching { diskShare?.close() }
+            runCatching { client?.close() }
+            diskShare = null
+            client = null
+        }
+    }
+}

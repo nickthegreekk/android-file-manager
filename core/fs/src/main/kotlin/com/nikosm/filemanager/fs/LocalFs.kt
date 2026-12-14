@@ -1,0 +1,131 @@
+package com.nikosm.filemanager.fs
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.AccessDeniedException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
+
+/**
+ * A real directory on this machine, addressed through [FsPath].
+ *
+ * Used for the app's own directories (cache, staging area for downloads) and, with
+ * MANAGE_EXTERNAL_STORAGE, for the shared storage tree.
+ */
+class LocalFs(private val root: Path) : Fs {
+
+    override val scheme: String = "file"
+
+    init {
+        require(Files.isDirectory(root)) { "not a directory: $root" }
+    }
+
+    private fun path(path: FsPath): Path = root.resolve(path.segments.joinToString("/"))
+
+    private suspend fun <T> io(on: FsPath, block: () -> T): T = withContext(Dispatchers.IO) {
+        try {
+            block()
+        } catch (e: NoSuchFileException) {
+            throw FsException.NotFound(on, e)
+        } catch (e: AccessDeniedException) {
+            throw FsException.AccessDenied(on, e)
+        } catch (e: IOException) {
+            throw FsException.Other(on, e)
+        }
+    }
+
+    private fun stat(of: FsPath, attributes: BasicFileAttributes) = FsStat(
+        path = of,
+        isDirectory = attributes.isDirectory,
+        size = attributes.size(),
+        mtimeMillis = attributes.lastModifiedTime().toMillis(),
+        fileId = attributes.fileKey()?.toString(),
+    )
+
+    override suspend fun stat(path: FsPath): FsStat = io(path) {
+        stat(path, Files.readAttributes(path(path), BasicFileAttributes::class.java))
+    }
+
+    override suspend fun list(path: FsPath): List<FsStat> = io(path) {
+        Files.newDirectoryStream(path(path)).use { stream ->
+            stream.map { child ->
+                stat(
+                    path.child(child.fileName.toString()),
+                    Files.readAttributes(child, BasicFileAttributes::class.java),
+                )
+            }.sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
+        }
+    }
+
+    override suspend fun openRead(path: FsPath, offset: Long): InputStream = io(path) {
+        val stream = Files.newInputStream(path(path))
+        var left = offset
+        while (left > 0) {
+            val skipped = stream.skip(left)
+            if (skipped <= 0) break
+            left -= skipped
+        }
+        stream
+    }
+
+    override suspend fun openWrite(path: FsPath, append: Boolean): OutputStream = io(path) {
+        val target = path(path)
+        target.parent?.let { Files.createDirectories(it) }
+        if (append) {
+            Files.newOutputStream(target, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
+        } else {
+            Files.newOutputStream(target, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
+        }
+    }
+
+    override suspend fun createDirectory(path: FsPath): Unit = io(path) {
+        Files.createDirectories(path(path))
+    }
+
+    override suspend fun delete(path: FsPath, recursive: Boolean): Unit = io(path) {
+        val target = path(path)
+        if (!recursive) {
+            Files.delete(target)
+        } else {
+            Files.walkFileTree(target, object : SimpleFileVisitor<Path>() {
+                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                    Files.delete(file)
+                    return FileVisitResult.CONTINUE
+                }
+
+                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                    Files.delete(dir)
+                    return FileVisitResult.CONTINUE
+                }
+            })
+        }
+    }
+
+    override suspend fun rename(from: FsPath, to: FsPath, replace: Boolean): Unit = io(from) {
+        val target = path(to)
+        target.parent?.let { Files.createDirectories(it) }
+        // ATOMIC_MOVE alone is rename(2) on Linux and *replaces* an existing target silently, so
+        // it is only requested together with REPLACE_EXISTING. Without replace, no options at all:
+        // the unix implementation then throws FileAlreadyExistsException instead of clobbering.
+        val options = if (replace) {
+            arrayOf<StandardCopyOption>(StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } else {
+            emptyArray<StandardCopyOption>()
+        }
+        Files.move(path(from), target, *options)
+    }
+
+    override suspend fun setMtime(path: FsPath, mtimeMillis: Long): Unit = io(path) {
+        Files.setLastModifiedTime(path(path), FileTime.fromMillis(mtimeMillis))
+    }
+}
