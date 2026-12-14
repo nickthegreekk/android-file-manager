@@ -4,6 +4,8 @@ package com.nikosm.filemanager.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -275,5 +277,39 @@ private suspend fun decodeSampled(fs: Fs, path: FsPath): Bitmap? {
     var sample = 1
     while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return fs.openRead(path).use { BitmapFactory.decodeStream(it, null, options) }
+    val decoded = fs.openRead(path).use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+    // Camera photos are often stored landscape with an EXIF rotation; BitmapFactory ignores it.
+    val orientation = try {
+        fs.openRead(path).use { stream ->
+            ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    } catch (e: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    return applyExifOrientation(decoded, orientation)
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(-90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        else -> return bitmap
+    }
+    return try {
+        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    } catch (e: Exception) {
+        bitmap
+    }
 }

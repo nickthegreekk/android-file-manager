@@ -497,3 +497,19 @@ centre chip shows `Brightness N%` / `Volume N%`. The bar has a Material3 Slider 
   Two-finger pinch itself could not be injected from adb (`/dev/input` is root:input).
 - Test boxes: photo paging verified on `/sdcard/DCIM/Camera` (30 jpgs); the MKV's single synthetic
   SRT cue spans 1 s–59 min, so resuming at 29:07 shows nothing until the cue is re-reached.
+
+## 2026-12-14 — volume chip shows the real level; photos follow EXIF orientation
+
+- **Volume chip was lying.** The phone's media stream moves in discrete steps (15 here) and the
+  chip showed the continuous drag fraction (e.g. "22%") while the real level was 2/15 (13%), so it
+  claimed changes that had not happened. `Context.setVolumeFraction()` now returns what
+  `AudioManager` really took (the read-back index) and the chip displays that. Verified during a
+  slow swipe: chip "Volume 13%" ↔ 3/15, "Volume 40%" ↔ 7/15.
+- **Photos sideways.** Camera JPEGs are stored landscape (2688×1512) with EXIF orientation = 90;
+  `BitmapFactory` ignores EXIF so portrait shots rendered landscape. `decodeSampled()` now reads
+  `android.media.ExifInterface(InputStream)` and applies the orientation with a Matrix (all 8 EXIF
+  cases). Verified: the camera photo now fills a portrait band (screenshot bbox w/h ≈ 0.53 instead
+  of ~1.78); pagination and double-tap zoom re-verified on it.
+- Test note: force-stopping the app while the video screen is in sensor-landscape lets the platform
+  adopt `user_rotation=1`; later touch tests need `adb shell settings put system user_rotation 0`
+  and a ~2 s wait, otherwise portrait coordinates miss.

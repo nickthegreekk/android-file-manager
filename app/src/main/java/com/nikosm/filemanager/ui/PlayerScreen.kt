@@ -404,8 +404,8 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                         context.setWindowBrightness(f)
                                         gestureLabel = "Brightness ${(f * 100).roundToInt()}%"
                                     } else {
-                                        context.setVolumeFraction(f)
-                                        gestureLabel = "Volume ${(f * 100).roundToInt()}%"
+                                        val actual = context.setVolumeFraction(f)
+                                        gestureLabel = "Volume ${(actual * 100).roundToInt()}%"
                                     }
                                 },
                             )
@@ -619,14 +619,19 @@ private fun Context.currentVolumeFraction(): Float {
     return ((am.getStreamVolume(AudioManager.STREAM_MUSIC) - min).toFloat() / (max - min)).coerceIn(0f, 1f)
 }
 
-private fun Context.setVolumeFraction(fraction: Float) {
-    val am = getSystemService(AudioManager::class.java) ?: return
+/** Sets the media volume from a 0..1 fraction and returns the level the phone actually took. */
+private fun Context.setVolumeFraction(fraction: Float): Float {
+    val am = getSystemService(AudioManager::class.java) ?: return fraction
     val min = am.getStreamMinVolume(AudioManager.STREAM_MUSIC)
     val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    if (max <= min) return 0f
     val index = (min + fraction.coerceIn(0f, 1f) * (max - min)).roundToInt().coerceIn(min, max)
     if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != index) {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
     }
+    // Volume moves in discrete steps (15 here): report the real index, not the drag fraction,
+    // so the chip never claims a change the phone did not make.
+    return (am.getStreamVolume(AudioManager.STREAM_MUSIC) - min).toFloat() / (max - min)
 }
 
 private fun timeLabel(ms: Long): String {
