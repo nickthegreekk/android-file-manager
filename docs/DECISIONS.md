@@ -746,3 +746,15 @@ hello.txt back at /sdcard/Download with mtime 13:55 preserved, server folder bac
 same-folder cut→paste shows "Nothing to move — already in this folder" without duplicating.
 Still not done: cancel mid-move, overwrite prompt (always uniquifies), clipboard not persisted.
 Version 1.0.4 / code 6; FileManager-1.0.4-release.apk (1.0.3 APK removed).
+
+## 2026-12-14 — system Back climbs one folder at a time (1.0.5)
+
+User: "when i'm inside a sub dir it takes me to the main screen, can you make it taking me on the
+previous folder?" Cause: the browser keeps the current folder in tab state, not in the nav
+back stack, so the system Back only hit the browser's single BackHandler (which handled selection
+and otherwise fell through to NavHost → Home). BrowserScreen now has one BackHandler for every
+state: selection → clear it; else `path.parent != null` → `onNavigate(parent)`; else `onExit()`
+(NavHost pop → Home). The top-bar arrow already did the same, so both agree now; dialogs (New
+folder / Delete / picker) still consume Back themselves. Verified on test Redmi (Download/test/sub):
+Back 1→test, 2→Download, 3→Internal storage root, 4→Home. Version 1.0.5 / code 7;
+FileManager-1.0.5-release.apk (1.0.4 APK removed).

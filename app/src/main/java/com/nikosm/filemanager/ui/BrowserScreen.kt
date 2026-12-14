@@ -252,7 +252,16 @@ fun BrowserScreen(
         }
     }
 
-    BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
+    // System Back: leave selection, then climb one folder, and only at the storage root leave
+    // the browser for Home.
+    BackHandler {
+        if (selected.isNotEmpty()) {
+            selected = emptySet()
+        } else {
+            val parent = path.parent
+            if (parent != null) onNavigate(parent) else onExit()
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
