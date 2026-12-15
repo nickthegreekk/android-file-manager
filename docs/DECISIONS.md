@@ -1054,3 +1054,13 @@ HomeScreen MediaTile spacer uses height; PlayerScreen keepScreenOn = video && pl
 Tests: 58 core tests green (4 planner, 3 executor, 1 LocalFs added). Debug b81 installed on test
 Redmi; double ACTION_SEND verified; hello.txt opens in editor; no logcat crashes. Release APK not
 rebuilt for this round.
+
+## 2026-12-15 — release 1.0.8 (code 10)
+
+Gemini bug-report fixes (commit 718646b: one-way sync delete direction, onNewIntent share handling
+without recreate, .part resume marker, setMtime best-effort, SyncGate + app-scope manual sync +
+deleteStorage cleans pairs, PDF close lock/temp cleanup, shared AppStore/Thumbs read-once + prune,
+name validation everywhere, archive no-overwrite, text editor scroll/part/discard, FileCopier list
+fallback, symlink-safe LocalFs, SmbFs skip leak, SAF provider modes/errno, installer/apps fixes,
+keepScreenOn) shipped in FileManager-1.0.8-release.apk (Releases/). 58 core tests green.
+Also committed: Gradle wrapper update to 9.9.4 (user's IDE), todo.txt added to .gitignore.
