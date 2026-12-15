@@ -64,22 +64,43 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
+/** One photo the viewer can page to; pages may come from different folders than the tapped one. */
+data class PhotoRef(val storageId: String, val path: FsPath)
+
 /**
- * Photo viewer over any [Fs]. Swiping left goes to the previous photo and right to the next one
- * (images of the same folder, sorted by name). Pinch zooms out below fit and in past the image's
- * real pixel size; a zoomed photo can be panned. Large images are downsampled to 2048 px.
+ * The Photos screen's displayed list (sorted and album-filtered), in display order. The viewer
+ * pages through it when it was opened from Photos, so swiping follows the gallery across folders.
+ */
+object PhotoGallery {
+    @Volatile
+    var items: List<PhotoRef> = emptyList()
+}
+
+/**
+ * Photo viewer over any [Fs]. Opened from the Photos screen ([fromGallery]) it pages through that
+ * list (across folders, in the order Photos shows them); opened from a browser it pages through
+ * the images of the same folder, sorted by name. Swiping left goes to the previous photo and right
+ * to the next one. Pinch zooms out below fit and in past the image's real pixel size; a zoomed
+ * photo can be panned. Large images are downsampled to 2048 px.
  */
 @Composable
-fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
+fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromGallery: Boolean = false) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val fs = remember(storageId) { FsFactory.resolve(context, store, storageId) }
-    var siblings by remember(storageId, path) { mutableStateOf<List<FsPath>?>(null) }
+    val startRef = remember(storageId, path) { PhotoRef(storageId, path) }
+    // Snapshot of the gallery list at open time; it is the page set when it holds this photo.
+    val galleryPages = remember {
+        val listed = PhotoGallery.items
+        if (fromGallery && listed.any { it == startRef }) listed else emptyList()
+    }
+    var siblings by remember(storageId, path) { mutableStateOf<List<PhotoRef>?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(fs, path) {
+    LaunchedEffect(fs, path, galleryPages) {
+        if (galleryPages.isNotEmpty()) return@LaunchedEffect
         if (fs == null) {
-            siblings = listOf(path)
+            siblings = listOf(startRef)
             return@LaunchedEffect
         }
         siblings = withContext(Dispatchers.IO) {
@@ -87,39 +108,39 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             val found = try {
                 if (parent == null) emptyList() else fs.list(parent)
                     .filter { !it.isDirectory && isImage(it.path.name) }
-                    .map { it.path }
+                    .map { PhotoRef(storageId, it.path) }
             } catch (e: Exception) {
                 emptyList()
             }
-            val all = if (found.any { it == path }) found else found + path
-            all.sortedBy { it.name.lowercase() }
+            val all = if (found.any { it.path == path }) found else found + startRef
+            all.sortedBy { it.path.name.lowercase() }
         }
     }
 
-    val photos = siblings
-    if (photos == null) {
+    val pages = if (galleryPages.isNotEmpty()) galleryPages else siblings
+    if (pages == null) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Color.White)
         }
         return
     }
     // Pages count from the end, so a swipe left (towards the next page) shows the previous photo.
-    val ordered = remember(photos) { photos.reversed() }
-    val pagerState = rememberPagerState(initialPage = ordered.indexOf(path).coerceAtLeast(0)) { ordered.size }
+    val ordered = remember(pages) { pages.reversed() }
+    val pagerState = rememberPagerState(initialPage = ordered.indexOf(startRef).coerceAtLeast(0)) { ordered.size }
     var zoomed by remember { mutableStateOf(false) }
-    val current = ordered.getOrNull(pagerState.currentPage) ?: path
+    val current = ordered.getOrNull(pagerState.currentPage) ?: startRef
 
     LaunchedEffect(pagerState.currentPage) { zoomed = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(current.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = {
                         scope.launch {
-                            launchPrint(context, storageId, current).onFailure { e ->
+                            launchPrint(context, current.storageId, current.path).onFailure { e ->
                                 Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
                             }
                         }
@@ -128,19 +149,21 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        if (fs == null) {
-            Box(Modifier.padding(padding).fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Text("Storage not available", color = Color.White)
-            }
-        } else {
-            HorizontalPager(
-                state = pagerState,
-                userScrollEnabled = !zoomed,
-                modifier = Modifier.padding(padding).fillMaxSize().background(Color.Black),
-            ) { page ->
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = !zoomed,
+            modifier = Modifier.padding(padding).fillMaxSize().background(Color.Black),
+        ) { page ->
+            val ref = ordered[page]
+            val pageFs = remember(ref.storageId) { FsFactory.resolve(context, store, ref.storageId) }
+            if (pageFs == null) {
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Text("Storage not available", color = Color.White)
+                }
+            } else {
                 ZoomableImage(
-                    fs = fs,
-                    path = ordered[page],
+                    fs = pageFs,
+                    path = ref.path,
                     isCurrent = page == pagerState.currentPage,
                     onZoomedChange = { z -> if (page == pagerState.currentPage) zoomed = z },
                 )

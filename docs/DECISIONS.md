@@ -1364,3 +1364,30 @@ Three items were real or worth hardening; the rest were checked and found not to
 - Release: Releases/FileManager-1.0.17-release.apk 10,143,871 B md5 b8350f11687f1c7f4597ced151d314d9
   (versionCode 19 / 1.0.17). Verified on Redmi (debug b92): app launches, SFTP pair "Sync now" →
   Planned 0 / Sync complete (connect + list through PinnedHostKeys), no crashes.
+
+## 1.0.18 — photo swipe follows the Photos list across folders
+
+- The viewer always had a HorizontalPager, but it only paged through images of the same folder
+  sorted by name — a photo opened from Photos (a MediaStore list across Download, Viber,
+  Screenshots, Camera, …) usually had a single page, so swiping did nothing.
+- `ui/ImageViewerScreen.kt`:
+  - `data class PhotoRef(storageId, path)` — one page; pages may live in different folders.
+  - `object PhotoGallery { @Volatile var items: List<PhotoRef> }` — MediaScreen publishes the
+    displayed list (after album filter + current sort) via
+    `LaunchedEffect(kind, shown) { if (kind == IMAGE) PhotoGallery.items = shown.map { PhotoRef(...) } }`.
+  - `ImageViewerScreen(storageId, path, onBack, fromGallery: Boolean = false)`: when fromGallery and
+    the list holds this photo, `galleryPages` (snapshot via remember) is the page set and the
+    sibling listing is skipped; otherwise it pages the folder's images as before. Per-page
+    `FsFactory.resolve` by `ref.storageId`; missing storage shows "Storage not available" inside the
+    page. Title/Print use the current page's ref. Ordering still reversed so swipe-left goes to the
+    previous photo and swipe-right to the next one in the displayed order.
+  - FileManagerApp: MediaScreen's onOpenImage navigates to `image?...&gallery=1`; route is
+    `image?storage={storage}&path={path}&gallery={gallery}` with gallery arg default "0"
+    (browser / incoming share → 0 → same-folder paging).
+- Verified Redmi debug b93: Photos → test-image.png (Download) → swipe right → Viber
+  IMG-c0869a9b…jpg → swipe right → Screenshots Screenshot_20261210-002439_Chrome.png → swipe left →
+  back to IMG-c0869a9b… (cross-folder gallery order works both ways). Browser: Internal storage →
+  DCIM/Camera → 2026-11-14-20-52-59-225.jpg → swipe right → 2026-11-17-17-49-59-356.jpg (same-folder
+  paging intact). Phone left on Home, tabs local / + NAS /. 63 core tests green.
+- Release: Releases/FileManager-1.0.18-release.apk 10,143,875 B md5 32ed8f1a264642e35f60d396fefc3851
+  (versionCode 20 / 1.0.18).

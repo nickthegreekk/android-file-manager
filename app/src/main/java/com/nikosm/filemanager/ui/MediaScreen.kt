@@ -276,6 +276,12 @@ fun MediaScreen(
                 MediaSort.NAME -> list.sortedBy { it.name.lowercase() }
             }
         }
+    // The viewer pages through this list when a photo is opened from here (see PhotoGallery).
+    LaunchedEffect(kind, shown) {
+        if (kind == MediaKind.IMAGE) {
+            PhotoGallery.items = shown.map { PhotoRef(it.storageId, it.path) }
+        }
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {

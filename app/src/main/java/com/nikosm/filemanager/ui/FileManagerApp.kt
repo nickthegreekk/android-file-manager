@@ -216,7 +216,7 @@ fun FileManagerApp(
                 }
                 MediaScreen(
                     kind = kind,
-                    onOpenImage = { sid, file -> nav.navigate("image?storage=$sid&path=${encodePath(file)}") },
+                    onOpenImage = { sid, file -> nav.navigate("image?storage=$sid&path=${encodePath(file)}&gallery=1") },
                     onPlay = { sid, file -> nav.navigate("play?storage=$sid&path=${encodePath(file)}") },
                     onBack = { nav.popBackStack() },
                 )
@@ -284,16 +284,18 @@ fun FileManagerApp(
                 )
             }
             composable(
-                route = "image?storage={storage}&path={path}",
+                route = "image?storage={storage}&path={path}&gallery={gallery}",
                 arguments = listOf(
                     navArgument("storage") { type = NavType.StringType },
                     navArgument("path") { type = NavType.StringType },
+                    navArgument("gallery") { type = NavType.StringType; defaultValue = "0" },
                 ),
             ) { entry ->
                 ImageViewerScreen(
                     storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
                     path = decodePath(entry.arguments?.getString("path")),
                     onBack = { nav.popBackStack() },
+                    fromGallery = entry.arguments?.getString("gallery") == "1",
                 )
             }
             composable(
