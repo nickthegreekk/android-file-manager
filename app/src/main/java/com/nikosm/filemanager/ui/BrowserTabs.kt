@@ -6,13 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -108,7 +114,13 @@ class BrowserTabs {
 
 /** The tab strip shown above the browser's top bar: one chip per tab, close buttons, and "+". */
 @Composable
-fun BrowserTabStrip(tabs: BrowserTabs) {
+fun BrowserTabStrip(
+    tabs: BrowserTabs,
+    mainActive: Boolean = false,
+    onMain: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+    onCreated: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val volumes = remember { FsFactory.removableVolumes(context) }
@@ -131,8 +143,44 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            tabs.tabs.forEach { tab ->
+        // The first tab is always the main screen: one tap from any tab goes back to Home.
+        if (mainActive || onMain != null) {
+            Row(
+                Modifier
+                    .padding(start = 4.dp, end = 2.dp, top = 3.dp, bottom = 3.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(
+                        if (mainActive) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    )
+                    .clickable { onMain?.invoke() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Home,
+                    null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (mainActive) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "Main",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (mainActive) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val stripState = rememberLazyListState()
+        // Keep the selected tab in view (a new tab may be created while on Home).
+        LaunchedEffect(tabs.activeId, tabs.tabs.size) {
+            val i = tabs.tabs.indexOfFirst { it.id == tabs.activeId }
+            if (i >= 0) stripState.animateScrollToItem(i)
+        }
+        LazyRow(state = stripState, modifier = Modifier.weight(1f)) {
+            items(tabs.tabs, key = { it.id }) { tab ->
                 val active = tab.id == tabs.activeId
                 Row(
                     Modifier
@@ -142,7 +190,13 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
                             if (active) MaterialTheme.colorScheme.secondaryContainer
                             else MaterialTheme.colorScheme.surface,
                         )
-                        .combinedClickable(onClick = { tabs.select(tab.id) }, onLongClick = { renaming = tab })
+                        .combinedClickable(
+                            onClick = {
+                                tabs.select(tab.id)
+                                onSelect?.invoke()
+                            },
+                            onLongClick = { renaming = tab },
+                        )
                         .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -192,6 +246,7 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
                                 .clickable {
                                     pickerOpen = false
                                     tabs.newTab(id)
+                                    onCreated?.invoke()
                                 }
                                 .padding(vertical = 10.dp),
                         )

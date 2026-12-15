@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -101,6 +106,7 @@ fun HomeScreen(
     onOpenTrash: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    tabStrip: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -162,33 +168,37 @@ fun HomeScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
-            TopAppBar(
-                title = { Text("Files") },
-                actions = {
-                    IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, "Search") }
-                    IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
-                    var mainMenu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
-                        DropdownMenu(mainMenu, onDismissRequest = { mainMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Settings") },
-                                onClick = {
-                                    mainMenu = false
-                                    onOpenSettings()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("About") },
-                                onClick = {
-                                    mainMenu = false
-                                    aboutOpen = true
-                                },
-                            )
+            Column(Modifier.statusBarsPadding()) {
+                tabStrip()
+                TopAppBar(
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    title = { Text("Files") },
+                    actions = {
+                        IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, "Search") }
+                        IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
+                        var mainMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
+                            DropdownMenu(mainMenu, onDismissRequest = { mainMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Settings") },
+                                    onClick = {
+                                        mainMenu = false
+                                        onOpenSettings()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("About") },
+                                    onClick = {
+                                        mainMenu = false
+                                        aboutOpen = true
+                                    },
+                                )
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
     ) { padding ->
         LazyColumn(

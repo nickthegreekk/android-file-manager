@@ -106,6 +106,12 @@ fun FileManagerApp(
             nav.navigate("home") { launchSingleTop = true }
         }
     }
+    // The "Main" tab chip: back to the Home screen (pops to it when it is on the stack).
+    val openMain: () -> Unit = {
+        if (!nav.popBackStack("home", inclusive = false)) {
+            nav.navigate("home") { launchSingleTop = true }
+        }
+    }
     // A launcher shortcut carries the file to open in the launch intent. Each launch intent has
     // its own token, so a later shortcut / share arriving through onNewIntent is handled again.
     var shortcutHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
@@ -189,6 +195,14 @@ fun FileManagerApp(
                     onOpenTrash = { nav.navigate("trash") },
                     onOpenSearch = { nav.navigate("search") },
                     onOpenSettings = { nav.navigate("settings") },
+                    tabStrip = {
+                        BrowserTabStrip(
+                            tabs = tabs,
+                            mainActive = true,
+                            onSelect = { nav.navigate("browse") { launchSingleTop = true } },
+                            onCreated = { nav.navigate("browse") { launchSingleTop = true } },
+                        )
+                    },
                 )
             }
             composable(
@@ -252,7 +266,7 @@ fun FileManagerApp(
                         onOpenPdf = { file -> nav.navigate("pdf?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenArchive = { file -> nav.navigate("archive?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onInstall = { file -> nav.navigate("install?storage=${tab.storageId}&path=${encodePath(file)}") },
-                        tabStrip = { BrowserTabStrip(tabs) },
+                        tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
                     )
                 }
             }

@@ -1267,3 +1267,29 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   with plain .replace('@@PW@@', …) left @@S@@ tokens in the file; fixed by re-replacing.
 - Release: Releases/FileManager-1.0.14-release.apk 10,111,107 B md5 9e29fcebdca2578616350135bd1d1c1d
   (versionCode 16 / 1.0.14); 62 core tests still green (no core changes this round).
+
+## 1.0.15 — the Main tab: the first tab of the strip is the Home screen
+
+- `BrowserTabStrip(tabs, mainActive = false, onMain: (() -> Unit)? = null, onSelect: (() -> Unit)? = null,
+  onCreated: (() -> Unit)? = null)`: a pinned "Main" chip (Home icon + label) is drawn first, before
+  the scrollable tabs, whenever `mainActive || onMain != null`. It highlights with
+  secondaryContainer when active. Tapping a tab chip / creating a tab from the "+" dialog now also
+  invokes onSelect / onCreated so the caller can navigate.
+- The tabs row is now a `LazyRow` (was Row + horizontalScroll) with
+  `LaunchedEffect(tabs.activeId, tabs.tabs.size) { animateScrollToItem(activeIndex) }` so a newly
+  created or selected tab is scrolled into view (with Main pinned first the third tab used to clip
+  its close button).
+- HomeScreen gets `tabStrip: @Composable () -> Unit = {}`; its Scaffold topBar is now
+  `Column(Modifier.statusBarsPadding()) { tabStrip(); TopAppBar(windowInsets = WindowInsets.safeDrawing.only(Horizontal), …) }`
+  (same pattern as BrowserScreen, so no double status-bar inset).
+- FileManagerApp: `openMain = { if (!nav.popBackStack("home", inclusive = false)) nav.navigate("home") { launchSingleTop = true } }`;
+  browse route → `BrowserTabStrip(tabs, onMain = { openMain() })`; home route →
+  `BrowserTabStrip(tabs, mainActive = true, onSelect = { nav.navigate("browse") { launchSingleTop = true } },
+  onCreated = same)`. No BrowserTabs/SessionStore data change: Main is a virtual pinned tab, not
+  stored, and appears even with zero open tabs (fresh start on Home).
+- Verified on Redmi (debug b89/b90): browser strip = Main | Internal storage | NAS (+ close, +);
+  Main → Home with the strip on top and Main highlighted, "+" from Home → picker → App files →
+  created + active + scrolled into view, close → back to previous tab; tab chip from Home → browse.
+  Phone left on Home with the two original tabs (local /, NAS /), active local, no crashes.
+- Release: Releases/FileManager-1.0.15-release.apk 10,127,491 B md5 5d67c337c6f8b15ad9c5857162c8107c
+  (versionCode 17 / 1.0.15); 62 core tests green.
