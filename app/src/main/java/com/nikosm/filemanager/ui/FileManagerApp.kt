@@ -178,6 +178,7 @@ fun FileManagerApp(
                     onOpenMedia = { kind -> nav.navigate("media?kind=${kind.name}") },
                     onAddStorage = { nav.navigate("addStorage") },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
+                    onEditPair = { id -> nav.navigate("addPair?edit=$id") },
                     onAddPair = { nav.navigate("addPair") },
                     onOpenApps = { nav.navigate("apps") },
                     onEditStorage = { id -> nav.navigate("addStorage?edit=$id") },
@@ -331,8 +332,14 @@ fun FileManagerApp(
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable("addPair") {
-                AddPairScreen(onDone = { nav.popBackStack() })
+            composable(
+                route = "addPair?edit={edit}",
+                arguments = listOf(navArgument("edit") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
+                AddPairScreen(
+                    onDone = { nav.popBackStack() },
+                    editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
+                )
             }
             composable(
                 route = "pair?id={id}",
@@ -341,6 +348,7 @@ fun FileManagerApp(
                 PairScreen(
                     pairId = entry.arguments?.getString("id") ?: "",
                     onBack = { nav.popBackStack() },
+                    onEdit = { nav.navigate("addPair?edit=${entry.arguments?.getString("id") ?: ""}") },
                 )
             }
         }

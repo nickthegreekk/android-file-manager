@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
@@ -92,6 +91,7 @@ fun HomeScreen(
     onOpenMedia: (MediaKind) -> Unit,
     onAddStorage: () -> Unit,
     onOpenPair: (String) -> Unit,
+    onEditPair: (String) -> Unit,
     onAddPair: () -> Unit,
     onOpenApps: () -> Unit,
     onEditStorage: (String) -> Unit,
@@ -299,12 +299,6 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton({
-                            store.deleteBookmark(bookmark.id)
-                            refresh++
-                        }) {
-                            Icon(Icons.Filled.DeleteOutline, "Remove bookmark")
-                        }
                     }
                 }
             }
@@ -335,9 +329,6 @@ fun HomeScreen(
                         }
                         IconButton({ onEditStorage(storage.id) }) {
                             Icon(Icons.Filled.Edit, "Edit storage")
-                        }
-                        IconButton({ deleteStorage = storage }) {
-                            Icon(Icons.Filled.DeleteOutline, "Delete storage")
                         }
                     }
                 }
@@ -374,9 +365,6 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                             )
-                        }
-                        IconButton({ deletePair = pair }) {
-                            Icon(Icons.Filled.DeleteOutline, "Delete pair")
                         }
                     }
                 }
@@ -487,6 +475,7 @@ fun HomeScreen(
                         }
                         is HomeMenu.PairMenu -> {
                             MenuRow("Open") { dismiss(); onOpenPair(menu.pair.id) }
+                            MenuRow("Edit sync pair") { dismiss(); onEditPair(menu.pair.id) }
                             MenuRow("Delete sync pair") { dismiss(); deletePair = menu.pair }
                         }
                         is HomeMenu.PasteTarget -> {

@@ -1116,3 +1116,28 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   was Fox, not Download; deleted). Text editor hello.txt → Print → spooler "Page 1 of 1"; photo
   viewer test-image.png → Print → spooler "Page 1 of 1"; long-press hello.txt popup lists Print.
   No logcat crashes.
+
+## 2026-12-15 — sync pair editor; Home cards lose the trash icons, pair menu gets Edit (1.0.11, code 13)
+
+- AddPairScreen is now the sync pair editor: `AddPairScreen(onDone, editId = null)`. With editId
+  it loads store.pair(id), prefills name / storage radios / remote path / local folder / mode /
+  propagate deletes, plus the scheduled-sync switch and interval chips (15m 1h 6h 12h 1d — new
+  fields, also available when creating). Title "Edit sync pair" vs "New sync pair", button
+  "Save changes" vs "Save pair"; the pair keeps its id on save so the sync index and WorkManager
+  job stay attached; saving schedules or cancels SyncScheduler to match autoSync. "Pair not found"
+  if editId is stale.
+- Route: addPair → `addPair?edit={edit}` (navArgument default ""). HomeScreen got
+  `onEditPair: (id) -> Unit` → nav.navigate("addPair?edit=$id"). PairScreen got `onEdit` param and
+  an Edit (pencil) IconButton in its top bar → same editor; PairScreen reloads `pair` on
+  ON_RESUME so returning from the editor shows the saved values.
+- Home: removed the DeleteOutline (trash) icon buttons from the bookmark cards (Remove bookmark),
+  storage cards (Delete storage) and sync pair cards (Delete pair) — all those actions already
+  live in the long-press menu (HomeMenu dialog); the storage Edit pencil stayed. Pair long-press
+  menu now: Open · Edit sync pair · Delete sync pair. Removed the DeleteOutline import.
+- Verified on test Redmi (debug b84): Home shows no trash icons (only Edit storage on NAS);
+  long-press NAS pair → Open / Edit sync pair / Delete sync pair; Edit opens prefilled (Name NAS,
+  storage NAS radio, filemanager-test, pairsync, chips, Scheduled sync, Save changes); chose
+  Upload + Save → Home shows "pairsync ⇄ NAS:/filemanager-test · upload only"; pair screen Edit
+  icon → editor prefilled Upload → Two-way + Save → pair screen shows "Direction: two-way …"
+  (resume refresh works); bookmark Download long-press → Open / Remove bookmark still there.
+  No logcat crashes. (Test left the NAS pair back at two-way as it was.)

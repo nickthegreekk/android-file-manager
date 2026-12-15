@@ -38,22 +38,40 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.PairConfig
+import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncMode
 import java.util.UUID
 
+private val PAIR_INTERVALS = listOf(15, 60, 360, 720, 1440)
+
+private fun pairIntervalLabel(minutes: Int): String = when {
+    minutes < 60 -> "${minutes}m"
+    minutes < 1440 -> "${minutes / 60}h"
+    else -> "${minutes / 1440}d"
+}
+
+/**
+ * Create a sync pair, or edit an existing one when [editId] is given (same form, prefilled, the
+ * pair keeps its id so the sync index and scheduled work stay attached to it). Saving reschedules
+ * or cancels the periodic work to match the "Scheduled sync" switch.
+ */
 @Composable
-fun AddPairScreen(onDone: () -> Unit) {
+fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val storages = remember { store.storages() }
+    val existing = remember(editId) { editId?.let { store.pair(it) } }
 
-    var name by remember { mutableStateOf("") }
-    var storageId by remember { mutableStateOf(storages.firstOrNull()?.id ?: "") }
-    var remotePath by remember { mutableStateOf("") }
-    var localFolder by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf(SyncMode.TWO_WAY) }
-    var propagate by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var storageId by remember { mutableStateOf(existing?.storageId ?: storages.firstOrNull()?.id ?: "") }
+    var remotePath by remember { mutableStateOf(existing?.remotePath ?: "") }
+    var localFolder by remember { mutableStateOf(existing?.localFolder ?: "") }
+    var mode by remember { mutableStateOf(existing?.mode ?: SyncMode.TWO_WAY) }
+    var propagate by remember { mutableStateOf(existing?.propagateDeletes ?: false) }
+    var autoSync by remember { mutableStateOf(existing?.autoSync ?: false) }
+    var intervalMinutes by remember { mutableStateOf(existing?.intervalMinutes ?: 720) }
+
     val trimmedLocal = localFolder.trim()
     val trimmedRemote = remotePath.trim().trim('/')
     val localPath = runCatching { FsPath.of(trimmedLocal) }.getOrNull()
@@ -65,7 +83,7 @@ fun AddPairScreen(onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New sync pair") },
+                title = { Text(if (editId != null) "Edit sync pair" else "New sync pair") },
                 navigationIcon = {
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
@@ -75,6 +93,10 @@ fun AddPairScreen(onDone: () -> Unit) {
         Column(
             Modifier.padding(padding).padding(16.dp).fillMaxSize().verticalScroll(rememberScrollState()),
         ) {
+            if (editId != null && existing == null) {
+                Text("Pair not found — it may have been deleted.")
+                return@Column
+            }
             if (storages.isEmpty()) {
                 Text("Add a storage first — a pair needs a server to sync with.")
                 return@Column
@@ -106,7 +128,7 @@ fun AddPairScreen(onDone: () -> Unit) {
             )
             if (trimmedLocal.isNotEmpty() && !localValid) {
                 Text(
-                    "Local folder must be relative (no leading /, no \\, no .. escaping the folder).",
+                    "Local folder must be relative (no leading /, no \\\\, no .. escaping the folder).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -136,24 +158,52 @@ fun AddPairScreen(onDone: () -> Unit) {
                     )
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = autoSync, onCheckedChange = { autoSync = it })
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Runs automatically on Wi-Fi (unmetered network) at the interval below.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (autoSync) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PAIR_INTERVALS.forEach { minutes ->
+                        FilterChip(
+                            selected = intervalMinutes == minutes,
+                            onClick = { intervalMinutes = minutes },
+                            label = { Text(pairIntervalLabel(minutes)) },
+                        )
+                    }
+                }
+            }
             Button(
                 enabled = name.isNotBlank() && storageId.isNotEmpty() && localValid && remoteValid,
                 onClick = {
-                    store.savePair(
-                        PairConfig(
-                            id = UUID.randomUUID().toString(),
-                            name = name.trim(),
-                            storageId = storageId,
-                            remotePath = remoteParsed?.toString()?.removePrefix("/") ?: "",
-                            localFolder = localPath?.toString()?.removePrefix("/") ?: "",
-                            mode = mode,
-                            propagateDeletes = propagate,
-                        ),
+                    val saved = PairConfig(
+                        id = existing?.id ?: UUID.randomUUID().toString(),
+                        name = name.trim(),
+                        storageId = storageId,
+                        remotePath = remoteParsed?.toString()?.removePrefix("/") ?: "",
+                        localFolder = localPath?.toString()?.removePrefix("/") ?: "",
+                        mode = mode,
+                        propagateDeletes = propagate,
+                        autoSync = autoSync,
+                        intervalMinutes = intervalMinutes,
                     )
+                    store.savePair(saved)
+                    if (saved.autoSync) SyncScheduler.schedule(context, saved) else SyncScheduler.cancel(context, saved.id)
                     onDone()
                 },
                 modifier = Modifier.padding(top = 16.dp),
-            ) { Text("Save pair") }
+            ) { Text(if (editId != null) "Save changes" else "Save pair") }
         }
     }
 }

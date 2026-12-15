@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
@@ -74,11 +79,20 @@ private fun intervalLabel(minutes: Int): String = when {
 
 /** One sync pair: its settings, scheduling, a "Sync now" button, live progress and the last report. */
 @Composable
-fun PairScreen(pairId: String, onBack: () -> Unit) {
+fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     var pair by remember(pairId) { mutableStateOf(store.pair(pairId)) }
     val storage = pair?.let { store.storage(it.storageId) }
+    // Coming back from the editor: reload the pair so the screen shows what was saved.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) pair = store.pair(pairId)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<String?>(null) }
@@ -98,6 +112,11 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                 title = { Text(pair?.name ?: "Sync pair", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                },
+                actions = {
+                    if (pair != null) {
+                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Edit sync pair") }
+                    }
                 },
             )
         },
