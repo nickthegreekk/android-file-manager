@@ -103,7 +103,7 @@ class SyncExecutor(
          * Gives back the number of bytes copied.
          */
         suspend fun keepBoth(path: FsPath): Long {
-            val kept = conflictCopyOf(path, clock())
+            val kept = freeConflictCopy(pair.remote, pair.remoteRoot, path, clock())
             val remoteOriginal = path.under(pair.remoteRoot)
             val remoteKept = kept.under(pair.remoteRoot)
             val keptStat: FsStat = pair.remote.stat(remoteOriginal)
@@ -307,7 +307,7 @@ class SyncExecutor(
             }
 
             ConflictResolution.KEEP_BOTH -> {
-                val kept = conflictCopyOf(path, clock())
+                val kept = freeConflictCopy(pair.remote, pair.remoteRoot, path, clock())
                 val remoteOriginal = path.under(pair.remoteRoot)
                 val remoteKept = kept.under(pair.remoteRoot)
                 val keptStat = pair.remote.stat(remoteOriginal)
@@ -451,6 +451,28 @@ class SyncExecutor(
 
     private fun isPartial(stat: FsStat): Boolean =
         stat.path.name.endsWith(PART_SUFFIX) || stat.path.name.endsWith(PART_META_SUFFIX)
+
+    /**
+     * A "(conflict <stamp>)" name that is still free on the remote side. The clock can hand out
+     * the same millisecond twice and an older kept copy may already carry that stamp; either way a
+     * rename with replace = false would refuse, so step the stamp until the name is free.
+     */
+    private suspend fun freeConflictCopy(fs: Fs, root: FsPath, path: FsPath, stamp: Long): FsPath {
+        var candidate = conflictCopyOf(path, stamp)
+        var tryStamp = stamp
+        while (exists(fs, candidate.under(root))) {
+            tryStamp++
+            candidate = conflictCopyOf(path, tryStamp)
+        }
+        return candidate
+    }
+
+    private suspend fun exists(fs: Fs, path: FsPath): Boolean = try {
+        fs.stat(path)
+        true
+    } catch (e: FsException.NotFound) {
+        false
+    }
 
     private fun conflictCopyOf(path: FsPath, stamp: Long): FsPath {
         val name = path.name

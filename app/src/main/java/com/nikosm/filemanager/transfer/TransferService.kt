@@ -61,8 +61,8 @@ class TransferService : Service() {
             build(this, current),
             if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        if (watching == null) {
-            watching = scope.launch {
+        watching?.cancel()
+        watching = scope.launch {
                 FileCopier.state.collect { state ->
                     if (state == null) {
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -77,7 +77,6 @@ class TransferService : Service() {
                     }
                 }
             }
-        }
         return START_NOT_STICKY
     }
 

@@ -50,7 +50,7 @@ class SftpFsTest {
         server.stop(true)
     }
 
-    private fun newFs() = SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret")
+    private fun newFs() = SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", HostKeyTrust.Promiscuous)
 
     @Test
     fun `write then read roundtrip creates parent directories`(): Unit = runBlocking {

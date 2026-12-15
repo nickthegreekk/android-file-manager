@@ -36,8 +36,8 @@ import java.io.OutputStream
  * run on [Dispatchers.IO]; every sshj error is translated to an [FsException].
  *
  * Known gaps, deliberately:
- * - Host keys go through [hostKeys]: the app passes a trust-on-first-use pinner; the default
- *   [HostKeyTrust.Promiscuous] exists only for tests and must never be used by the app.
+ * - Host keys go through [hostKeys] with **no default**: the app passes a trust-on-first-use pinner
+ *   ([com.nikosm.filemanager.data.PinnedHostKeys]); only tests pass [HostKeyTrust.Promiscuous].
  * - SFTP v3 timestamps are whole seconds, so [setMtime] rounds down and [FsStat.mtimeMillis] is a
  *   multiple of 1000. That is one of the differences the sync engine's 2 s mtime slack exists for.
  * - sshj's `rename` is POSIX rename and overwrites, while SFTP v3 has no "replace" flag. So
@@ -47,7 +47,7 @@ import java.io.OutputStream
 class SftpFs(
     private val target: SftpTarget,
     private val String: String,
-    private val hostKeys: HostKeyTrust = HostKeyTrust.Promiscuous,
+    private val hostKeys: HostKeyTrust,
 ) : Fs, Closeable {
 
     override val scheme: String = "sftp"

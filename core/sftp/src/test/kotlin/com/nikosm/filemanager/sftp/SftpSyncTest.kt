@@ -58,7 +58,7 @@ class SftpSyncTest {
         local.writeAllBytes(FsPath.of("dir/b.txt"), "beta".toByteArray())
         local.setMtime(FsPath.of("a.txt"), 1_700_000_000_000L)
 
-        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret").use { remote ->
+        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", HostKeyTrust.Promiscuous).use { remote ->
             val index = InMemorySyncIndex()
             val pair = SyncPair("sftp-test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY)
 
@@ -82,7 +82,7 @@ class SftpSyncTest {
         val local = LocalFs(tmp.newFolder("local").toPath())
         local.writeAllBytes(FsPath.of("a.txt"), "one".toByteArray())
 
-        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret").use { remote ->
+        SftpFs(SftpTarget("127.0.0.1", "tester", port), "secret", HostKeyTrust.Promiscuous).use { remote ->
             val index = InMemorySyncIndex()
             val pair = SyncPair("sftp-test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY)
             SyncExecutor().run(pair, index)

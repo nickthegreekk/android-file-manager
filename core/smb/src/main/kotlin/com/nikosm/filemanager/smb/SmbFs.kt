@@ -73,6 +73,10 @@ class SmbFs(
                     is SMBApiException -> e.translate(FsPath.Root)
                     else -> FsException.Other(FsPath.Root, e)
                 }
+            } catch (t: Throwable) {
+                // Errors (not Exceptions) would otherwise escape with the client still open.
+                runCatching { newClient.close() }
+                throw t
             }
         }
     }

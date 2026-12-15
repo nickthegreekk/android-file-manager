@@ -1325,3 +1325,42 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   crashes. 62 core tests green.
 - Release: Releases/FileManager-1.0.16-release.apk 10,143,875 B md5 9db483f54334f8dc7b35bfed75f86580
   (versionCode 18 / 1.0.16).
+
+## 1.0.17 — Cline/Gemini bug-report triage
+
+Three items were real or worth hardening; the rest were checked and found not to apply.
+
+- **SFTP host-key trust had an insecure default** (real, fixed): `SftpFs`'s `hostKeys` parameter
+  defaulted to `HostKeyTrust.Promiscuous`. The app never used the default (FsFactory always passes
+  `PinnedHostKeys.get(context)`), but a default that trusts anything is a footgun. The parameter is
+  now required — every caller states its trust; the tests pass `HostKeyTrust.Promiscuous` explicitly
+  (SftpFsTest.newFs, the two SftpSyncTest constructors). Class KDoc updated.
+- **SmbFs share() leak** (claim mostly wrong, hardened anyway): every `Exception` path already
+  closed `newClient` and the `when` always threw; only a `Throwable` (Error) could escape with the
+  client open. Added `catch (t: Throwable) { runCatching { newClient.close() }; throw t }`.
+- **keepBoth rename could pick an occupied name** (claim's impact was wrong — the per-action
+  try/catch records a failure instead of aborting the plan — but the collision is real): new
+  `SyncExecutor.freeConflictCopy(fs, root, path, stamp)` probes the remote and steps the stamp
+  (`…000`, `…001`, …) until `" (conflict <stamp>)"` is free; used by the run's `keepBoth` and by
+  `resolve(KEEP_BOTH)`. New test: `a kept conflict copy never picks a name that already exists`
+  (fixed clock + pre-existing stale kept copy on both sides) → 63 core tests green.
+- **TransferService watcher** (claim wrong: one watcher per instance, launched only while null and
+  the scope is cancelled in onDestroy; an active watcher keeps collecting across a stopSelf): added
+  a defensive `watching?.cancel()` before relaunching.
+- **Not bugs / no change**:
+  - POST_NOTIFICATIONS: MainActivity already requests it on start; without it Android hides the
+    notification (OS behaviour) — the foreground service still keeps the transfer alive and the
+    in-app banner shows progress while the app is visible. There is no API to show the notification
+    without the permission.
+  - FileCopier directory collisions: the top-level dstName (files AND directories) goes through the
+    same `uniqueName` / stat-probe logic; folder-over-folder only merges in the explicit Replace
+    case (by design).
+  - SyncPlanner slack: not hardcoded — a constructor parameter (`mtimeSlackMillis`) defaulting to
+    `DEFAULT_MTIME_SLACK_MILLIS`; the tradeoff is documented in the class KDoc and tests set it.
+  - BouncyCastle provider swap: intentional and documented (Android's stripped "BC" lacks X25519;
+    the bundled bcprov is installed under that name and proguard keeps it). Verified SFTP still
+    connects on the Redmi with pinned host keys after the change.
+  - SmbFs reset() logging: cosmetic, no logger in core modules.
+- Release: Releases/FileManager-1.0.17-release.apk 10,143,871 B md5 b8350f11687f1c7f4597ced151d314d9
+  (versionCode 19 / 1.0.17). Verified on Redmi (debug b92): app launches, SFTP pair "Sync now" →
+  Planned 0 / Sync complete (connect + list through PinnedHostKeys), no crashes.

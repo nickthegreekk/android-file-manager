@@ -391,6 +391,36 @@ class SyncExecutorTest {
         assertEquals("local b", String(local.readAllBytes(FsPath.of("b.txt"))))
         assertTrue(remote.list(FsPath.Root).any { it.path.name.startsWith("b (conflict ") })
     }
+
+    @Test
+    fun `a kept conflict copy never picks a name that already exists`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val fixed = SyncExecutor(chunkSize = 1024, clock = { 1_700_000_000_000L })
+        val index = InMemorySyncIndex()
+        local.writeAllBytes(FsPath.of("a.txt"), "base".toByteArray())
+        fixed.run(pair(local, remote), index)
+
+        // an older kept copy already occupies the stamp the clock hands out, on both sides
+        val stale = FsPath.of("a (conflict 1700000000000).txt")
+        local.writeAllBytes(stale, "older kept".toByteArray())
+        remote.writeAllBytes(stale, "older kept".toByteArray())
+        local.setMtime(stale, 1_600_000_000_000L)
+        remote.setMtime(stale, 1_600_000_000_000L)
+
+        local.writeAllBytes(FsPath.of("a.txt"), "the local version".toByteArray())
+        remote.writeAllBytes(FsPath.of("a.txt"), "the server version!".toByteArray())
+
+        val report = fixed.run(pair(local, remote), index)
+
+        assertTrue(report.isComplete)
+        assertEquals(listOf(FsPath.of("a.txt")), report.conflicts)
+        assertEquals("older kept", String(remote.readAllBytes(stale)))
+        assertEquals("the server version!", String(remote.readAllBytes(FsPath.of("a (conflict 1700000000001).txt"))))
+        assertEquals("the server version!", String(local.readAllBytes(FsPath.of("a (conflict 1700000000001).txt"))))
+
+        val after = fixed.run(pair(local, remote), index)
+        assertTrue("resolution must converge, but planned ${after.actions}", after.actions.isEmpty())
+    }
 }
 
 /** Counts what the engine actually read from the source side, to prove a resume was a resume. */
