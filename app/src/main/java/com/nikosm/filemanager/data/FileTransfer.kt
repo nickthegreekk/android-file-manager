@@ -59,6 +59,8 @@ data class CopyProgress(
     val currentName: String = "",
     val doneBytes: Long = 0L,
     val totalBytes: Long = 0L,
+    /** Smoothed transfer rate in bytes per second; 0 until the first sample. */
+    val speedBytesPerSec: Long = 0L,
     val finished: String? = null,
     val failed: Boolean = false,
     /** The run was a move (cut, then Paste). */
@@ -126,8 +128,10 @@ object FileCopier {
             var skipped = 0
             var conflictsSkipped = 0
             fun emit() {
-                c.lastEmit = System.currentTimeMillis()
-                _state.value = CopyProgress(true, current, c.done, c.total, moved = move)
+                val now = System.currentTimeMillis()
+                c.lastEmit = now
+                c.sample(now)
+                _state.value = CopyProgress(true, current, c.done, c.total, moved = move, speedBytesPerSec = c.speed)
             }
             // Private connections for this run: the shared FsSessions entry may be in use by a
             // listing or a thumbnail, and a backend session should not serve both at once.
@@ -277,6 +281,27 @@ private class CopyCounters {
     var done = 0L
     var files = 0
     var lastEmit = 0L
+    var speed = 0L
+    private var lastTime = 0L
+    private var lastBytes = 0L
+
+    /**
+     * Recomputes the transfer rate from the bytes copied since the previous sample (at most every
+     * 250 ms) and smooths it (2/3 old, 1/3 new) so the shown figure does not jump chunk to chunk.
+     */
+    fun sample(now: Long) {
+        if (lastTime == 0L) {
+            lastTime = now
+            lastBytes = done
+            return
+        }
+        val dt = now - lastTime
+        if (dt < 250L) return
+        val inst = ((done - lastBytes) * 1000L) / dt
+        speed = if (speed == 0L) inst else (speed * 2 + inst) / 3
+        lastTime = now
+        lastBytes = done
+    }
 }
 
 private suspend fun pathExists(fs: Fs, path: FsPath): Boolean = try {

@@ -20,6 +20,7 @@ import com.nikosm.filemanager.R
 import com.nikosm.filemanager.data.CopyProgress
 import com.nikosm.filemanager.data.FileCopier
 import com.nikosm.filemanager.ui.formatBytes
+import com.nikosm.filemanager.ui.formatSpeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -133,7 +134,10 @@ class TransferService : Service() {
             } else {
                 state.finished ?: (if (move) "Move finished" else "Copy finished")
             }
-            val text = if (running) "${formatBytes(state.doneBytes)} / ${formatBytes(state.totalBytes)} (${pct}%)" else ""
+            val text = if (running) {
+                val speed = formatSpeed(state.speedBytesPerSec).let { if (it.isEmpty()) "" else " · $it" }
+                "${formatBytes(state.doneBytes)} / ${formatBytes(state.totalBytes)} (${pct}%)$speed"
+            } else ""
             val open = PendingIntent.getActivity(
                 context, 1,
                 Intent(context, MainActivity::class.java).addFlags(

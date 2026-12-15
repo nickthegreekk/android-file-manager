@@ -46,6 +46,11 @@ fun formatBytes(bytes: Long): String {
     return "%.1f %s".format(Locale.US, value, units[unit])
 }
 
+/** Transfer rate for a bytes-per-second count: "12.3 MB/s"; empty when unknown. */
+fun formatSpeed(bytesPerSec: Long): String =
+    if (bytesPerSec > 0) "${formatBytes(bytesPerSec)}/s" else ""
+
+
 fun formatDate(millis: Long): String {
     if (millis <= 0) return ""
     return SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(millis))

@@ -587,10 +587,11 @@ fun BrowserScreen(
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                         val label = if (cs.running) {
                             val name = cs.currentName.ifEmpty { "…" }
+                            val speed = formatSpeed(cs.speedBytesPerSec).let { if (it.isEmpty()) "" else " · $it" }
                             if (cs.totalBytes > 0) {
-                                "Copying $name — ${formatBytes(cs.doneBytes)} / ${formatBytes(cs.totalBytes)}"
+                                "Copying $name — ${formatBytes(cs.doneBytes)} / ${formatBytes(cs.totalBytes)}$speed"
                             } else {
-                                "Copying $name…"
+                                "Copying $name…$speed"
                             }
                         } else {
                             cs.finished ?: ""

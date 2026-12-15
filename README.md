@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.19** (versionCode 21). No ads, no analytics, no cloud, no root.
+**Status: 1.0.20** (versionCode 22). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -33,7 +33,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   removable volumes as read-only document roots for other apps' pickers.
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer.
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
-  action; the in-app progress banner can be hidden or cancelled.
+  action; the in-app progress banner shows bytes, percentage and the current speed (MB/s), and can
+  be hidden or cancelled.
 
 ### Sync (the point of the app)
 - A **pair** is one local folder ⇄ one folder on a server. Direction: upload, download or two-way;

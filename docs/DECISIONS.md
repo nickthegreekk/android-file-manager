@@ -1431,3 +1431,23 @@ Three items were real or worth hardening; the rest were checked and found not to
   69 core tests green (63 + 6 SmbShares).
 - Gotcha: `pkill -f 'smbd.*smbtest'` over ssh matched its own shell command line and killed the
   tool session; the throwaway smbd did die. Use `ps | grep '[s]mbd ...'` and kill by pid instead.
+
+## 1.0.20 — transfer speed in the progress banner and notification
+
+- `CopyProgress` (data/FileTransfer.kt) gained `speedBytesPerSec: Long = 0L`. `CopyCounters.sample(now)`
+  is called from `emit()`: bytes copied since the previous sample (samples at most every 250 ms)
+  become an instantaneous rate, smoothed `(speed*2 + inst)/3`; 0 until the first sample. The value
+  resets to 0 for a new run (new counters per `FileCopier.start`).
+- `ui/Format.kt`: `formatSpeed(bytesPerSec)` = `"${formatBytes(bps)}/s"` or "" when 0/unknown.
+- BrowserScreen transfer banner label: "Copying <name> — <done> / <total> · <speed>" (or
+  "Copying <name>… · <speed>" before the total is known); the TransferService notification text:
+  "<done> / <total> (<pct>%) · <speed>". HomeScreen has no running banner (it only shows the
+  finished snackbar), so nothing to change there.
+- Verified on Redmi (debug b95): SMB copy of big.bin (200 MiB) inside NAS:/filemanager-test with
+  Keep both — banner read "… 10.1 MB / 200.0 MB · 4.5 MB/s", "33.1 MB … · 5.6 MB/s",
+  "61.1 MB … · 5.1 MB/s", "173.1 MB … · 5.6 MB/s"; notification (dumpsys) read "87.1 MB / 200.0 MB
+  (43%) · 5.5 MB/s" … "180.1 MB / 200.0 MB (90%) · 5.9 MB/s"; copy finished as big (2).bin
+  (209,715,200 B, mtime preserved), removed from ziptie afterwards; no crashes.
+- Release: Releases/FileManager-1.0.20-release.apk 10,160,259 B md5 1ab55f4d60ecefe58ad5388845931bff
+  sha256 cf9f70b9c7ffc968e31cf004fb9ee3310b59d1969681a0260f0d05dc01e54301 (versionCode 22 /
+  1.0.20); 69 core tests green.
