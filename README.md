@@ -1,48 +1,124 @@
 # Android File Manager
 
-An open-source Android file manager (Kotlin + Jetpack Compose) with audio/video/text/PDF viewing,
-in-app APK backup/installer, and **file sync over SMB2/3 and SFTP**.
+A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material 3 Expressive,
+GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
+folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-Status: **1.0.0**. SMB2/3 and SFTP storages (browse, stream, edit, sync); folder-pair sync with
-resume, conflict copies and WorkManager scheduling; viewers (video with subtitles and gestures,
-audio, photo pager with zoom, text editor, PDF); archives; SAF DocumentsProvider; USB OTG; an
-Installed-apps screen with APK / APK+ backups and an in-app installer. See `docs/DECISIONS.md`
-for the design record.
+**Status: 1.0.18** (versionCode 20). No ads, no analytics, no cloud, no root.
+`docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
+
+## Features
+
+### Browsing
+- **Storages**: Internal storage, App files, removable volumes (USB OTG / SD card), and any number
+  of SMB2/3 shares and SFTP servers. Server passwords live in `EncryptedSharedPreferences` (Android
+  Keystore); SFTP host keys are pinned trust-on-first-use and a changed key raises a warning panel.
+- **Tabs**: the strip always starts with a pinned **Main** chip (the Home screen: storages, media,
+  bookmarks, sync pairs, search, trash, settings). One tab per storage/folder; long-press a chip to
+  name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
+  the app is killed.
+- **Browser**: list/grid, sort, breadcrumbs, hidden-files toggle, search (local and remote).
+  Hold an icon to start multi-selection, hold a name for the entry menu.
+  Actions: copy, cut (move), paste, rename, new folder, new file, delete, share, Open with,
+  Properties, Bookmark, Add to home screen (pinned launcher shortcut, with incoming share/VIEW).
+  - Paste asks when a name already exists: **Keep both** (number the new copy), **Replace existing**
+    or **Skip existing**.
+  - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
+    storages delete permanently with explicit wording.
+- **Archives**: browse and extract zip, tar, tar.gz/tgz, plain .gz (commons-compress), streamed over
+  any storage, with zip-slip protection. RAR/7z are out of scope.
+- **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
+  removable volumes as read-only document roots for other apps' pickers.
+- **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer.
+- **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
+  action; the in-app progress banner can be hidden or cancelled.
+
+### Sync (the point of the app)
+- A **pair** is one local folder ⇄ one folder on a server. Direction: upload, download or two-way;
+  deletes propagate only when asked.
+- Paths are chosen with a **folder picker** (browse the share or the app's local folders, create a
+  new folder on the way) — no typing paths.
+- **Schedule**: off (manual) or a slider from every 15 minutes to every day, run by WorkManager;
+  Wi-Fi-only by default (Settings → Sync only on Wi-Fi).
+- **Conflict policy** per pair, for a file changed on both sides:
+  - **Newer wins** — the side with the newer mtime is copied over the other; a tie within the 2 s
+    slack keeps both;
+  - **Keep both** — the server's copy is renamed to `<name> (conflict <time>)` and both sides end up
+    with both files;
+  - **Ask me** — nothing is changed; the file is listed under "Waiting for your decision" on the pair
+    screen (and counted on Home) with **Keep local / Keep remote / Keep both** buttons.
+- **Engine**: change detection is (size, mtime) per side against a SQLite index; writes go to
+  `name.part` and are renamed into place; an interrupted transfer resumes from the leftover `.part`
+  plus a sidecar that pins the source version; an unreadable listing aborts the run rather than
+  treating files as deleted. Manual and scheduled runs share a per-pair lock.
+
+### Viewers, editors, printing
+- **Photos**: full-screen viewer with swipe paging. Opened from the Photos screen it pages through
+  that list across folders in the shown sort/album order; opened from a browser folder it pages
+  that folder's images. Pinch/double-tap zoom and pan, EXIF rotation, downsampling for large files.
+- **Video & audio** (media3/ExoPlayer, background playback via `MediaSessionService`): fullscreen
+  controls, subtitles, gestures, and an arm64 FFmpeg audio extension so AC-3/E-AC3/DTS/TrueHD tracks
+  the platform cannot decode still play.
+- **Text editor** (save, discard guard) and **PDF viewer** (pager, pinch/double-tap zoom).
+- **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
+- **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort,
+  multi-select, and the same entry actions as the browser.
+
+### Settings
+- Appearance: System / Light / Dark theme; **Material You** wallpaper colours or eight accent colours.
+- Sync: Wi-Fi-only sync, list of sync pairs (opens the pair screen).
+- Workspace tabs: rename the open tabs.
+- Files: show hidden files, move deleted local items to Trash.
+- Home menu (⋮): Settings, About.
+
+## Known limits
+- Android 11+ (minSdk 30), arm64 only, English only.
+- A pair's local side is a folder under the app's own external files dir
+  (`Android/data/<package>/files/...`) — the picker offers only those, not arbitrary device folders
+  like DCIM or Download.
+- Remote storages have no Trash; "Replace existing" on a folder merges into it.
+- Scheduled runs that leave conflicts waiting show up in the pair screen and on Home; they do not
+  post a notification yet.
+- No FTP, no cloud providers, no root, no app lock — deliberate.
 
 ## Layout
 
-| Path          | What it is                                                                 |
-|---------------|----------------------------------------------------------------------------|
-| `app/`        | Android application: Compose UI, SAF backend, Android-only glue            |
-| `core/fs/`    | `Fs` abstraction, `FsPath`, `LocalFs` (java.nio). **Plain JVM** module      |
-| `core/smb/`   | `SmbFs`, the SMB2/3 backend over smbj. **Plain JVM** module               |
-| `core/sync/`  | `SyncPlanner`: pure decision logic, no I/O. **Plain JVM** module           |
-| `core/sftp/`  | `SftpFs`, the SFTP backend over sshj. **Plain JVM** module                |
+| Path | What it is |
+|------|------------|
+| `app/` | Android application: Compose UI, Android glue, native FFmpeg audio extension (`src/main/jni/`) |
+| `core/fs/` | `Fs` abstraction, `FsPath`, `LocalFs`. **Plain JVM** module |
+| `core/smb/` | `SmbFs`, the SMB2/3 backend over smbj. **Plain JVM** module |
+| `core/sftp/` | `SftpFs`, the SFTP backend over sshj (host-key trust is an interface; the app passes the pinner). **Plain JVM** module |
+| `core/sync/` | `SyncPlanner` (pure decisions), `SyncExecutor`, `SyncIndex`. **Plain JVM** module |
+| `docs/` | `DECISIONS.md`, `SCOPE.md`, `PROVENANCE.md` |
+| `Releases/` | Built release APKs (gitignored; kept on disk per version) |
+| `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
-The three `core` modules are JVM, not Android, on purpose: the code that decides *what* to copy is
-the part worth testing, and it then runs under plain JUnit without a device or an emulator.
+The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
+settled runs under JUnit with no device, network or Android runtime (63 tests).
 
 ## Build
 
-The SDK lives at `/mnt/SSD1TB/android-sdk` (recorded in `local.properties`).
+Requirements: JDK 17, Android SDK (compileSdk/target 37), NDK + CMake 3.22 for the FFmpeg JNI
+target, and the FFmpeg static libraries under `app/src/main/jni/ffmpeg/` (gitignored; recreate with
+`tools/build-ffmpeg.sh`). The SDK path lives in `local.properties` (gitignored).
 
 ```sh
-./gradlew :app:assembleDebug          # APK at app/build/outputs/apk/debug/
-./gradlew :app:assembleRelease        # minified APK; signed with keystore.properties (gitignored)
-./gradlew :core:fs:test :core:sync:test :core:sftp:test
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/
+./gradlew :app:assembleRelease      # minified; signed with keystore.properties (gitignored)
+./gradlew :core:fs:test :core:sync:test :core:sftp:test :core:smb:test
 ```
+
+Release APKs are copied to `Releases/FileManager-<version>-release.apk` (`*.apk` is gitignored).
 
 ## Prior art
 
 Independent implementation — no code from another file manager has been copied. Projects whose
 existence informed the scope, and exactly what was read from each, are listed in
-`docs/PROVENANCE.md`. In short: `Local1stDotApp/XFiles` (GPL-3.0) is offline by design, so it cannot
-sync to a server; `SysAdminDoc/FileExplorer` (MIT) has transfers, which are not synchronisation —
-it has no index, no change detection, no conflicts and no resume. Neither has the thing this project
-is built around.
+`docs/PROVENANCE.md`.
 
 ## Licence
 
-GPL-3.0 (see `LICENSE`). Chosen to sit alongside the ecosystem this app belongs to (Material
-Files, Amaze, Flow). Dependencies: Apache-2.0 (smbj, Kotlin, AndroidX), Bouncy Castle (MIT-style),
-LGPL-2.1 is *not* pulled in yet — jcifs-ng would be, if an SMB1-only server ever forces it.
+GPL-3.0 (see `LICENSE`). Dependencies: Apache-2.0 (smbj, sshj, commons-compress, media3, Kotlin,
+AndroidX), MIT-style (Bouncy Castle), and FFmpeg for the audio extension (built separately by
+`tools/build-ffmpeg.sh`, under its own licence).
