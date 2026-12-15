@@ -10,6 +10,10 @@ object Prefs {
     private const val FILE = "settings"
     private const val KEY_SHOW_HIDDEN = "show_hidden"
     private const val KEY_USE_TRASH = "use_trash"
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+    private const val KEY_ACCENT_COLOR = "accent_color"
+    private const val KEY_SYNC_WIFI_ONLY = "sync_wifi_only"
 
     private val _showHidden = MutableStateFlow(false)
 
@@ -21,10 +25,58 @@ object Prefs {
     /** Whether Delete moves items to the app's Trash (restorable) instead of deleting for good. */
     val useTrash: StateFlow<Boolean> = _useTrash
 
+    private val _themeMode = MutableStateFlow("system")
+
+    /** "system", "light" or "dark". */
+    val themeMode: StateFlow<String> = _themeMode
+
+    private val _dynamicColor = MutableStateFlow(true)
+
+    /** Wallpaper colours (Material You, Android 12+); off = the chosen accent colour. */
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor
+
+    private val _accentColor = MutableStateFlow("#6750A4")
+
+    /** Seed colour as "#RRGGBB" for the accent scheme when [dynamicColor] is off. */
+    val accentColor: StateFlow<String> = _accentColor
+
+    private val _syncWifiOnly = MutableStateFlow(true)
+
+    /** Scheduled syncs run only on unmetered (Wi-Fi) networks; off = any connection. */
+    val syncWifiOnly: StateFlow<Boolean> = _syncWifiOnly
+
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         _showHidden.value = prefs.getBoolean(KEY_SHOW_HIDDEN, false)
         _useTrash.value = prefs.getBoolean(KEY_USE_TRASH, true)
+        _themeMode.value = prefs.getString(KEY_THEME_MODE, "system") ?: "system"
+        _dynamicColor.value = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
+        _accentColor.value = prefs.getString(KEY_ACCENT_COLOR, "#6750A4") ?: "#6750A4"
+        _syncWifiOnly.value = prefs.getBoolean(KEY_SYNC_WIFI_ONLY, true)
+    }
+
+    fun setThemeMode(context: Context, value: String) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_THEME_MODE, value).apply()
+        _themeMode.value = value
+    }
+
+    fun setDynamicColor(context: Context, value: Boolean) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_DYNAMIC_COLOR, value).apply()
+        _dynamicColor.value = value
+    }
+
+    fun setAccentColor(context: Context, value: String) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_ACCENT_COLOR, value).apply()
+        _accentColor.value = value
+    }
+
+    fun setSyncWifiOnly(context: Context, value: Boolean) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_SYNC_WIFI_ONLY, value).apply()
+        _syncWifiOnly.value = value
     }
 
     fun setUseTrash(context: Context, value: Boolean) {

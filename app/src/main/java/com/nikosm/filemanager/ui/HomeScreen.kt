@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,6 +100,7 @@ fun HomeScreen(
     onOpenBookmark: (Bookmark) -> Unit,
     onOpenTrash: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -164,7 +167,26 @@ fun HomeScreen(
                 actions = {
                     IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, "Search") }
                     IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
-                    IconButton({ aboutOpen = true }) { Icon(Icons.Filled.Info, "About") }
+                    var mainMenu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
+                        DropdownMenu(mainMenu, onDismissRequest = { mainMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                onClick = {
+                                    mainMenu = false
+                                    onOpenSettings()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("About") },
+                                onClick = {
+                                    mainMenu = false
+                                    aboutOpen = true
+                                },
+                            )
+                        }
+                    }
                 },
             )
         },

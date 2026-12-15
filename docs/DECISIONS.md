@@ -1141,3 +1141,39 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   icon → editor prefilled Upload → Two-way + Save → pair screen shows "Direction: two-way …"
   (resume refresh works); bookmark Download long-press → Open / Remove bookmark still there.
   No logcat crashes. (Test left the NAS pair back at two-way as it was.)
+
+## 1.0.12 — Settings screen, accent/theme, Wi-Fi-only sync, workspace tab names
+
+- Home top bar: the ⓘ About button became a ⋮ (MoreVert, "Menu") DropdownMenu with
+  **Settings** · **About**. About still opens the existing dialog; Settings is a new route
+  `settings` (`ui/SettingsScreen.kt`, `SettingsScreen(tabs, onBack, onOpenPair)`), HomeScreen got
+  `onOpenSettings`.
+- Settings sections: **Appearance** — Theme chips System / Light / Dark (`Prefs.themeMode`),
+  "Wallpaper colours (Material You)" switch (`Prefs.dynamicColor`, Android 12+ only; disabled with a
+  note below), and when it is off an "Accent colour" row of 8 round swatches (Violet #6750A4,
+  Blue, Teal, Green, Amber, Red, Pink, Indigo → `Prefs.accentColor`). **Sync** — "Sync only on
+  Wi-Fi" switch (`Prefs.syncWifiOnly`; changing it re-schedules every autoSync pair so the
+  WorkManager constraint follows; SyncScheduler uses UNMETERED or CONNECTED), plus the list of
+  sync pairs (name + "local ⇄ storage:/remote · mode · scheduled") that opens the pair screen.
+  **Workspace tabs** — the open tabs with an Edit pencil → tab-name dialog.
+  **Files** — Show hidden files, Move deleted items to Trash (the existing Prefs toggles).
+- Theme: `ui/theme/Theme.kt` now collects the three Prefs flows; `dark` = mode or
+  isSystemInDarkTheme; dynamic schemes when enabled and SDK ≥ S, otherwise `seedScheme(seed, dark)`
+  builds light/dark schemes by lerping the seed toward white/black per role (primary,
+  containers, secondary, tertiary, surfaceTint; on-colour by luminance). No new dependency.
+- Tab names: `BrowseTab.name: String?`, `BrowserTabs.rename(id, name)` (blank → null =
+  folder/storage default), `labelOf(tab)` returns name first. Tab chip long-press
+  (combinedClickable) opens the "Tab name" AlertDialog (OutlinedTextField, Save / Reset / Cancel).
+  Persisted in SessionStore: `Tab.name`, JSON key "n" (only written when set);
+  `BrowserTabs.restore` takes `List<Triple<storageId, FsPath, String?>>`,
+  FileManagerApp maps name through restore and save. Old sessions without "n" load fine.
+- Prefs additions: theme_mode (default "system"), dynamic_color (true), accent_color ("#6750A4"),
+  sync_wifi_only (true), with getters and setters that write SharedPreferences + the StateFlow.
+- Verified on test Redmi (debug b85): Menu → Settings / About listed; Settings shows all sections
+  and both pairs; Dark → theme_mode=dark and dark background sampled; wallpaper colours off →
+  swatches appear → Red → accent_color=#B3261E, header rendered red; Wi-Fi-only off →
+  sync_wifi_only=false; long-press Download tab chip → dialog → "MyDocs" → chip reads MyDocs,
+  session XML has "n":"MyDocs"; force-stop + relaunch restores the MyDocs tab; reset everything
+  to defaults (System, dynamic on, wifi_only on, tab name Reset). No crashes.
+- Not done in this round: sync settings are global (Wi-Fi-only) rather than a per-pair default
+  mode/interval; no custom colour picker beyond the 8 swatches.

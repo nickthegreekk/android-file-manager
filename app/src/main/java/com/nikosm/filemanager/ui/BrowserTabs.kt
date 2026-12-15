@@ -1,9 +1,11 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.nikosm.filemanager.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +45,7 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 
 /** One browser tab: a folder of one storage. */
-data class BrowseTab(val id: Long, val storageId: String, val path: FsPath)
+data class BrowseTab(val id: Long, val storageId: String, val path: FsPath, val name: String? = null)
 
 /** The open browser tabs. Lives at app level, so it survives navigating to other screens. */
 class BrowserTabs {
@@ -64,12 +67,18 @@ class BrowserTabs {
     }
 
     /** Loads a saved session (see SessionStore): tabs in order, with the active one restored. */
-    fun restore(saved: List<Pair<String, FsPath>>, activeIndex: Int) {
+    fun restore(saved: List<Triple<String, FsPath, String?>>, activeIndex: Int) {
         tabs.clear()
-        for ((storageId, path) in saved) {
-            tabs += BrowseTab(nextId++, storageId, path)
+        for ((storageId, path, name) in saved) {
+            tabs += BrowseTab(nextId++, storageId, path, name)
         }
         activeId = tabs.getOrNull(activeIndex)?.id ?: tabs.lastOrNull()?.id ?: -1L
+    }
+
+    /** Gives a tab its own display name (null/blank → back to the folder name). */
+    fun rename(id: Long, name: String?) {
+        val clean = name?.trim()?.takeIf { it.isNotEmpty() }
+        update(id) { it.copy(name = clean) }
     }
 
     fun newTab(storageId: String, path: FsPath = FsPath.Root) {
@@ -104,8 +113,10 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
     val store = remember { AppStore(context) }
     val volumes = remember { FsFactory.removableVolumes(context) }
     var pickerOpen by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<BrowseTab?>(null) }
 
     fun labelOf(tab: BrowseTab): String {
+        tab.name?.let { return it }
         if (!tab.path.isRoot) return tab.path.name
         val id = tab.storageId
         return when {
@@ -131,7 +142,7 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
                             if (active) MaterialTheme.colorScheme.secondaryContainer
                             else MaterialTheme.colorScheme.surface,
                         )
-                        .clickable { tabs.select(tab.id) }
+                        .combinedClickable(onClick = { tabs.select(tab.id) }, onLongClick = { renaming = tab })
                         .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -188,6 +199,30 @@ fun BrowserTabStrip(tabs: BrowserTabs) {
                 }
             },
             confirmButton = { TextButton(onClick = { pickerOpen = false }) { Text("Cancel") } },
+        )
+    }
+
+    renaming?.let { tab ->
+        var text by remember(tab.id, tab.name) { mutableStateOf(tab.name ?: labelOf(tab)) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Tab name") },
+            text = { OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    tabs.rename(tab.id, text)
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        tabs.rename(tab.id, null)
+                        renaming = null
+                    }) { Text("Reset") }
+                    TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                }
+            },
         )
     }
 }

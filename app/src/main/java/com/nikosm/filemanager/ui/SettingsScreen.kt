@@ -1,0 +1,310 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.nikosm.filemanager.ui
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.Prefs
+import com.nikosm.filemanager.data.SyncScheduler
+import com.nikosm.filemanager.ui.theme.accentHexToColor
+
+private val ACCENTS = listOf(
+    "Violet" to "#6750A4",
+    "Blue" to "#0B57D0",
+    "Teal" to "#00696E",
+    "Green" to "#2E7D32",
+    "Amber" to "#8A5A00",
+    "Red" to "#B3261E",
+    "Pink" to "#B3005E",
+    "Indigo" to "#3F51B5",
+)
+
+/**
+ * App-wide settings: appearance (theme mode, wallpaper colours / accent colour), sync (Wi-Fi only,
+ * the list of sync pairs), workspace tab names and file behaviour.
+ */
+@Composable
+fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { AppStore(context) }
+    val themeMode by Prefs.themeMode.collectAsState()
+    val dynamic by Prefs.dynamicColor.collectAsState()
+    val accent by Prefs.accentColor.collectAsState()
+    val wifiOnly by Prefs.syncWifiOnly.collectAsState()
+    val showHidden by Prefs.showHidden.collectAsState()
+    val useTrash by Prefs.useTrash.collectAsState()
+    val pairs = remember { store.pairs() }
+    var renaming by remember { mutableStateOf<BrowseTab?>(null) }
+    val tabList = tabs.tabs.toList()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+        ) {
+            SettingsHeader("Appearance")
+            Text(
+                "Theme",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+                    FilterChip(
+                        selected = themeMode == value,
+                        onClick = { Prefs.setThemeMode(context, value) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            val sdkOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            SettingsSwitch(
+                title = "Wallpaper colours (Material You)",
+                desc = if (sdkOk) "Use the colours from your wallpaper (Android 12+)."
+                else "Needs Android 12 or newer — the accent colour below is used instead.",
+                checked = dynamic && sdkOk,
+                onChange = { Prefs.setDynamicColor(context, it) },
+                enabled = sdkOk,
+            )
+            if (!dynamic || !sdkOk) {
+                Text(
+                    "Accent colour",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
+                )
+                Row(
+                    Modifier.padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ACCENTS.forEach { (name, hex) ->
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(accentHexToColor(hex))
+                                .border(
+                                    width = if (accent == hex) 3.dp else 0.dp,
+                                    color = if (accent == hex) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape,
+                                )
+                                .clickable { Prefs.setAccentColor(context, hex) }
+                                .semantics { contentDescription = name },
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+            SettingsHeader("Sync")
+            SettingsSwitch(
+                title = "Sync only on Wi-Fi",
+                desc = "Scheduled syncs wait for an unmetered (Wi-Fi) network. Off = any connection.",
+                checked = wifiOnly,
+                onChange = { value ->
+                    Prefs.setSyncWifiOnly(context, value)
+                    // Re-apply the constraint to the pairs that are scheduled.
+                    store.pairs().filter { it.autoSync }.forEach { SyncScheduler.schedule(context, it) }
+                },
+            )
+            Text(
+                "Sync pairs",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
+            )
+            if (pairs.isEmpty()) {
+                Text(
+                    "No sync pairs yet. Create one from the Home screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+            pairs.forEach { pair ->
+                val storageName = remember(pair.storageId) { store.storage(pair.storageId)?.name ?: "?" }
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpenPair(pair.id) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(pair.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
+                                if (pair.autoSync) " · scheduled" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+            SettingsHeader("Workspace tabs")
+            Text(
+                "Long-press a tab chip to give a tab its own name (here or at the top of the browser).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            if (tabList.isEmpty()) {
+                Text(
+                    "No tabs open.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
+            }
+            tabList.forEach { tab ->
+                val label = tab.name ?: if (tab.path.isRoot) storageLabel(context, tab.storageId) else tab.path.name
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (tab.name != null) {
+                            Text(
+                                "${storageLabel(context, tab.storageId)}:${tab.path.toString()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    IconButton({ renaming = tab }) { Icon(Icons.Filled.Edit, "Rename tab") }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+            SettingsHeader("Files")
+            SettingsSwitch(
+                title = "Show hidden files",
+                desc = "List files and folders whose names start with a dot.",
+                checked = showHidden,
+                onChange = { Prefs.setShowHidden(context, it) },
+            )
+            SettingsSwitch(
+                title = "Move deleted items to Trash",
+                desc = "Local storage / volumes only — remote storages always delete permanently.",
+                checked = useTrash,
+                onChange = { Prefs.setUseTrash(context, it) },
+            )
+        }
+    }
+
+    renaming?.let { tab ->
+        var text by remember(tab.id, tab.name) {
+            mutableStateOf(tab.name ?: if (tab.path.isRoot) storageLabel(context, tab.storageId) else tab.path.name)
+        }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Tab name") },
+            text = { OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    tabs.rename(tab.id, text)
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        tabs.rename(tab.id, null)
+                        renaming = null
+                    }) { Text("Reset") }
+                    TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SettingsSwitch(
+    title: String,
+    desc: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}

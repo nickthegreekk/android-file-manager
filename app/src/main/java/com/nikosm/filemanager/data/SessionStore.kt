@@ -14,7 +14,7 @@ import org.json.JSONObject
 object SessionStore {
     private const val FILE = "session"
 
-    data class Tab(val storageId: String, val path: String)
+    data class Tab(val storageId: String, val path: String, val name: String? = null)
     data class State(
         val tabs: List<Tab>,
         val active: Int,
@@ -57,7 +57,8 @@ object SessionStore {
             val e = a.optJSONObject(i) ?: continue
             val s = e.optString("s", "")
             val p = e.optString("p", "/")
-            if (s.isNotEmpty()) out += Tab(s, p)
+            val n = if (e.has("n")) e.optString("n") else null
+            if (s.isNotEmpty()) out += Tab(s, p, n?.takeIf { it.isNotEmpty() })
         }
         return out
     }
@@ -68,6 +69,7 @@ object SessionStore {
             val e = JSONObject()
             e.put("s", t.storageId)
             e.put("p", t.path)
+            if (t.name != null) e.put("n", t.name)
             a.put(e)
         }
         return a

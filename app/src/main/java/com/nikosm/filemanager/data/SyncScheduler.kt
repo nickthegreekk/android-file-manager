@@ -22,9 +22,10 @@ object SyncScheduler {
 
     fun schedule(context: Context, pair: PairConfig) {
         val minutes = pair.intervalMinutes.coerceAtLeast(MIN_INTERVAL_MINUTES).toLong()
+        val network = if (Prefs.syncWifiOnly.value) NetworkType.UNMETERED else NetworkType.CONNECTED
         val request = PeriodicWorkRequestBuilder<SyncWorker>(minutes, TimeUnit.MINUTES)
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build(),
+                Constraints.Builder().setRequiredNetworkType(network).build(),
             )
             .setInputData(workDataOf(SyncWorker.KEY_PAIR_ID to pair.id))
             .build()

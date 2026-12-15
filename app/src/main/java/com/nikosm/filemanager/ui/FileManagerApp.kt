@@ -56,14 +56,14 @@ fun FileManagerApp(
     // Restore the last session once: browser tabs + clipboard, and start on the last folder
     // (the "browse" destination) unless there was none. See SessionStore.
     val restored = remember { SessionStore.load(context) }
-    val restoredTabs: List<Pair<String, FsPath>> = remember {
+    val restoredTabs: List<Triple<String, FsPath, String?>> = remember {
         restored.tabs.mapNotNull { t ->
             val p = try {
                 FsPath.of(t.path)
             } catch (e: Exception) {
                 null
             }
-            if (p == null) null else t.storageId to p
+            if (p == null) null else Triple(t.storageId, p, t.name)
         }
     }
     val tabs = remember {
@@ -92,7 +92,7 @@ fun FileManagerApp(
         SessionStore.save(
             context,
             SessionStore.State(
-                tabs = tabSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString()) },
+                tabs = tabSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString(), it.name) },
                 active = activeIndex,
                 clip = clipSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString()) },
                 cut = clipCut,
@@ -188,6 +188,7 @@ fun FileManagerApp(
                     },
                     onOpenTrash = { nav.navigate("trash") },
                     onOpenSearch = { nav.navigate("search") },
+                    onOpenSettings = { nav.navigate("settings") },
                 )
             }
             composable(
@@ -213,6 +214,13 @@ fun FileManagerApp(
                 AddStorageScreen(
                     onDone = { nav.popBackStack() },
                     editId = entry.arguments?.getString("edit")?.takeIf { it.isNotEmpty() },
+                )
+            }
+            composable("settings") {
+                SettingsScreen(
+                    tabs = tabs,
+                    onBack = { nav.popBackStack() },
+                    onOpenPair = { id -> nav.navigate("pair?id=$id") },
                 )
             }
             composable("search") {
