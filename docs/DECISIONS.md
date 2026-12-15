@@ -1391,3 +1391,43 @@ Three items were real or worth hardening; the rest were checked and found not to
   paging intact). Phone left on Home, tabs local / + NAS /. 63 core tests green.
 - Release: Releases/FileManager-1.0.18-release.apk 10,143,875 B md5 32ed8f1a264642e35f60d396fefc3851
   (versionCode 20 / 1.0.18).
+
+## 1.0.19 — About: GitHub link + update check; SMB "Find shares"
+
+- **About dialog** (HomeScreen): now also shows the update status, a
+  `TextButton("GitHub — source code & releases")` (LocalUriHandler → UpdateChecker.REPO_URL) and,
+  when a newer release exists, "Download APK" / "Release page" buttons. New `data/UpdateChecker.kt`:
+  sealed `UpdateCheck { UpToDate(current, latest), Available(current, latest, pageUrl, apkUrl),
+  Failed(message) }`; `check(context)` GETs
+  `api.github.com/repos/nickthegreekk/android-file-manager/releases/latest` (HttpURLConnection,
+  8 s timeouts, Accept: application/vnd.github+json, User-Agent AndroidFileManager) on IO, compares
+  `compareVersions(tag, versionName)` (numeric dotted, leading v ignored, junk part = 0) and finds
+  the first `.apk` asset's browser_download_url. Read-only: it never downloads or installs — the
+  buttons open the browser. `currentVersion(context)` = packageInfo.versionName.
+- **SMB share discovery** (smbj has no share enumeration): new `core/smb/SmbShares.kt` —
+  `SmbShare(name, type, remark)` with `isDisk (type and 0xFF == 0)` / `isHidden (type < 0)`;
+  `SmbShares.list(target, password): List<SmbShare>` opens a private SMBClient, connects `IPC$`
+  (PipeShare), opens the `srvsvc` named pipe (Impersonation, FILE_READ_DATA|FILE_WRITE_DATA,
+  share read/write, FILE_OPEN) and speaks DCE/RPC connection-oriented itself: `buildBindPdu(callId)`
+  (SRVSVC 4b324fc8-1670-01d3-1278-5a47bf6ee188 v3.0, NDR32 8a885d04-… v2.0, 72 bytes),
+  `checkBindAck` (ptype 0x0c, sec_addr padded, result 0), `buildShareEnumRequest(callId,
+  containerRef, resumeRef)` (opnum 15 NetrShareEnum level 1, ServerName NULL, 60 bytes) and
+  `parseShareEnumResponse`/`parseShareEnumStub` (Level, tag, container ptr, EntriesRead, Buffer,
+  max_count, N× (netname ptr, type, remark ptr), then deferred UTF-16LE strings
+  max/offset/actual + NUL trimmed + pad to 4, then TotalEntries, ResumeHandle ptr+value, ErrorCode).
+  Wire format verified byte-for-byte against real Samba 4.22.11 PDUs captured with impacket against
+  a throwaway smbd (127.0.0.1:14455, isolated /tmp config; production Samba untouched) — 6 new
+  unit tests in `core/smb/src/test/.../SmbSharesTest.kt` with the captured bind/bind_ack/request/
+  response hex vectors. `core/smb/build.gradle.kts` got `testImplementation(libs.junit)`.
+- **AddStorageScreen**: Share field is now in a Row with an OutlinedButton "Find shares" (enabled
+  when host, username, port valid; uses `pass.ifEmpty { savedSecret }` so edit mode works without
+  retyping the password). Lists disk shares sorted hidden-last, shows remark, tap fills Share.
+  Errors and "no shares" show in the result text; typing a share by hand still works.
+- Verified on Redmi (debug b94) against the real NAS storage: About → "Up to date — v1.0.18 is the
+  latest release", GitHub button opened Chrome; Edit storage NAS → Find shares → dialog
+  "Shares on 192.168.2.60" listing hdd320 → picked, field filled, back without saving; no crashes.
+- Release: Releases/FileManager-1.0.19-release.apk 10,160,259 B md5 723bad09a6efd7df1e9c983ae18f4336
+  sha256 17eb1c34a80f170d1c0a15bd0a9c645f20799ea7d37de33947f327215d3350a6 (versionCode 21 / 1.0.19);
+  69 core tests green (63 + 6 SmbShares).
+- Gotcha: `pkill -f 'smbd.*smbtest'` over ssh matched its own shell command line and killed the
+  tool session; the throwaway smbd did die. Use `ps | grep '[s]mbd ...'` and kill by pid instead.

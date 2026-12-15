@@ -2,6 +2,7 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +50,9 @@ import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.smb.SmbShare
+import com.nikosm.filemanager.smb.SmbShares
+import com.nikosm.filemanager.smb.SmbTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +77,8 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
     var pass by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
+    var finding by remember { mutableStateOf(false) }
+    var shares by remember { mutableStateOf<List<SmbShare>?>(null) }
 
     val portInt = port.toIntOrNull()
     val valid = host.isNotBlank() && user.isNotBlank() && portInt != null &&
@@ -119,7 +127,41 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             if (kind == StorageKind.SMB) {
-                OutlinedTextField(share, { share = it }, label = { Text("Share") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    OutlinedTextField(
+                        share, { share = it }, label = { Text("Share") }, singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        enabled = !finding && host.isNotBlank() && user.isNotBlank() && portInt != null,
+                        onClick = {
+                            finding = true
+                            result = null
+                            scope.launch {
+                                val outcome = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        SmbShares.list(
+                                            SmbTarget(host = host.trim(), share = "", username = user.trim(), port = portInt ?: 445),
+                                            pass.ifEmpty { savedSecret },
+                                        )
+                                    }
+                                }
+                                finding = false
+                                outcome.onSuccess { all ->
+                                    val disk = all.filter { it.isDisk }
+                                        .sortedWith(compareBy({ it.isHidden }, { it.name.lowercase() }))
+                                    if (disk.isEmpty()) result = "The server listed no shares — type the share name above"
+                                    else shares = disk
+                                }.onFailure { e ->
+                                    result = "Could not list shares: ${e.message ?: e::class.simpleName}"
+                                }
+                            }
+                        },
+                    ) {
+                        if (finding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Find shares")
+                    }
+                }
             }
             OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             OutlinedTextField(
@@ -188,5 +230,35 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
         }
+    }
+
+    shares?.let { list ->
+        AlertDialog(
+            onDismissRequest = { shares = null },
+            title = { Text("Shares on ${host.trim()}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    list.forEach { s ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable {
+                                share = s.name
+                                shares = null
+                                result = null
+                            }.padding(vertical = 8.dp),
+                        ) {
+                            Text(s.name + if (s.isHidden) "  (hidden)" else "", style = MaterialTheme.typography.bodyLarge)
+                            if (s.remark.isNotBlank()) {
+                                Text(
+                                    s.remark,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { shares = null }) { Text("Cancel") } },
+        )
     }
 }

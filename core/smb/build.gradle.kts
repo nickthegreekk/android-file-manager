@@ -20,4 +20,5 @@ dependencies {
     implementation(libs.bcprov)
     implementation(libs.slf4j.api)
     implementation(libs.slf4j.simple)
+    testImplementation(libs.junit)
 }

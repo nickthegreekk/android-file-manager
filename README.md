@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.18** (versionCode 20). No ads, no analytics, no cloud, no root.
+**Status: 1.0.19** (versionCode 21). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -13,6 +13,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Storages**: Internal storage, App files, removable volumes (USB OTG / SD card), and any number
   of SMB2/3 shares and SFTP servers. Server passwords live in `EncryptedSharedPreferences` (Android
   Keystore); SFTP host keys are pinned trust-on-first-use and a changed key raises a warning panel.
+  Adding an SMB server, **Find shares** asks the server for its share list (SRVSVC NetShareEnum
+  over the IPC$ pipe) and lets you pick one instead of typing the share name.
 - **Tabs**: the strip always starts with a pinned **Main** chip (the Home screen: storages, media,
   bookmarks, sync pairs, search, trash, settings). One tab per storage/folder; long-press a chip to
   name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
@@ -69,7 +71,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - Sync: Wi-Fi-only sync, list of sync pairs (opens the pair screen).
 - Workspace tabs: rename the open tabs.
 - Files: show hidden files, move deleted local items to Trash.
-- Home menu (⋮): Settings, About.
+- Home menu (⋮): Settings, About. About shows the version, links to the GitHub repository and
+  checks GitHub releases for a newer version (Download APK / Release page when one exists).
 
 ## Known limits
 - Android 11+ (minSdk 30), arm64 only, English only.
@@ -95,7 +98,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (63 tests).
+settled runs under JUnit with no device, network or Android runtime (69 tests).
 
 ## Build
 

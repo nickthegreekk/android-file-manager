@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -82,6 +84,8 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.MediaIndex
 import com.nikosm.filemanager.data.MediaKind
+import com.nikosm.filemanager.data.UpdateCheck
+import com.nikosm.filemanager.data.UpdateChecker
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
@@ -458,9 +462,10 @@ fun HomeScreen(
     }
 
     if (aboutOpen) {
-        val version = remember {
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-        }
+        val version = remember { UpdateChecker.currentVersion(context) }
+        var update by remember { mutableStateOf<UpdateCheck?>(null) }
+        LaunchedEffect(Unit) { update = UpdateChecker.check(context) }
+        val openUri = LocalUriHandler.current
         AlertDialog(
             onDismissRequest = { aboutOpen = false },
             title = { Text("About") },
@@ -469,7 +474,32 @@ fun HomeScreen(
                     Text("File Manager", style = MaterialTheme.typography.titleMedium)
                     Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Open source · GNU General Public License v3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
+                    when (val u = update) {
+                        null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Checking for updates…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        is UpdateCheck.UpToDate ->
+                            Text("Up to date — ${u.latest} is the latest release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        is UpdateCheck.Available -> Column {
+                            Text("Update available: ${u.latest}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Row {
+                                TextButton(onClick = { openUri.openUri(u.apkUrl ?: u.pageUrl) }) {
+                                    Text(if (u.apkUrl != null) "Download APK" else "Open release")
+                                }
+                                TextButton(onClick = { openUri.openUri(u.pageUrl) }) { Text("Release page") }
+                            }
+                        }
+                        is UpdateCheck.Failed ->
+                            Text("Could not check for updates: ${u.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = { openUri.openUri(UpdateChecker.REPO_URL) }) {
+                        Text("GitHub — source code & releases")
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text("Made by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(4.dp))
                     Text("Claude", style = MaterialTheme.typography.bodyLarge)
