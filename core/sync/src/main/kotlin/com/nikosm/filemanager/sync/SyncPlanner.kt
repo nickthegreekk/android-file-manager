@@ -76,17 +76,27 @@ class SyncPlanner(
                     else -> null
                 }
 
+                // Present locally, missing remotely. In UPLOAD mode local is the source of truth:
+                // a file that vanished remotely but still exists locally is uploaded again, never
+                // deleted locally. In DOWNLOAD mode the thing that vanished (remote) is the source,
+                // so the local copy is removed only with propagateDeletes and only when unchanged.
                 localEntry != null -> when {
                     mode == SyncMode.DOWNLOAD ->
                         if (propagateDeletes && !localChanged) SyncAction.DeleteLocal(path) else null
+                    mode == SyncMode.UPLOAD -> SyncAction.Upload(path)
                     indexEntry == null || localChanged -> SyncAction.Upload(path)
                     propagateDeletes -> SyncAction.DeleteLocal(path)
                     else -> null
                 }
 
+                // Present remotely, missing locally: the mirror image. In DOWNLOAD mode the remote
+                // is authoritative, so it is downloaded again; in UPLOAD mode a locally deleted
+                // file deletes the remote copy only with propagateDeletes and only when the remote
+                // is unchanged since the last sync.
                 remoteEntry != null -> when {
                     mode == SyncMode.UPLOAD ->
                         if (propagateDeletes && !remoteChanged) SyncAction.DeleteRemote(path) else null
+                    mode == SyncMode.DOWNLOAD -> SyncAction.Download(path)
                     indexEntry == null || remoteChanged -> SyncAction.Download(path)
                     propagateDeletes -> SyncAction.DeleteRemote(path)
                     else -> null

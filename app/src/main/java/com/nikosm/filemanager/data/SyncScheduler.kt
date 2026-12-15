@@ -8,6 +8,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.nikosm.filemanager.syncwork.SyncWorker
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** Enqueues / cancels the periodic sync work for a pair. */
@@ -48,4 +51,15 @@ object SyncStatus {
 
     fun read(context: Context, pairId: String): String? =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(pairId, null)
+}
+
+/**
+ * One run per pair at a time: "Sync now" on the pair screen and a scheduled [SyncWorker] run take
+ * the same lock, so the two never touch the same folders or the SQLite index concurrently.
+ */
+object SyncGate {
+    private val locks = ConcurrentHashMap<String, Mutex>()
+
+    suspend fun <T> withPair(pairId: String, block: suspend () -> T): T =
+        locks.getOrPut(pairId) { Mutex() }.withLock { block() }
 }

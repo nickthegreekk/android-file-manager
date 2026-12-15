@@ -997,3 +997,60 @@ removed). Remaining: sync section + settings, workspace tab naming, copy conflic
 The user keeps release APKs in `/mnt/SSD1TB/Android_File_Manager/Releases/` — stage new builds
 there (`Releases/FileManager-X.Y.Z-release.apk`), keep the old versions there, and don't leave a
 second copy in the project root.
+
+## 2026-12-15 — Gemini bug report triage and fixes (debug b81, still 1.0.7)
+
+Report items and what was done (all verified by code reading; core tests extended 50 → 58):
+
+1. **One-way sync deleted on the authoritative side** (SyncPlanner): confirmed. UPLOAD + local
+   present/remote missing now Uploads (restores the remote copy); DOWNLOAD + remote present/local
+   missing now Downloads. Propagate-deletes still works in its direction (UPLOAD: remote present,
+   local missing, remote unchanged → DeleteRemote; DOWNLOAD mirror). 4 new planner tests.
+2. **Share/Open-with crash on removable volumes**: added `<root-path name="root" path="." />` to
+   file_paths.xml (volume paths under /storage/<uuid> are now inside a configured root).
+3. **onNewIntent dropped later shares & recreate() tore down playback**: MainActivity no longer
+   calls recreate(); it keeps a `mutableStateOf<LaunchRequest?>` (token, shortcut extras, incoming)
+   updated in onCreate/onNewIntent; FileManagerApp effects keyed on `launchToken` with
+   rememberSaveable handled-token (Long.MIN_VALUE init; onCreate token = intent hashCode, onNewIntent
+   = incrementing 1L shl 40 + n). Verified: two ACTION_SENDs in a row → test-image (2).png, then
+   test-image (3).png.
+4. **SyncExecutor**: `.part` resume now requires a hidden sidecar `.<name>.part.meta` containing
+   "<size>:<mtime>" of the source; mismatch/absent → part deleted and full copy (no stitching after
+   source edits). isPartial filters .part.meta too. setMtime after rename is runCatching (best
+   effort) so the index row is still written when a server refuses it. 3 new executor tests.
+5. **Concurrency**: new `SyncGate` (per-pair Mutex, SyncScheduler.kt) used by SyncWorker and the
+   PairScreen "Sync now" (which now runs on an app-wide syncScope, not rememberCoroutineScope, and
+   opens its own remote Fs via FsFactory.open + closes it); AppStore.deleteStorage also deletes the
+   storage's sync_pair rows and cancels their SyncScheduler work. NOTE: FsSessions still shares one
+   connection per storage for browse/stream/thumbnail/search — a reset on error can still disturb
+   concurrent streams (not fully addressed).
+6. **PdfViewerScreen**: onDispose closes the PdfRenderer under synchronized(renderer) (same lock as
+   PdfPage rendering); temp copy deleted on cancel/failure.
+7. **AppStore/Thumbs**: one SQLite Helper and one EncryptedSharedPreferences per process (companion
+   singletons); Thumbs reads small images (≤16 MB) once into memory (decodeImageBytes) instead of
+   three stream opens; prune() deletes thumbs > 30 days or beyond 100 MB (throttled 60 s).
+8. **Path/name validation**: `isValidEntryName` (Format.kt: non-empty, not "."/"..", no / or \)
+   used by browser rename, new-folder enable, media rename; Incoming displayName replaces both
+   separators/NUL and rejects "."/".."; AddPairScreen validates local folder (relative, no leading /,
+   no \, not root) and remote path (FsPath.of succeeds) with inline errors; ArchiveScreen uses
+   uniqueExtractName so extraction of an empty-stem archive or onto existing names never resolves to
+   the parent or overwrites.
+9. **TextEditorScreen**: verticalScroll + imePadding; failed save deletes <name>.part (NonCancellable);
+   Back with unsaved edits asks "Discard changes?" (BackHandler + arrow button).
+10. **FileCopier**: if dstFs.list(destDir) fails, names are probed with stat() (pathExists) instead of
+    assuming empty; HomeScreen pasteInto says "A transfer is already running…" when busy.
+11. **LocalFs.list**: entries whose attributes cannot be read (dangling symlink / vanished) are
+    skipped via mapNotNull instead of failing the listing (new LocalFs test).
+12. **SmbFs.openRead**: handle closed when skip-to-offset throws.
+Lows: BrowserScreen rootLabel via storageLabel (volumes show their label); "Open with" hidden in the
+selection More menu for folders; MediaScreen shares across storages in one chooser
+(launchShareItems) and rescans MediaStore after local rename/delete/trash; AppsScreen refuses
+backup without All-files access; InstallerScreen starts with event=null (no stale InstallBus flash),
+tracks granted access on resume with a "Grant all files access" button when fs is null, and
+installPrepared deletes cacheDir/install after commit; RemoteDocumentsProvider local modes
+w/r/wa/wt/rw/rwt handled and FsProxyFileCallback maps failures to ErrnoException (ENOENT/EACCES/EIO);
+HomeScreen MediaTile spacer uses height; PlayerScreen keepScreenOn = video && playing.
+
+Tests: 58 core tests green (4 planner, 3 executor, 1 LocalFs added). Debug b81 installed on test
+Redmi; double ACTION_SEND verified; hello.txt opens in editor; no logcat crashes. Release APK not
+rebuilt for this round.

@@ -208,7 +208,13 @@ class SyncExecutor(
         listener: SyncListener,
     ): Long = withContext(Dispatchers.IO) {
         toPath.parent?.let { to.createDirectory(it) }
-        val partPath = (toPath.parent ?: FsPath.Root).child(toPath.name + PART_SUFFIX)
+        val parent = toPath.parent ?: FsPath.Root
+        val partPath = parent.child(toPath.name + PART_SUFFIX)
+        // The journal's identity: a hidden sidecar recording which source version the .part is a
+        // prefix of. Without a matching marker the leftover is ignored (and deleted): resuming a
+        // .part after the source was edited would stitch the old head to the new tail.
+        val metaPath = parent.child("." + toPath.name + PART_META_SUFFIX)
+        val sourceKey = "$size:$mtimeMillis"
 
         var offset = 0L
         val leftover = try {
@@ -216,13 +222,34 @@ class SyncExecutor(
         } catch (e: FsException.NotFound) {
             null
         }
-        if (leftover != null) {
-            if (leftover.size <= size) {
-                offset = leftover.size
+        val recordedKey = try {
+            if (to.stat(metaPath).size in 1..128) {
+                to.openRead(metaPath).use { input ->
+                    val bytes = ByteArray(128)
+                    var n = 0
+                    while (n < bytes.size) {
+                        val r = input.read(bytes, n, bytes.size - n)
+                        if (r <= 0) break
+                        n += r
+                    }
+                    String(bytes, 0, n, Charsets.UTF_8).trim()
+                }
             } else {
-                // A longer .part belongs to an older, bigger version of the file: useless as a head start.
-                to.delete(partPath)
+                null
             }
+        } catch (e: FsException.NotFound) {
+            null
+        }
+        if (leftover != null && leftover.size <= size && recordedKey == sourceKey) {
+            offset = leftover.size
+        } else {
+            if (leftover != null) runCatching { to.delete(partPath) }
+            runCatching { to.delete(metaPath) }
+        }
+        // Record the source identity before writing anything, so a crash mid-transfer leaves a
+        // resumable .part with its marker.
+        runCatching {
+            to.openWrite(metaPath, WriteMode.Truncate).use { it.write(sourceKey.toByteArray(Charsets.UTF_8)) }
         }
 
         var copied = 0L
@@ -243,7 +270,11 @@ class SyncExecutor(
         }
 
         to.rename(partPath, toPath, replace = true)
-        to.setMtime(toPath, mtimeMillis)
+        runCatching { to.delete(metaPath) }
+        // The file is committed once renamed. A server that refuses setMtime (or a FUSE mount
+        // without utimens) must not turn a successful transfer into a failure: snapshot() records
+        // what the target really reports, so the next run still converges.
+        runCatching { to.setMtime(toPath, mtimeMillis) }
         copied
     }
 
@@ -269,7 +300,8 @@ class SyncExecutor(
 
     private fun FsStat.toEntry(relative: FsPath) = SyncEntry(relative, size, mtimeMillis, fileId)
 
-    private fun isPartial(stat: FsStat): Boolean = stat.path.name.endsWith(PART_SUFFIX)
+    private fun isPartial(stat: FsStat): Boolean =
+        stat.path.name.endsWith(PART_SUFFIX) || stat.path.name.endsWith(PART_META_SUFFIX)
 
     private fun conflictCopyOf(path: FsPath, stamp: Long): FsPath {
         val name = path.name
@@ -285,5 +317,6 @@ class SyncExecutor(
     companion object {
         const val DEFAULT_CHUNK_SIZE: Int = 64 * 1024
         const val PART_SUFFIX: String = ".part"
+        const val PART_META_SUFFIX: String = ".part.meta"
     }
 }

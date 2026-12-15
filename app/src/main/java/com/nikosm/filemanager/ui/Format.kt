@@ -62,3 +62,13 @@ fun fileIcon(name: String, isDirectory: Boolean): ImageVector = when {
         else -> Icons.Filled.InsertDriveFile
     }
 }
+
+/**
+ * A single path segment the user typed (rename, new folder, local pair folder): not empty, not
+ * "." or "..", and no path separator — FsPath.resolve splits on both '/' and '\', so a name
+ * containing either would point at another folder instead of an entry in the current one.
+ */
+fun isValidEntryName(name: String): Boolean {
+    val n = name.trim()
+    return n.isNotEmpty() && n != "." && n != ".." && '/' !in n && '\\' !in n
+}

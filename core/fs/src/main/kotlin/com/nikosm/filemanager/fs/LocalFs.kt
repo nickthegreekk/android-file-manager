@@ -60,11 +60,15 @@ class LocalFs(private val root: Path) : Fs {
 
     override suspend fun list(path: FsPath): List<FsStat> = io(path) {
         Files.newDirectoryStream(path(path)).use { stream ->
-            stream.map { child ->
-                stat(
-                    path.child(child.fileName.toString()),
-                    Files.readAttributes(child, BasicFileAttributes::class.java),
-                )
+            stream.mapNotNull { child ->
+                val attrs = try {
+                    Files.readAttributes(child, BasicFileAttributes::class.java)
+                } catch (e: java.io.IOException) {
+                    // A dangling symlink (or an entry that vanished meanwhile) must not fail the
+                    // whole listing: skip it.
+                    null
+                } ?: return@mapNotNull null
+                stat(path.child(child.fileName.toString()), attrs)
             }.sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
         }
     }

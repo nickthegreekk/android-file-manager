@@ -240,7 +240,8 @@ private suspend fun extractArchive(fs: Fs, path: FsPath, onProgress: (String) ->
     val parent = path.parent ?: FsPath.Root
 
     if (isSingleGz(name)) {
-        val target = parent.child(name.dropLast(3))
+        val stem = name.dropLast(3).ifEmpty { name.replace('.', '_') + "_out" }
+        val target = parent.child(uniqueExtractName(fs, parent, stem))
         val bytes = fs.openRead(path).use { raw ->
             GzipCompressorInputStream(BufferedInputStream(raw)).use { gz ->
                 fs.openWrite(target, WriteMode.Truncate).use { out -> copyStream(gz, out) }
@@ -254,7 +255,8 @@ private suspend fun extractArchive(fs: Fs, path: FsPath, onProgress: (String) ->
         lower.endsWith(".tgz") -> name.dropLast(4)
         else -> name.substringBeforeLast('.', name)
     }
-    val targetRoot = parent.child(baseName)
+    val safeBase = baseName.ifEmpty { name.replace('.', '_') + "_extracted" }
+    val targetRoot = parent.child(uniqueExtractName(fs, parent, safeBase))
     fs.createDirectory(targetRoot)
 
     var count = 0
@@ -307,4 +309,23 @@ private suspend fun extractArchive(fs: Fs, path: FsPath, onProgress: (String) ->
     }
     val skippedNote = if (skipped > 0) ", skipped $skipped unsafe entries" else ""
     return "Extracted $count file(s), ${formatBytes(bytes)} into ${targetRoot.name}/$skippedNote"
+}
+
+/** A name in [parent] that is not taken yet: extraction never overwrites an existing entry. */
+private suspend fun uniqueExtractName(fs: Fs, parent: FsPath, wanted: String): String {
+    val existing = try {
+        fs.list(parent).map { it.path.name }.toSet()
+    } catch (e: Exception) {
+        emptySet()
+    }
+    if (wanted !in existing) return wanted
+    val dot = wanted.lastIndexOf('.')
+    val base = if (dot > 0) wanted.substring(0, dot) else wanted
+    val ext = if (dot > 0) wanted.substring(dot) else ""
+    var i = 2
+    while (true) {
+        val candidate = "$base ($i)$ext"
+        if (candidate !in existing) return candidate
+        i++
+    }
 }

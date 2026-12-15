@@ -197,11 +197,17 @@ class SmbFs(
             null,
         )
         val stream = file.inputStream
-        var left = offset
-        while (left > 0) {
-            val skipped = stream.skip(left)
-            if (skipped <= 0) break
-            left -= skipped
+        try {
+            var left = offset
+            while (left > 0) {
+                val skipped = stream.skip(left)
+                if (skipped <= 0) break
+                left -= skipped
+            }
+        } catch (e: Exception) {
+            // Do not leak the SMB handle when positioning fails.
+            runCatching { file.close() }
+            throw e
         }
         ClosingInputStream(file, stream)
     }

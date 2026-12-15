@@ -20,6 +20,7 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
 import com.nikosm.filemanager.ui.mimeTypeOf
@@ -151,8 +152,10 @@ class RemoteDocumentsProvider : DocumentsProvider() {
         if (localRoot != null) {
             val file = File(localRoot, path.segments.joinToString("/"))
             val flags = when {
-                mode == "w" -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
-                mode.startsWith("wt") -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
+                mode == "r" -> ParcelFileDescriptor.MODE_READ_ONLY
+                mode.startsWith("w") || mode.startsWith("rw") ->
+                    ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or
+                        (if (mode.contains('t')) ParcelFileDescriptor.MODE_TRUNCATE else 0)
                 else -> ParcelFileDescriptor.MODE_READ_ONLY
             }
             return ParcelFileDescriptor.open(file, flags)
@@ -218,12 +221,25 @@ private class FsProxyFileCallback(private val fs: Fs, private val path: FsPath) 
     private var input: InputStream? = null
     private var position = -1L
 
-    override fun onGetSize(): Long {
-        if (size < 0) size = runBlocking { fs.stat(path).size }
-        return size
+    // ProxyFileDescriptorCallback callers expect ErrnoException, not raw Fs/IO exceptions.
+    private fun <T> errno(block: () -> T): T = try {
+        block()
+    } catch (e: android.system.ErrnoException) {
+        throw e
+    } catch (e: FsException.NotFound) {
+        throw android.system.ErrnoException("open", android.system.OsConstants.ENOENT)
+    } catch (e: FsException.AccessDenied) {
+        throw android.system.ErrnoException("open", android.system.OsConstants.EACCES)
+    } catch (e: Exception) {
+        throw android.system.ErrnoException("read", android.system.OsConstants.EIO)
     }
 
-    override fun onRead(offset: Long, length: Int, data: ByteArray): Int {
+    override fun onGetSize(): Long = errno {
+        if (size < 0) size = runBlocking { fs.stat(path).size }
+        size
+    }
+
+    override fun onRead(offset: Long, length: Int, data: ByteArray): Int = errno {
         var stream = input
         if (stream == null || offset != position) {
             runCatching { stream?.close() }
@@ -233,7 +249,7 @@ private class FsProxyFileCallback(private val fs: Fs, private val path: FsPath) 
         }
         val n = stream.read(data, 0, length)
         if (n > 0) position += n
-        return if (n < 0) 0 else n
+        if (n < 0) 0 else n
     }
 
     override fun onRelease() {

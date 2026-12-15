@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.SqliteSyncIndex
+import com.nikosm.filemanager.data.SyncGate
 import com.nikosm.filemanager.data.SyncStatus
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
@@ -34,18 +35,20 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
         return try {
             remote = FsFactory.open(applicationContext, storage, store.String(storage.id))
             val local = FsFactory.localFolder(applicationContext, pair.localFolder)
-            val report = SyncExecutor().run(
-                SyncPair(
-                    id = pair.id,
-                    local = local,
-                    localRoot = FsPath.Root,
-                    remote = remote,
-                    remoteRoot = FsPath.of(pair.remotePath),
-                    mode = pair.mode,
-                    propagateDeletes = pair.propagateDeletes,
-                ),
-                index,
-            )
+            val report = SyncGate.withPair(pair.id) {
+                SyncExecutor().run(
+                    SyncPair(
+                        id = pair.id,
+                        local = local,
+                        localRoot = FsPath.Root,
+                        remote = remote,
+                        remoteRoot = FsPath.of(pair.remotePath),
+                        mode = pair.mode,
+                        propagateDeletes = pair.propagateDeletes,
+                    ),
+                    index,
+                )
+            }
             val summary = "Scheduled run ${stamp()}: " +
                 if (report.isComplete) {
                     "ok — ${report.transferredFiles} file(s), ${report.transferredBytes} bytes" +

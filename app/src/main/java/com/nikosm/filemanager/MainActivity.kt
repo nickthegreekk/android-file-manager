@@ -9,16 +9,48 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.ui.FileManagerApp
+import com.nikosm.filemanager.ui.Incoming
 import com.nikosm.filemanager.ui.clearOpenWithCache
-import com.nikosm.filemanager.ui.incomingFrom
 import com.nikosm.filemanager.ui.clearShareCache
+import com.nikosm.filemanager.ui.incomingFrom
+
+/** What the current launch intent asked for: a launcher shortcut, or a shared/opened file. */
+private data class LaunchRequest(
+    val token: Long,
+    val shortcutStorage: String? = null,
+    val shortcutPath: String? = null,
+    val shortcutDir: Boolean = false,
+    val incoming: Incoming? = null,
+)
 
 class MainActivity : ComponentActivity() {
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    // Replaced (not recreated) on onNewIntent: a new share or shortcut updates this state so the
+    // Compose tree stays alive — playback, navigation state and unsaved editor text survive, and
+    // every new intent gets a fresh token instead of being swallowed by a "handled" flag.
+    private val launch = mutableStateOf<LaunchRequest?>(null)
+    private var nextToken = (1L shl 40) + 1
+
+    private fun requestOf(intent: Intent?, token: Long): LaunchRequest? {
+        if (intent == null) return null
+        val storage = intent.getStringExtra("shortcut_storage")
+        val path = intent.getStringExtra("shortcut_path")
+        val incoming = incomingFrom(intent)
+        if (storage == null && incoming == null) return null
+        return LaunchRequest(
+            token = token,
+            shortcutStorage = storage,
+            shortcutPath = path,
+            shortcutDir = intent.getBooleanExtra("shortcut_dir", false),
+            incoming = incoming,
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,15 +64,21 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val extras = intent
-        val shortcutStorage = extras?.getStringExtra("shortcut_storage")
-        val shortcutPath = extras?.getStringExtra("shortcut_path")
-        val shortcutDir = extras?.getBooleanExtra("shortcut_dir", false) ?: false
-        val incoming = incomingFrom(intent)
+        // The same intent replayed by a recreation keeps the same token (so it is not handled twice);
+        // onNewIntent gets a fresh one.
+        launch.value = requestOf(intent, intent.hashCode().toLong() and 0xFFFFFFFFL)
         setContent {
             // Debug builds: the development harnesses (SmbTestScreen, SyncTestScreen,
             // StreamTestScreen) open from the shell. Release: a stub that always returns false.
             if (!DevHarness(extras)) {
-                FileManagerApp(openStorage = shortcutStorage, openPath = shortcutPath, openAsFolder = shortcutDir, incoming = incoming)
+                val request = launch.value
+                FileManagerApp(
+                    openStorage = request?.shortcutStorage,
+                    openPath = request?.shortcutPath,
+                    openAsFolder = request?.shortcutDir ?: false,
+                    incoming = request?.incoming,
+                    launchToken = request?.token ?: 0L,
+                )
             }
         }
     }
@@ -48,6 +86,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        recreate()
+        launch.value = requestOf(intent, nextToken++)
     }
 }

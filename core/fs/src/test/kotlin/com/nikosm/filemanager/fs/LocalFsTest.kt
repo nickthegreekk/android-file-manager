@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.nio.file.Files
 
 class LocalFsTest {
 
@@ -153,5 +154,15 @@ class LocalFsTest {
 
         assertTrue(walk.isComplete)
         assertEquals(listOf("/a.txt", "/d/e/f.txt"), walk.files.map { it.path.toString() })
+    }
+
+    @Test
+    fun `a dangling symlink does not break the listing`(): Unit = runBlocking {
+        val root = tmp.newFolder().toPath()
+        val fs = LocalFs(root)
+        Files.write(root.resolve("real.txt"), "x".toByteArray())
+        Files.createSymbolicLink(root.resolve("broken"), root.resolve("does-not-exist"))
+
+        assertEquals(listOf("real.txt"), fs.list(FsPath.Root).map { it.path.name })
     }
 }

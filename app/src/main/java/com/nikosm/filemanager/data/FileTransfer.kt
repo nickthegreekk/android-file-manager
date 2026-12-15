@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
 import com.nikosm.filemanager.fs.listRecursive
@@ -120,10 +121,14 @@ object FileCopier {
                 val store = AppStore(app)
                 val dstFs = FsFactory.resolve(app, store, destStorageId)
                     ?: error("destination storage not available")
-                val existing = try {
+                // If the folder cannot be listed, never assume it is empty: names are then probed
+                // with stat() one by one so an existing file cannot be overwritten by accident.
+                val existing: MutableSet<String>? = try {
                     dstFs.list(destDir).map { it.path.name }.toMutableSet()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    mutableSetOf<String>()
+                    null
                 }
                 for (entry in entries) {
                     try {
@@ -146,8 +151,20 @@ object FileCopier {
                         } else {
                             c.total += top.size
                         }
-                        val dstName = uniqueName(entry.path.name, existing)
-                        existing.add(dstName)
+                        val dstName = if (existing != null) {
+                            uniqueName(entry.path.name, existing).also { existing.add(it) }
+                        } else {
+                            var candidate = entry.path.name
+                            var i = 2
+                            while (pathExists(dstFs, destDir.child(candidate))) {
+                                val dot = entry.path.name.lastIndexOf('.')
+                                val base = if (dot > 0) entry.path.name.substring(0, dot) else entry.path.name
+                                val ext = if (dot > 0) entry.path.name.substring(dot) else ""
+                                candidate = "$base ($i)$ext"
+                                i++
+                            }
+                            candidate
+                        }
                         current = entry.path.name
                         emit()
                         val dstPath = destDir.child(dstName)
@@ -216,6 +233,13 @@ private class CopyCounters {
     var done = 0L
     var files = 0
     var lastEmit = 0L
+}
+
+private suspend fun pathExists(fs: Fs, path: FsPath): Boolean = try {
+    fs.stat(path)
+    true
+} catch (e: FsException.NotFound) {
+    false
 }
 
 private fun uniqueName(name: String, existing: Set<String>): String {

@@ -19,6 +19,7 @@ import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
 
@@ -56,6 +57,7 @@ object Thumbs {
         val name = path.name
         if (!isImage(name) && !isVideo(name)) return null
         val app = context.applicationContext
+        prune(app)
         val file = cacheFile(app, storageId, path, size, mtimeMillis)
         memory.get(file.absolutePath)?.let { return it }
         return withContext(Dispatchers.IO) {
@@ -70,7 +72,7 @@ object Thumbs {
             }
             val fs = FsFactory.resolve(app, AppStore(app), storageId) ?: return@withContext null
             val bitmap = try {
-                if (isImage(name)) imageThumb(fs, path) else videoThumb(fs, path, size)
+                if (isImage(name)) imageThumb(fs, path, size) else videoThumb(fs, path, size)
             } catch (e: Exception) {
                 null
             } ?: return@withContext null
@@ -83,7 +85,13 @@ object Thumbs {
         }
     }
 
-    private suspend fun imageThumb(fs: Fs, path: FsPath): Bitmap? {
+    private suspend fun imageThumb(fs: Fs, path: FsPath, size: Long): Bitmap? {
+        // Small/medium images are read once and decoded from memory; big ones use three streamed
+        // passes (bounds, decode, EXIF) so the whole file never sits in RAM.
+        if (size in 1..16L * 1024 * 1024) {
+            val bytes = fs.openRead(path).use { it.readBytes() }
+            if (bytes.isNotEmpty() && bytes.size <= 16 * 1024 * 1024) return decodeImageBytes(bytes)
+        }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         fs.openRead(path).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -100,6 +108,45 @@ object Thumbs {
         }
         val rotated = applyExifOrientation(decoded, orientation)
         return scaleToMax(rotated, MAX)
+    }
+
+    private fun decodeImageBytes(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= MAX && bounds.outHeight / (sample * 2) >= MAX) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: return null
+        val orientation = try {
+            ExifInterface(ByteArrayInputStream(bytes))
+                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } catch (e: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        return scaleToMax(applyExifOrientation(decoded, orientation), MAX)
+    }
+
+    @Volatile
+    private var lastPrune = 0L
+
+    /** Keeps filesDir/thumbs bounded: files older than 30 days or beyond 100 MB are deleted. */
+    private fun prune(context: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastPrune < 60_000) return
+        lastPrune = now
+        runCatching {
+            val maxBytes = 100L * 1024 * 1024
+            val maxAge = 30L * 24 * 3600 * 1000
+            var total = 0L
+            cacheDir(context).walkTopDown().filter { it.isFile }
+                .sortedByDescending { it.lastModified() }
+                .forEach { f ->
+                    total += f.length()
+                    if (total > maxBytes || now - f.lastModified() > maxAge) f.delete()
+                }
+        }
     }
 
     private suspend fun videoThumb(fs: Fs, path: FsPath, size: Long): Bitmap? {

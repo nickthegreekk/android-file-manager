@@ -75,8 +75,14 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         try {
             tempFile = withContext(Dispatchers.IO) {
                 val out = File.createTempFile("view-", ".pdf", context.cacheDir)
-                fs.openRead(path).use { input -> out.outputStream().use { input.copyTo(it) } }
-                out
+                try {
+                    fs.openRead(path).use { input -> out.outputStream().use { input.copyTo(it) } }
+                    out
+                } catch (e: Exception) {
+                    // Cancelled or failed mid-copy: do not orphan the temp file in cacheDir.
+                    runCatching { out.delete() }
+                    throw e
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -105,7 +111,9 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 runCatching { pfd?.close() }
             }
             onDispose {
-                runCatching { r?.close() }
+                // PdfPage renders under synchronized(renderer); closing must take the same lock or
+                // the native renderer is closed under a running render.
+                if (r != null) synchronized(r) { runCatching { r.close() } } else runCatching { r?.close() }
                 runCatching { pfd?.close() }
                 renderer = null
                 file.delete()

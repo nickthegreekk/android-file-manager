@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.PairConfig
+import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncMode
 import java.util.UUID
 
@@ -53,6 +54,13 @@ fun AddPairScreen(onDone: () -> Unit) {
     var localFolder by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(SyncMode.TWO_WAY) }
     var propagate by remember { mutableStateOf(false) }
+    val trimmedLocal = localFolder.trim()
+    val trimmedRemote = remotePath.trim().trim('/')
+    val localPath = runCatching { FsPath.of(trimmedLocal) }.getOrNull()
+    val localValid = !trimmedLocal.startsWith("/") && '\\' !in trimmedLocal &&
+        localPath != null && !localPath.isRoot
+    val remoteParsed = runCatching { FsPath.of(trimmedRemote) }.getOrNull()
+    val remoteValid = remoteParsed != null
 
     Scaffold(
         topBar = {
@@ -96,6 +104,20 @@ fun AddPairScreen(onDone: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
+            if (trimmedLocal.isNotEmpty() && !localValid) {
+                Text(
+                    "Local folder must be relative (no leading /, no \\, no .. escaping the folder).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (trimmedRemote.isNotEmpty() && !remoteValid) {
+                Text(
+                    "Server folder must stay inside the storage (no .. climbing out).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Text("Direction", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(mode == SyncMode.UPLOAD, { mode = SyncMode.UPLOAD }, label = { Text("Upload") })
@@ -115,15 +137,15 @@ fun AddPairScreen(onDone: () -> Unit) {
                 }
             }
             Button(
-                enabled = name.isNotBlank() && storageId.isNotEmpty() && localFolder.isNotBlank(),
+                enabled = name.isNotBlank() && storageId.isNotEmpty() && localValid && remoteValid,
                 onClick = {
                     store.savePair(
                         PairConfig(
                             id = UUID.randomUUID().toString(),
                             name = name.trim(),
                             storageId = storageId,
-                            remotePath = remotePath.trim().trim('/'),
-                            localFolder = localFolder.trim(),
+                            remotePath = remoteParsed?.toString()?.removePrefix("/") ?: "",
+                            localFolder = localPath?.toString()?.removePrefix("/") ?: "",
                             mode = mode,
                             propagateDeletes = propagate,
                         ),

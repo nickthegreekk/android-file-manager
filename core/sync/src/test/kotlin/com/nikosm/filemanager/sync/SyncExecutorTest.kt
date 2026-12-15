@@ -152,8 +152,12 @@ class SyncExecutorTest {
         val payload = ByteArray(50_000) { (it % 251).toByte() }
         local.writeAllBytes(FsPath.of("big.bin"), payload)
 
-        // exactly what a run killed at 40% leaves behind
+        // exactly what a run killed at 40% leaves behind: the .part and its source-version marker
         remote.openWrite(FsPath.of("big.bin.part")).use { it.write(payload, 0, 20_000) }
+        val srcStat = local.stat(FsPath.of("big.bin"))
+        remote.openWrite(FsPath.of(".big.bin.part.meta")).use {
+            it.write("${srcStat.size}:${srcStat.mtimeMillis}".toByteArray())
+        }
 
         val counting = CountingFs(local)
         val report = executor.run(pair(counting, remote), InMemorySyncIndex())
@@ -165,6 +169,55 @@ class SyncExecutorTest {
         assertThrows(FsException.NotFound::class.java) {
             runBlocking { remote.stat(FsPath.of("big.bin.part")) }
         }
+    }
+
+    @Test
+    fun `a leftover part without its source marker is discarded, not resumed`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val payload = ByteArray(50_000) { (it % 251).toByte() }
+        local.writeAllBytes(FsPath.of("big.bin"), payload)
+        remote.openWrite(FsPath.of("big.bin.part")).use { it.write(payload, 0, 20_000) }
+
+        val counting = CountingFs(local)
+        val report = executor.run(pair(counting, remote), InMemorySyncIndex())
+
+        assertTrue(report.isComplete)
+        assertArrayEquals(payload, remote.readAllBytes(FsPath.of("big.bin")))
+        assertEquals(payload.size.toLong(), counting.bytesRead)
+    }
+
+    @Test
+    fun `a part made from an older source version is discarded, not stitched`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val payload = ByteArray(50_000) { (it % 251).toByte() }
+        local.writeAllBytes(FsPath.of("big.bin"), payload)
+        // the part is a prefix of some other version of the file (different marker)
+        remote.openWrite(FsPath.of("big.bin.part")).use { it.write(payload, 0, 20_000) }
+        remote.openWrite(FsPath.of(".big.bin.part.meta")).use { it.write("12345:1".toByteArray()) }
+
+        val counting = CountingFs(local)
+        val report = executor.run(pair(counting, remote), InMemorySyncIndex())
+
+        assertTrue(report.isComplete)
+        assertArrayEquals(payload, remote.readAllBytes(FsPath.of("big.bin")))
+        assertEquals(payload.size.toLong(), counting.bytesRead)
+    }
+
+    @Test
+    fun `a server that rejects setMtime after the rename still records the transfer`(): Unit = runBlocking {
+        val (local, realRemote) = newRoots()
+        val remote = object : Fs by realRemote {
+            override suspend fun setMtime(path: FsPath, mtimeMillis: Long) {
+                throw FsException.AccessDenied(path)
+            }
+        }
+        local.writeAllBytes(FsPath.of("a.txt"), "alpha".toByteArray())
+        val index = InMemorySyncIndex()
+
+        val first = executor.run(pair(local, remote), index)
+        assertTrue(first.isComplete)
+        assertEquals(1, first.transferredFiles)
+        assertEquals(1, index.entries().size)
     }
 
     @Test

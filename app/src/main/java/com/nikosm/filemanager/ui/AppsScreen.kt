@@ -62,6 +62,7 @@ import com.nikosm.filemanager.apps.backupApkPlus
 import com.nikosm.filemanager.apps.backupDir
 import com.nikosm.filemanager.apps.hasUsageAccess
 import com.nikosm.filemanager.apps.loadInstalledApps
+import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -121,6 +122,10 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
 
     fun startBackup(app: InstalledApp, plus: Boolean) {
         if (busy != null) return
+        if (!FsFactory.hasSharedAccess()) {
+            scope.launch { snack.showSnackbar("All files access is needed to write Download/AppBackups") }
+            return
+        }
         busy = app.packageName
         scope.launch {
             try {

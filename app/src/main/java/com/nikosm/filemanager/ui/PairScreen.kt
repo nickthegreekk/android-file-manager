@@ -44,6 +44,7 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.SqliteSyncIndex
 import com.nikosm.filemanager.data.SyncScheduler
+import com.nikosm.filemanager.data.SyncGate
 import com.nikosm.filemanager.data.SyncStatus
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.SyncAction
@@ -60,6 +61,11 @@ import java.util.Locale
 
 private val INTERVALS = listOf(15, 60, 360, 720, 1440)
 
+/** Manual sync runs here (main thread for UI state), independent of any screen's lifetime. */
+private val syncScope = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate,
+)
+
 private fun intervalLabel(minutes: Int): String = when {
     minutes < 60 -> "${minutes}m"
     minutes < 1440 -> "${minutes / 60}h"
@@ -73,7 +79,6 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
     val store = remember { AppStore(context) }
     var pair by remember(pairId) { mutableStateOf(store.pair(pairId)) }
     val storage = pair?.let { store.storage(it.storageId) }
-    val scope = rememberCoroutineScope()
 
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<String?>(null) }
@@ -152,24 +157,30 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                     notes = emptyList()
                     report = null
                     progress = "Starting…"
-                    scope.launch {
+                    // Runs on the app-wide sync scope, not the composition's: pressing Back must not
+                    // cancel a sync in flight. SyncGate serialises this with scheduled SyncWorker runs,
+                    // and the remote connection is a private one (not the browsing FsSessions entry).
+                    syncScope.launch {
                         try {
                             val summary = withContext(Dispatchers.IO) {
                                 val local = FsFactory.localFolder(context, current.localFolder)
-                                val remote = FsSessions.get(store, storage)
+                                var remote: com.nikosm.filemanager.fs.Fs? = null
                                 val index = SqliteSyncIndex(context, current.id)
                                 try {
+                                    val remoteFs = FsFactory.open(context, storage, store.String(storage.id))
+                                    remote = remoteFs
                                     val syncPair = SyncPair(
                                         id = current.id,
                                         local = local,
                                         localRoot = FsPath.Root,
-                                        remote = remote,
+                                        remote = remoteFs,
                                         remoteRoot = FsPath.of(current.remotePath),
                                         mode = current.mode,
                                         propagateDeletes = current.propagateDeletes,
                                     )
                                     var lastProgressAt = 0L
-                                    val result = SyncExecutor().run(syncPair, index, object : SyncListener {
+                                    val result = SyncGate.withPair(current.id) {
+                                      SyncExecutor().run(syncPair, index, object : SyncListener {
                                         override fun onAction(action: SyncAction) {
                                             progress = "Plan: $action"
                                         }
@@ -186,6 +197,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                                             notes = notes + "Conflict on ${path.name} — kept both, copy named ${keptAs.name}"
                                         }
                                     })
+                                    }
                                     buildString {
                                         append("Planned ${result.actions.size} action(s), transferred ${result.transferredFiles} file(s), ${formatBytes(result.transferredBytes)}")
                                         append("\nConflicts ${result.conflicts.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
@@ -194,6 +206,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit) {
                                     }
                                 } finally {
                                     index.close()
+                                    FsFactory.close(remote)
                                 }
                             }
                             report = summary

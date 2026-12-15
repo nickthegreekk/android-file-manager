@@ -355,13 +355,13 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     PlayerView(it).apply {
                         // Video draws its own gesture-aware controls; audio keeps the native controller.
                         useController = !video
-                        keepScreenOn = true
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
                 update = {
                     it.player = controller
                     it.useController = !video
+                    it.keepScreenOn = video && playing
                     it.resizeMode = if (fillScreen) {
                         AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     } else {

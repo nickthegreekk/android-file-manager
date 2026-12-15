@@ -139,6 +139,10 @@ fun HomeScreen(
 
     fun pasteInto(storageId: String) {
         if (FileClipboard.items.isEmpty()) return
+        if (FileCopier.busy) {
+            scope.launch { snack.showSnackbar("A transfer is already running — wait for it or cancel it") }
+            return
+        }
         FileCopier.start(context, FileClipboard.items.toList(), storageId, FsPath.Root, move = FileClipboard.cut)
     }
 
@@ -556,7 +560,7 @@ private fun MediaTile(kind: MediaKind, stats: Pair<Int, Long>?, onClick: () -> U
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.height(4.dp))
             Text(kind.label, style = MaterialTheme.typography.titleSmall)
             Text(
                 stats?.let { "${it.first} · ${formatBytes(it.second)}" } ?: "…",

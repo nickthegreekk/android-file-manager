@@ -65,18 +65,25 @@ import kotlinx.coroutines.withContext
 fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val fs = remember(storageId) { FsFactory.resolve(context, AppStore(context), storageId) }
     var info by remember { mutableStateOf<ApkFileInfo?>(null) }
+    var granted by remember { mutableStateOf(FsFactory.hasSharedAccess()) }
+    val fs = remember(storageId, granted) { FsFactory.resolve(context, AppStore(context), storageId) }
     var prepareError by remember { mutableStateOf<String?>(null) }
     var preparing by remember { mutableStateOf(true) }
     var installing by remember { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(canInstallPackages(context)) }
-    val event by InstallBus.events.collectAsState()
+    // Start from null: the bus may still hold the previous install's result, which must not flash
+    // on the first frame of a new install screen.
+    var event by remember { mutableStateOf<InstallEvent?>(null) }
+    LaunchedEffect(Unit) { InstallBus.events.collect { event = it } }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) allowed = canInstallPackages(context)
+            if (e == Lifecycle.Event.ON_RESUME) {
+                allowed = canInstallPackages(context)
+                granted = FsFactory.hasSharedAccess()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -121,7 +128,19 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Text("Reading ${path.name}…")
                 }
-                prepareError != null -> Text("Cannot read this file: $prepareError")
+                prepareError != null -> Column {
+                    Text("Cannot read this file: $prepareError")
+                    if (fs == null && storageId == LOCAL_STORAGE_ID && !granted) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Reading files from shared storage needs All files access.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { FsFactory.openAllFilesSettings(context) }) { Text("Grant all files access") }
+                    }
+                }
                 current != null -> {
                     Text(
                         current.label,

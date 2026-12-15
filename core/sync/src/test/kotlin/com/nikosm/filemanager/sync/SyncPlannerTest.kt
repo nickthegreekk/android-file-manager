@@ -87,6 +87,40 @@ class SyncPlannerTest {
     }
 
     @Test
+    fun `upload mode with propagateDeletes re-uploads instead of deleting the local file`() {
+        val planner = SyncPlanner(SyncMode.UPLOAD, propagateDeletes = true)
+        assertEquals(
+            listOf(SyncAction.Upload(FsPath.of("a.txt"))),
+            planner.plan(listOf(e("a.txt")), emptyList(), listOf(ix("a.txt"))),
+        )
+    }
+
+    @Test
+    fun `download mode with propagateDeletes re-downloads instead of deleting the remote file`() {
+        val planner = SyncPlanner(SyncMode.DOWNLOAD, propagateDeletes = true)
+        assertEquals(
+            listOf(SyncAction.Download(FsPath.of("a.txt"))),
+            planner.plan(emptyList(), listOf(e("a.txt")), listOf(ix("a.txt"))),
+        )
+    }
+
+    @Test
+    fun `upload mode still propagates a local delete to the remote`() {
+        val planner = SyncPlanner(SyncMode.UPLOAD, propagateDeletes = true)
+        val actions = planner.plan(emptyList(), listOf(e("a.txt")), listOf(ix("a.txt")))
+        assertEquals(listOf(SyncAction.DeleteRemote(FsPath.of("a.txt"))), actions)
+    }
+
+    @Test
+    fun `download mode still propagates a remote delete to the local side`() {
+        val planner = SyncPlanner(SyncMode.DOWNLOAD, propagateDeletes = true)
+        assertEquals(
+            listOf(SyncAction.DeleteLocal(FsPath.of("a.txt"))),
+            planner.plan(listOf(e("a.txt")), emptyList(), listOf(ix("a.txt"))),
+        )
+    }
+
+    @Test
     fun `a file that existed only in the index is dropped silently`() {
         assertTrue(twoWay().plan(emptyList(), emptyList(), listOf(ix("gone.txt"))).isEmpty())
     }

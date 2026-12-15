@@ -3,6 +3,8 @@
     <cache-path name="openwith" path="openwith/" />
     <cache-path name="share" path="share/" />
     <external-path name="external" path="." />
+    <!-- Removable volumes (SD card / USB OTG) live under /storage/<uuid>, outside external-path. -->
+    <root-path name="root" path="." />
     <external-files-path name="appfiles" path="." />
     <files-path name="files" path="." />
 </paths>

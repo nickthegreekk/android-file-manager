@@ -2,6 +2,7 @@
 
 package com.nikosm.filemanager.ui
 
+import android.media.MediaScannerConnection
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -187,16 +188,20 @@ fun MediaScreen(
     }
 
     fun shareItems(chosen: List<MediaItem>) {
-        val groups = chosen.groupBy { it.storageId }
         scope.launch {
-            for ((storageId, group) in groups) {
-                // One share at a time across storages: the first sheet is the one the user sees.
-                launchShare(context, storageId, group.map { it.path }).onFailure { e ->
-                    snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
-                }
-                return@launch
+            launchShareItems(context, chosen.map { it.storageId to it.path }).onFailure { e ->
+                snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
             }
         }
+    }
+
+    // MediaStore keeps stale rows after local renames/deletes/trashes until a rescan.
+    fun rescanLocal(storageId: String, paths: List<FsPath>) {
+        val root = FsFactory.localRootFor(context, storageId) ?: return
+        val files = paths.mapNotNull { p ->
+            runCatching { java.io.File(root, p.segments.joinToString("/")).absolutePath }.getOrNull()
+        }
+        if (files.isNotEmpty()) MediaScannerConnection.scanFile(context, files.toTypedArray(), null, null)
     }
 
     fun openWithItem(item: MediaItem) {
@@ -229,6 +234,7 @@ fun MediaScreen(
                 }
             }
             reload++
+            for ((sid, group) in chosen.groupBy { it.storageId }) rescanLocal(sid, group.map { it.path })
             if (failures > 0) snack.showSnackbar("$failures of ${chosen.size} could not be deleted")
         }
     }
@@ -244,6 +250,7 @@ fun MediaScreen(
                     .onFailure { e -> failure = e }
             }
             reload++
+            for ((sid, group) in chosen.groupBy { it.storageId }) rescanLocal(sid, group.map { it.path })
             if (failure != null) {
                 snack.showSnackbar("Could not move to Trash: ${failure?.message ?: failure?.let { it::class.simpleName }}")
             } else if (moved > 0) {
@@ -454,7 +461,7 @@ fun MediaScreen(
             text = { OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 TextButton(
-                    enabled = newName.isNotBlank() && newName.trim() != item.name,
+                    enabled = isValidEntryName(newName) && newName.trim() != item.name,
                     onClick = {
                         val n = newName.trim()
                         renameItem = null
@@ -472,6 +479,7 @@ fun MediaScreen(
                                 e.message ?: e::class.simpleName ?: "failed"
                             }
                             reload++
+                            rescanLocal(item.storageId, listOfNotNull(item.path, item.path.parent?.child(n)))
                             if (failure != null) snack.showSnackbar("Could not rename: $failure")
                         }
                     },

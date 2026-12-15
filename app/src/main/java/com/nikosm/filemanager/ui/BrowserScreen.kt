@@ -153,7 +153,7 @@ fun BrowserScreen(
     val storage = remember(storageId) {
         if (storageId == FsFactory.STORAGE_LOCAL || storageId == FsFactory.STORAGE_APP_FILES) null else store.storage(storageId)
     }
-    val rootLabel = storage?.name ?: if (isSharedStorage) "Internal storage" else "App files"
+    val rootLabel = storageLabel(context, storageId)
     val fs: Fs? = remember(storageId, granted) { FsFactory.resolve(context, store, storageId) }
 
     var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
@@ -273,6 +273,10 @@ fun BrowserScreen(
 
     fun renameEntry(from: FsPath, newName: String) {
         val trimmed = newName.trim()
+        if (!isValidEntryName(trimmed)) {
+            scope.launch { snack.showSnackbar("Invalid name — cannot be empty, '.' or '..', or contain / or \\") }
+            return
+        }
         val parent = from.parent ?: return
         if (trimmed.isEmpty() || trimmed == from.name) return
         scope.launch {
@@ -425,13 +429,15 @@ fun BrowserScreen(
                             Box {
                                 IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, "More") }
                                 DropdownMenu(more, onDismissRequest = { more = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text("Open with") },
-                                        onClick = {
-                                            more = false
-                                            chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
-                                        },
-                                    )
+                                    if (chosen.any { !it.isDirectory }) {
+                                        DropdownMenuItem(
+                                            text = { Text("Open with") },
+                                            onClick = {
+                                                more = false
+                                                chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
                                         text = { Text("Add to home screen") },
                                         onClick = {
@@ -696,7 +702,7 @@ fun BrowserScreen(
             text = { OutlinedTextField(folderName, { folderName = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 TextButton(
-                    enabled = folderName.isNotBlank(),
+                    enabled = isValidEntryName(folderName),
                     onClick = {
                         val target = folderName.trim()
                         newFolderOpen = false

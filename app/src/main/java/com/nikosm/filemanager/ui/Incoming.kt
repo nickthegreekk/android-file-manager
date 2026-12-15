@@ -58,7 +58,10 @@ private fun displayName(context: Context, uri: Uri): String {
         null
     }
     val raw = fromQuery ?: uri.lastPathSegment?.substringAfterLast('/') ?: "shared_${System.currentTimeMillis()}"
-    return raw.replace('/', '_').ifEmpty { "shared_${System.currentTimeMillis()}" }
+    // A provider-supplied DISPLAY_NAME is untrusted: separators and "." / ".." would resolve to
+    // another folder once handed to FsPath.resolve (which splits on both '/' and '\').
+    val cleaned = raw.replace('/', '_').replace('\\', '_').replace("\u0000", "").trim()
+    return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") "shared_${System.currentTimeMillis()}" else cleaned
 }
 
 /**

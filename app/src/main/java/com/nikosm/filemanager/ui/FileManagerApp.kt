@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,7 @@ fun FileManagerApp(
     openPath: String? = null,
     openAsFolder: Boolean = false,
     incoming: Incoming? = null,
+    launchToken: Long = 0L,
 ) {
     val nav = rememberNavController()
     val context = LocalContext.current
@@ -104,11 +106,12 @@ fun FileManagerApp(
             nav.navigate("home") { launchSingleTop = true }
         }
     }
-    // A launcher shortcut carries the file to open in the launch intent.
-    var shortcutHandled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!shortcutHandled && openStorage != null && openPath != null) {
-            shortcutHandled = true
+    // A launcher shortcut carries the file to open in the launch intent. Each launch intent has
+    // its own token, so a later shortcut / share arriving through onNewIntent is handled again.
+    var shortcutHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
+    LaunchedEffect(launchToken) {
+        if (shortcutHandledToken != launchToken && openStorage != null && openPath != null) {
+            shortcutHandledToken = launchToken
             val p = try {
                 FsPath.of(openPath)
             } catch (e: Exception) {
@@ -133,10 +136,10 @@ fun FileManagerApp(
 
     // Files shared into the app are saved to the last folder (or Download on a fresh start);
     // an archive opened from another app is copied into app files and shown in the archive viewer.
-    var incomingHandled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (incoming != null && !incomingHandled) {
-            incomingHandled = true
+    var incomingHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
+    LaunchedEffect(launchToken) {
+        if (incoming != null && incomingHandledToken != launchToken) {
+            incomingHandledToken = launchToken
             if (incoming.archive) {
                 val path = copyIncomingArchive(context, incoming.uris.first())
                 if (path != null) {

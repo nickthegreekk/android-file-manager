@@ -18,14 +18,35 @@ class AppStore(context: Context) {
 
     private val app = context.applicationContext
     val appContext: Context get() = app
-    private val helper = Helper(app)
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        app,
-        "secrets",
-        MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    private val helper: Helper get() = sharedHelper(app)
+    private val prefs: SharedPreferences get() = sharedPrefs(app)
+
+    companion object {
+        // One SQLite helper and one Keystore-backed prefs per process. AppStore(context) is built
+        // in many places (thumbnails, copier, screens) and each new instance used to create another
+        // unclosed SQLiteOpenHelper and re-run the Keystore setup.
+        @Volatile
+        private var sharedHelperInstance: Helper? = null
+
+        @Volatile
+        private var sharedPrefsInstance: SharedPreferences? = null
+
+        private fun sharedHelper(app: Context): Helper =
+            sharedHelperInstance ?: synchronized(this) {
+                sharedHelperInstance ?: Helper(app).also { sharedHelperInstance = it }
+            }
+
+        private fun sharedPrefs(app: Context): SharedPreferences =
+            sharedPrefsInstance ?: synchronized(this) {
+                sharedPrefsInstance ?: EncryptedSharedPreferences.create(
+                    app,
+                    "secrets",
+                    MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                ).also { sharedPrefsInstance = it }
+            }
+    }
 
     fun storages(): List<Storage> =
         helper.readableDatabase.query("storage", null, null, null, null, null, "name COLLATE NOCASE").use { c ->
@@ -63,6 +84,12 @@ class AppStore(context: Context) {
     fun String(storageId: String): String = prefs.getString("pw_$storageId", "") ?: ""
 
     fun deleteStorage(id: String) {
+        // Sync pairs belong to the storage: remove them and their scheduled WorkManager jobs too,
+        // or the worker would keep waking up for a storage that no longer exists.
+        for (pair in pairs().filter { it.storageId == id }) {
+            SyncScheduler.cancel(app, pair.id)
+            deletePair(pair.id)
+        }
         helper.writableDatabase.delete("storage", "id = ?", arrayOf(id))
         helper.writableDatabase.delete("bookmark", "storage_id = ?", arrayOf(id))
         prefs.edit().remove("pw_$id").apply()

@@ -150,6 +150,8 @@ suspend fun installPrepared(context: Context, info: ApkFileInfo) = withContext(D
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session.commit(pi.intentSender)
+        // The session has its own copy of the APKs now; the staged cache files are not needed.
+        runCatching { File(context.cacheDir, "install").deleteRecursively() }
     } catch (e: Exception) {
         session.abandon()
         throw e

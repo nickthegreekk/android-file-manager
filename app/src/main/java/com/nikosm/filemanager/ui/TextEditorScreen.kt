@@ -2,12 +2,17 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +47,7 @@ import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,6 +72,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var size by remember { mutableLongStateOf(0L) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     val dirty = text != original
 
     LaunchedEffect(fs, path) {
@@ -98,12 +105,12 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     fun save() {
         val f = fs ?: return
         val content = text
+        val part = (path.parent ?: FsPath.Root).child(path.name + ".part")
         saving = true
         scope.launch {
             try {
                 val newSize = withContext(Dispatchers.IO) {
                     val bytes = content.toByteArray(Charsets.UTF_8)
-                    val part = (path.parent ?: FsPath.Root).child(path.name + ".part")
                     f.openWrite(part, WriteMode.Truncate).use { it.write(bytes) }
                     f.rename(part, path, replace = true)
                     bytes.size.toLong()
@@ -114,12 +121,17 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A failed save must not leave <name>.part behind next to the original.
+                withContext(NonCancellable) { runCatching { withContext(Dispatchers.IO) { f.delete(part) } } }
                 snack.showSnackbar("Could not save: ${e.message ?: e::class.simpleName}")
             } finally {
                 saving = false
             }
         }
     }
+
+    // Unsaved edits: Back asks before throwing them away.
+    BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
@@ -132,7 +144,11 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = {
+                    IconButton(onClick = { if (dirty) confirmDiscard = true else onBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
                 actions = {
                     TextButton(onClick = { save() }, enabled = dirty && !saving) {
                         Text(if (saving) "Saving…" else "Save")
@@ -158,9 +174,28 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
                 )
             }
         }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("Your edits to ${path.name} are not saved.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onBack()
+                }) { Text("Discard") }
+            },
+            dismissButton = { TextButton({ confirmDiscard = false }) { Text("Keep editing") } },
+        )
     }
 }
