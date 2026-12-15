@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.fs.FsPath
@@ -65,6 +66,8 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     var autoSync by remember { mutableStateOf(existing?.autoSync ?: false) }
     var intervalMinutes by remember { mutableStateOf(existing?.intervalMinutes ?: 720) }
     var conflictPolicy by remember { mutableStateOf(existing?.conflictPolicy ?: ConflictPolicy.KEEP_BOTH) }
+    // Which folder picker is open: 0 none, 1 server folder, 2 local folder.
+    var picker by remember { mutableStateOf(0) }
 
     val trimmedLocal = localFolder.trim()
     val trimmedRemote = remotePath.trim().trim('/')
@@ -106,19 +109,19 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                     Text("${s.name}  (${s.url})", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            OutlinedTextField(
-                remotePath, { remotePath = it },
-                label = { Text("Folder on the server") },
-                placeholder = { Text("e.g. filemanager-test, empty = root") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            FolderField(
+                label = "Folder on the server",
+                value = if (remotePath.isEmpty()) "" else "/$remotePath",
+                placeholder = "Tap to choose a folder on the server",
+                onClick = { if (storageId.isNotEmpty()) picker = 1 },
+                modifier = Modifier.padding(top = 8.dp),
             )
-            OutlinedTextField(
-                localFolder, { localFolder = it },
-                label = { Text("Local folder (under app files)") },
-                placeholder = { Text("e.g. sync") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            FolderField(
+                label = "Local folder (under app files)",
+                value = localFolder,
+                placeholder = "Tap to choose a folder on the phone",
+                onClick = { picker = 2 },
+                modifier = Modifier.padding(top = 8.dp),
             )
             if (trimmedLocal.isNotEmpty() && !localValid) {
                 Text(
@@ -208,5 +211,35 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 modifier = Modifier.padding(top = 16.dp),
             ) { Text(if (editId != null) "Save changes" else "Save pair") }
         }
+    }
+
+    val chosenStorage = storages.firstOrNull { it.id == storageId }
+    if (picker == 1 && chosenStorage != null) {
+        FolderPickerDialog(
+            title = "Server folder",
+            subtitle = "${chosenStorage.name} (${chosenStorage.url})",
+            open = { FsFactory.open(context, chosenStorage, store.String(chosenStorage.id)) },
+            start = runCatching { FsPath.of(remotePath.trim()) }.getOrNull() ?: FsPath.Root,
+            allowRoot = true,
+            onDismiss = { picker = 0 },
+            onPicked = { picked ->
+                remotePath = picked.toString().removePrefix("/")
+                picker = 0
+            },
+        )
+    }
+    if (picker == 2) {
+        FolderPickerDialog(
+            title = "Local folder",
+            subtitle = "Inside the app's folder on the phone (Android/data/.../files)",
+            open = { FsFactory.localRoot(context) },
+            start = runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root,
+            allowRoot = false,
+            onDismiss = { picker = 0 },
+            onPicked = { picked ->
+                localFolder = picked.toString().removePrefix("/")
+                picker = 0
+            },
+        )
     }
 }

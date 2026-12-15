@@ -1230,3 +1230,40 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   mtime slack and look like a one-sided change — set explicit mtimes in conflict tests.
 - Not done: conflict count/notifications for background (scheduled) runs beyond SyncStatus text and
   the Home subtitle; no per-file preview in the copy dialog (names + folder only).
+
+## 1.0.14 — visual folder picker for sync pair paths
+
+- New `ui/FolderPicker.kt`:
+  - `FolderPickerDialog(title, subtitle, open: suspend () -> Fs, start: FsPath, allowRoot,
+    onDismiss, onPicked)`: an AlertDialog that lists only the folders of the current directory
+    (`Fs.list` filtered by isDirectory, sorted by name), shows "/" + path, an Up button
+    (`Icons.Filled.KeyboardArrowUp`), a "New folder" inline row (name field + Create →
+    isValidEntryName + `createDirectory`, then steps into the new folder), a Retry for connect/list
+    errors, and "Use this folder" (disabled while loading, on error, or at root when !allowRoot).
+    The Fs from `open` is fetched once on Dispatchers.IO and closed on dispose via FsFactory.close.
+  - `FolderField(label, value, placeholder, onClick)`: a read-only OutlinedTextField with a
+    FolderOpen icon and an overlay Box(matchParentSize + clickable) so a tap anywhere opens the
+    picker (a read-only TextField would otherwise swallow the click).
+- `AddPairScreen`: the two free-text fields ("Folder on the server", "Local folder") became
+  FolderFields; state `picker` (0 none, 1 server, 2 local) selects the dialog at the end of the
+  screen. Server picker: `FsFactory.open(context, storage, store.<pw>(id))`, subtitle
+  "name (url)", start = current remotePath or root, allowRoot = true; picked path stored as
+  `toStr().removePrefix("/")` (root → "", shown as empty with placeholder in the field). Local
+  picker: `FsFactory.localRoot(context)` (Android/data/.../files), allowRoot = false (a pair needs a
+  subfolder), picked relative path stored in localFolder. Validation rules unchanged.
+- Verified on Redmi (debug b88) with a new "picktest" pair on NAS: dialog opens at share root
+  listing the real folders (.Trash-1000, filemanager-smoketest, filemanager-test, Files, lost+found,
+  MotoGP, Movies…); opening filemanager-test shows "No folders here."; New folder "picktest" created
+  it and stepped in, Up returned to /filemanager-test where picktest is listed; Use this folder on
+  /filemanager-test/picktest saved as remotePath "filemanager-test/picktest"; local picker listed
+  incoming/pairsync/sftpsync/sync-local under /, refused root (Use this folder did nothing), picked
+  sync-local; Save pair → Home "sync-local ⇄ NAS:/filemanager-test/picktest · two-way", DB row as
+  expected. Re-opened the editor: server picker starts at /filemanager-test/picktest and local
+  picker at /sync-local (prefilled start). Deleted the test pair and rmdir'd the remote picktest
+  folder; phone back to pairsync (15 min, two-way, KEEP_BOTH, scheduled) and sftpsync.
+- Gotcha: the FolderField's value/label did not appear in the uiautomator dump (placeholder-only
+  text fields are filtered/merged), so the picker's start path was used to verify the field value.
+  Also the harness's heredoc placeholder replace only applies where tok() is called — a tail built
+  with plain .replace('@@PW@@', …) left @@S@@ tokens in the file; fixed by re-replacing.
+- Release: Releases/FileManager-1.0.14-release.apk 10,111,107 B md5 9e29fcebdca2578616350135bd1d1c1d
+  (versionCode 16 / 1.0.14); 62 core tests still green (no core changes this round).
