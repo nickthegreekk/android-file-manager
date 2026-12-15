@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.data.SyncGate
 import com.nikosm.filemanager.data.SyncStatus
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.sync.ConflictResolution
 import com.nikosm.filemanager.sync.SyncAction
 import com.nikosm.filemanager.sync.SyncExecutor
 import com.nikosm.filemanager.sync.SyncListener
@@ -64,18 +66,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val INTERVALS = listOf(15, 60, 360, 720, 1440)
-
 /** Manual sync runs here (main thread for UI state), independent of any screen's lifetime. */
 private val syncScope = kotlinx.coroutines.CoroutineScope(
     kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate,
 )
-
-private fun intervalLabel(minutes: Int): String = when {
-    minutes < 60 -> "${minutes}m"
-    minutes < 1440 -> "${minutes / 60}h"
-    else -> "${minutes / 1440}d"
-}
 
 /** One sync pair: its settings, scheduling, a "Sync now" button, live progress and the last report. */
 @Composable
@@ -84,11 +78,15 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
     val store = remember { AppStore(context) }
     var pair by remember(pairId) { mutableStateOf(store.pair(pairId)) }
     val storage = pair?.let { store.storage(it.storageId) }
+    var conflicts by remember(pairId) { mutableStateOf(store.conflicts(pairId)) }
     // Coming back from the editor: reload the pair so the screen shows what was saved.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) pair = store.pair(pairId)
+            if (e == Lifecycle.Event.ON_RESUME) {
+                pair = store.pair(pairId)
+                conflicts = store.conflicts(pairId)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -104,6 +102,66 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
         store.savePair(updated)
         if (updated.autoSync) SyncScheduler.schedule(context, updated) else SyncScheduler.cancel(context, updated.id)
         pair = updated
+    }
+
+    // Applies the user's decision for one path the ASK policy left alone, then drops it from the list.
+    fun resolveConflict(pairCfg: com.nikosm.filemanager.data.PairConfig, pathText: String, resolution: ConflictResolution) {
+        running = true
+        progress = "Resolving ${pathText.substringAfterLast('/')}…"
+        syncScope.launch {
+            try {
+                val message = withContext(Dispatchers.IO) {
+                    val path = FsPath.of(pathText)
+                    val storageCfg = store.storage(pairCfg.storageId) ?: error("storage not found")
+                    var remote: com.nikosm.filemanager.fs.Fs? = null
+                    val index = SqliteSyncIndex(context, pairCfg.id)
+                    try {
+                        val remoteFs = FsFactory.open(context, storageCfg, store.String(storageCfg.id))
+                        remote = remoteFs
+                        val syncPair = SyncPair(
+                            id = pairCfg.id,
+                            local = FsFactory.localFolder(context, pairCfg.localFolder),
+                            localRoot = FsPath.Root,
+                            remote = remoteFs,
+                            remoteRoot = FsPath.of(pairCfg.remotePath),
+                            mode = pairCfg.mode,
+                            propagateDeletes = pairCfg.propagateDeletes,
+                            conflictPolicy = pairCfg.conflictPolicy,
+                        )
+                        var lastProgressAt = 0L
+                        SyncGate.withPair(pairCfg.id) {
+                            SyncExecutor().resolve(syncPair, path, resolution, index, object : SyncListener {
+                                override fun onProgress(p: FsPath, done: Long, total: Long) {
+                                    val now = System.currentTimeMillis()
+                                    if (done == total || now - lastProgressAt > 400) {
+                                        lastProgressAt = now
+                                        progress = "${p.name}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                    }
+                                }
+                            })
+                        }
+                        store.deleteConflict(pairCfg.id, path.toString())
+                        when (resolution) {
+                            ConflictResolution.KEEP_LOCAL -> "Resolved ${path.name}: kept the local copy, uploaded over the server copy"
+                            ConflictResolution.KEEP_REMOTE -> "Resolved ${path.name}: kept the server copy, downloaded over the local copy"
+                            ConflictResolution.KEEP_BOTH -> "Resolved ${path.name}: kept both versions, server copy renamed"
+                        }
+                    } finally {
+                        index.close()
+                        FsFactory.close(remote)
+                    }
+                }
+                notes = notes + message
+                conflicts = store.conflicts(pairId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notes = notes + "Could not resolve ${pathText.substringAfterLast('/')}: ${e.message ?: e::class.simpleName}"
+            } finally {
+                running = false
+                progress = null
+            }
+        }
     }
 
     Scaffold(
@@ -138,6 +196,12 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(
+                "On conflict: ${current.conflictPolicy.label()} · Schedule: " +
+                    if (current.autoSync) intervalText(current.intervalMinutes) else "manual only",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Switch(
@@ -148,23 +212,33 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 Column(Modifier.weight(1f)) {
                     Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Runs automatically on Wi-Fi (unmetered network) at the interval below.",
+                        "Runs in the background at the interval below (Wi-Fi only unless changed in Settings).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (current.autoSync) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    INTERVALS.forEach { minutes ->
-                        FilterChip(
-                            selected = current.intervalMinutes == minutes,
-                            onClick = { saveAndReschedule(current.copy(intervalMinutes = minutes)) },
-                            label = { Text(intervalLabel(minutes)) },
-                        )
+                IntervalSlider(
+                    minutes = current.intervalMinutes,
+                    onChange = { minutes -> saveAndReschedule(current.copy(intervalMinutes = minutes)) },
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (conflicts.isNotEmpty()) {
+                Text(
+                    "Waiting for your decision (${conflicts.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                conflicts.forEach { c ->
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Text(c.path.removePrefix("/"), style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_LOCAL) }) { Text("Keep local") }
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_REMOTE) }) { Text("Keep remote") }
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_BOTH) }) { Text("Keep both") }
+                        }
                     }
                 }
             }
@@ -196,6 +270,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                         remoteRoot = FsPath.of(current.remotePath),
                                         mode = current.mode,
                                         propagateDeletes = current.propagateDeletes,
+                                        conflictPolicy = current.conflictPolicy,
                                     )
                                     var lastProgressAt = 0L
                                     val result = SyncGate.withPair(current.id) {
@@ -215,11 +290,23 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                         override fun onConflict(path: FsPath, keptAs: FsPath) {
                                             notes = notes + "Conflict on ${path.name} — kept both, copy named ${keptAs.name}"
                                         }
+
+                                        override fun onConflictPending(path: FsPath) {
+                                            notes = notes + "Conflict on ${path.name} — waiting for your decision"
+                                        }
+
+                                        override fun onConflictResolved(path: FsPath, localWon: Boolean) {
+                                            notes = notes + (
+                                                "Conflict on ${path.name} — kept the newer " +
+                                                    (if (localWon) "local" else "server") + " copy"
+                                                )
+                                        }
                                     })
                                     }
+                                    store.replaceConflicts(current.id, result.unresolved)
                                     buildString {
                                         append("Planned ${result.actions.size} action(s), transferred ${result.transferredFiles} file(s), ${formatBytes(result.transferredBytes)}")
-                                        append("\nConflicts ${result.conflicts.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
+                                        append("\nConflicts ${result.conflicts.size} · waiting ${result.unresolved.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
                                         result.failures.forEach { append("\nFAIL ${it.path}: ${it.error.message}") }
                                         append("\n" + if (result.isComplete) "Sync complete" else "Sync incomplete")
                                     }
@@ -229,6 +316,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                 }
                             }
                             report = summary
+                            conflicts = store.conflicts(pairId)
                             Log.i("SyncUI", summary)
                             val stamp = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
                             val line = "Manual run $stamp: " + summary.lineSequence().first()

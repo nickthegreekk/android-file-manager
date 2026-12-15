@@ -45,14 +45,18 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
                         remoteRoot = FsPath.of(pair.remotePath),
                         mode = pair.mode,
                         propagateDeletes = pair.propagateDeletes,
+                        conflictPolicy = pair.conflictPolicy,
                     ),
                     index,
                 )
             }
+            // Paths the ASK policy left alone are remembered so the pair screen can offer the choice.
+            store.replaceConflicts(pair.id, report.unresolved)
             val summary = "Scheduled run ${stamp()}: " +
                 if (report.isComplete) {
                     "ok — ${report.transferredFiles} file(s), ${report.transferredBytes} bytes" +
-                        (if (report.conflicts.isNotEmpty()) ", ${report.conflicts.size} conflict(s)" else "")
+                        (if (report.conflicts.isNotEmpty()) ", ${report.conflicts.size} conflict(s)" else "") +
+                        (if (report.unresolved.isNotEmpty()) ", ${report.unresolved.size} waiting for you" else "")
                 } else {
                     "incomplete — ${report.failures.size} failure(s)" + (report.aborted?.let { " ($it)" } ?: "")
                 }

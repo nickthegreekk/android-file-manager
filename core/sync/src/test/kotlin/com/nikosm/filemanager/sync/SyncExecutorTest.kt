@@ -272,6 +272,125 @@ class SyncExecutorTest {
         assertTrue(report.actions.isEmpty())
         assertEquals("alpha", String(remote.readAllBytes(FsPath.of("keep/a.txt"))))
     }
+
+    @Test
+    fun `ask policy leaves both versions alone and reports the conflict`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val index = InMemorySyncIndex()
+        local.writeAllBytes(FsPath.of("a.txt"), "base".toByteArray())
+        executor.run(pair(local, remote), index)
+
+        local.writeAllBytes(FsPath.of("a.txt"), "the local version".toByteArray())
+        remote.writeAllBytes(FsPath.of("a.txt"), "the server version!".toByteArray())
+        val ask = SyncPair("test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY, false, ConflictPolicy.ASK)
+
+        val report = executor.run(ask, index)
+
+        assertEquals(listOf(FsPath.of("a.txt")), report.unresolved)
+        assertTrue(report.conflicts.isEmpty())
+        assertEquals(0, report.transferredFiles)
+        assertEquals("the local version", String(local.readAllBytes(FsPath.of("a.txt"))))
+        assertEquals("the server version!", String(remote.readAllBytes(FsPath.of("a.txt"))))
+
+        // asking again changes nothing
+        val again = executor.run(ask, index)
+        assertEquals(listOf(FsPath.of("a.txt")), again.unresolved)
+
+        // the user picks the local copy: it overwrites the server copy and the pair converges
+        executor.resolve(ask, FsPath.of("a.txt"), ConflictResolution.KEEP_LOCAL, index)
+        assertEquals("the local version", String(remote.readAllBytes(FsPath.of("a.txt"))))
+        val after = executor.run(ask, index)
+        assertTrue("after a manual decision nothing is left, but planned ${after.actions}", after.actions.isEmpty())
+    }
+
+    @Test
+    fun `a manual keep remote and keep both settle the conflict`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val index = InMemorySyncIndex()
+        local.writeAllBytes(FsPath.of("a.txt"), "base".toByteArray())
+        executor.run(pair(local, remote), index)
+        val ask = SyncPair("test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY, false, ConflictPolicy.ASK)
+
+        local.writeAllBytes(FsPath.of("a.txt"), "local 2".toByteArray())
+        local.setMtime(FsPath.of("a.txt"), 1_700_000_100_000L)
+        remote.writeAllBytes(FsPath.of("a.txt"), "remote 2!".toByteArray())
+        remote.setMtime(FsPath.of("a.txt"), 1_700_000_200_000L)
+        assertEquals(listOf(FsPath.of("a.txt")), executor.run(ask, index).unresolved)
+        executor.resolve(ask, FsPath.of("a.txt"), ConflictResolution.KEEP_REMOTE, index)
+        assertEquals("remote 2!", String(local.readAllBytes(FsPath.of("a.txt"))))
+        assertTrue(executor.run(ask, index).actions.isEmpty())
+
+        local.writeAllBytes(FsPath.of("a.txt"), "local 3".toByteArray())
+        local.setMtime(FsPath.of("a.txt"), 1_700_000_300_000L)
+        remote.writeAllBytes(FsPath.of("a.txt"), "remote 3!".toByteArray())
+        remote.setMtime(FsPath.of("a.txt"), 1_700_000_400_000L)
+        assertEquals(listOf(FsPath.of("a.txt")), executor.run(ask, index).unresolved)
+        executor.resolve(ask, FsPath.of("a.txt"), ConflictResolution.KEEP_BOTH, index)
+
+        assertEquals("local 3", String(local.readAllBytes(FsPath.of("a.txt"))))
+        assertEquals("local 3", String(remote.readAllBytes(FsPath.of("a.txt"))))
+        val kept = remote.list(FsPath.Root).map { it.path.name }.single { it.contains("conflict") }
+        assertEquals("remote 3!", String(remote.readAllBytes(FsPath.of(kept))))
+        assertEquals("remote 3!", String(local.readAllBytes(FsPath.of(kept))))
+        assertTrue(executor.run(ask, index).actions.isEmpty())
+    }
+
+    @Test
+    fun `newer policy uploads a newer local edit over the server copy`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val index = InMemorySyncIndex()
+        local.writeAllBytes(FsPath.of("a.txt"), "base".toByteArray())
+        executor.run(pair(local, remote), index)
+        val newer = SyncPair("test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY, false, ConflictPolicy.NEWER)
+
+        local.writeAllBytes(FsPath.of("a.txt"), "local edit".toByteArray())
+        local.setMtime(FsPath.of("a.txt"), 1_700_000_100_000L)
+        remote.writeAllBytes(FsPath.of("a.txt"), "server edit!!".toByteArray())
+        remote.setMtime(FsPath.of("a.txt"), 1_700_000_000_000L)
+
+        val report = executor.run(newer, index)
+
+        assertTrue(report.isComplete)
+        assertEquals(1, report.transferredFiles)
+        assertEquals(listOf(FsPath.of("a.txt")), report.conflicts)
+        assertTrue(report.unresolved.isEmpty())
+        assertEquals("local edit", String(remote.readAllBytes(FsPath.of("a.txt"))))
+        assertTrue(executor.run(newer, index).actions.isEmpty())
+    }
+
+    @Test
+    fun `newer policy downloads a newer server edit, and keeps both on a tie`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        val index = InMemorySyncIndex()
+        local.writeAllBytes(FsPath.of("a.txt"), "base".toByteArray())
+        executor.run(pair(local, remote), index)
+        val newer = SyncPair("test", local, FsPath.Root, remote, FsPath.Root, SyncMode.TWO_WAY, false, ConflictPolicy.NEWER)
+
+        local.writeAllBytes(FsPath.of("a.txt"), "local edit".toByteArray())
+        local.setMtime(FsPath.of("a.txt"), 1_700_000_000_000L)
+        remote.writeAllBytes(FsPath.of("a.txt"), "server edit!!".toByteArray())
+        remote.setMtime(FsPath.of("a.txt"), 1_700_000_100_000L)
+
+        val report = executor.run(newer, index)
+        assertEquals(1, report.transferredFiles)
+        assertEquals(listOf(FsPath.of("a.txt")), report.conflicts)
+        assertEquals("server edit!!", String(local.readAllBytes(FsPath.of("a.txt"))))
+        assertTrue(executor.run(newer, index).actions.isEmpty())
+
+        // same timestamp, different content: nothing to choose by, so both are kept
+        local.writeAllBytes(FsPath.of("b.txt"), "base".toByteArray())
+        executor.run(newer, index)
+        local.writeAllBytes(FsPath.of("b.txt"), "local b".toByteArray())
+        local.setMtime(FsPath.of("b.txt"), 1_700_000_200_000L)
+        remote.writeAllBytes(FsPath.of("b.txt"), "server b!".toByteArray())
+        remote.setMtime(FsPath.of("b.txt"), 1_700_000_200_000L)
+
+        val tie = executor.run(newer, index)
+        assertEquals(2, tie.transferredFiles)
+        assertEquals(listOf(FsPath.of("b.txt")), tie.conflicts)
+        assertEquals("local b", String(local.readAllBytes(FsPath.of("b.txt"))))
+        assertTrue(remote.list(FsPath.Root).any { it.path.name.startsWith("b (conflict ") })
+    }
 }
 
 /** Counts what the engine actually read from the source side, to prove a resume was a resume. */

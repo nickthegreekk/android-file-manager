@@ -102,6 +102,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.ClipEntry
 import com.nikosm.filemanager.data.FileClipboard
+import com.nikosm.filemanager.data.CopyConflict
 import com.nikosm.filemanager.data.FileCopier
 import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.PinnedHostKeys
@@ -186,6 +187,7 @@ fun BrowserScreen(
     val clip = FileClipboard.items
     val copyState by FileCopier.state.collectAsState()
     val copyHidden by FileCopier.hidden.collectAsState()
+    var pasteClashes by remember { mutableStateOf<List<ClipEntry>?>(null) }
 
     // Selection never carries over to another folder or tab; the filter resets on a tab switch.
     LaunchedEffect(storageId, path) { selected = emptySet() }
@@ -456,13 +458,39 @@ fun BrowserScreen(
                             IconButton(
                                 enabled = copyState?.running != true,
                                 onClick = {
-                                    FileCopier.start(
-                                        context,
-                                        clip.toList(),
-                                        storageId,
-                                        path,
-                                        move = FileClipboard.cut,
-                                    )
+                                    val items = clip.toList()
+                                    val moving = FileClipboard.cut
+                                    val targetStorage = storageId
+                                    val targetDir = path
+                                    val destFs = fs
+                                    scope.launch {
+                                        // Ask before overwriting: a clash is a name already present in the target folder.
+                                        val clashes = withContext(Dispatchers.IO) {
+                                            items.filter { e ->
+                                                if (moving && e.storageId == targetStorage && e.path.parent == targetDir) {
+                                                    false
+                                                } else if (destFs == null) {
+                                                    false
+                                                } else {
+                                                    try {
+                                                        destFs.stat(targetDir.child(e.path.name))
+                                                        true
+                                                    } catch (ex: CancellationException) {
+                                                        throw ex
+                                                    } catch (ex: FsException.NotFound) {
+                                                        false
+                                                    } catch (ex: Exception) {
+                                                        true
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (clashes.isEmpty()) {
+                                            FileCopier.start(context, items, targetStorage, targetDir, move = moving)
+                                        } else {
+                                            pasteClashes = clashes
+                                        }
+                                    }
                                 },
                             ) { Icon(Icons.Filled.ContentPaste, "Paste ${clip.size}") }
                         }
@@ -878,6 +906,52 @@ fun BrowserScreen(
                 ) { Text("Rename") }
             },
             dismissButton = { TextButton({ renameTarget = null }) { Text("Cancel") } },
+        )
+    }
+
+    pasteClashes?.let { clashes ->
+        val names = clashes.joinToString("\n") { "• ${it.path.name}" }
+        AlertDialog(
+            onDismissRequest = { pasteClashes = null },
+            title = { Text("Already exists") },
+            text = {
+                Column {
+                    Text(
+                        if (clashes.size == 1) "This item already exists in the folder:"
+                        else "These ${clashes.size} items already exist in the folder:",
+                    )
+                    Text(names, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+                    TextButton(
+                        onClick = {
+                            val items = clip.toList()
+                            pasteClashes = null
+                            FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.KEEP_BOTH)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Keep both (number the new copy)") }
+                    TextButton(
+                        onClick = {
+                            val items = clip.toList()
+                            pasteClashes = null
+                            FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.REPLACE)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Replace existing") }
+                    TextButton(
+                        onClick = {
+                            val items = clip.toList()
+                            pasteClashes = null
+                            FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.SKIP)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Skip existing") }
+                    TextButton(
+                        onClick = { pasteClashes = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Cancel") }
+                }
+            },
+            confirmButton = {},
         )
     }
 

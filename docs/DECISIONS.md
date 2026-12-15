@@ -1177,3 +1177,56 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   to defaults (System, dynamic on, wifi_only on, tab name Reset). No crashes.
 - Not done in this round: sync settings are global (Wi-Fi-only) rather than a per-pair default
   mode/interval; no custom colour picker beyond the 8 swatches.
+
+## 1.0.13 — sync conflict policy, schedule slider, copy/paste conflict dialog
+
+- **Sync conflict policy** (`core/sync`): `ConflictPolicy { NEWER, KEEP_BOTH, ASK }` on `SyncPair`
+  (default KEEP_BOTH, so existing pairs behave as before), stored per pair in `sync_pair.conflict_policy`
+  (AppStore DB v5; `PairConfig.conflictPolicy`, `PairsScreen`/`AddPairScreen` chips "Newer wins /
+  Keep both / Ask me" with a hint line). `SyncExecutor` Conflict branch now switches on the policy:
+  NEWER copies the side with the newer mtime over the other (near-tie within the 2 s planner slack →
+  keep both, since nothing distinguishes them), KEEP_BOTH is the old rename+copy-both path (now a local
+  `keepBoth()`), ASK changes nothing and reports `SyncReport.unresolved`. New listener callbacks
+  `onConflictPending(path)` and `onConflictResolved(path, localWon)`; `onConflict(path, keptAs)` still
+  means "kept both under that name". `SyncExecutor.resolve(pair, path, ConflictResolution, index,
+  listener)` applies a manual KEEP_LOCAL / KEEP_REMOTE / KEEP_BOTH (same `.part` transfer + index
+  snapshot rules) so the pair converges without another sync.
+- **Pending conflicts**: DB table `sync_conflict(pair_id, path, detected_at)` (PK pair+path),
+  `AppStore.conflicts(pairId)` / `replaceConflicts(pairId, paths: Collection<FsPath>)` /
+  `deleteConflict` / `deleteConflictsForPair` (also called from `deletePair`). Both PairScreen's manual
+  run and `SyncWorker` call `replaceConflicts(pair.id, report.unresolved)` after a run. PairScreen
+  shows "Waiting for your decision (N)" with each path (no leading "/") and Keep local / Keep remote /
+  Keep both TextButtons running `SyncExecutor.resolve` on `syncScope` under `SyncGate`; notes show the
+  result and the row is removed. Home pair card subtitle appends " · N waiting" when pending > 0.
+  ASK is a two-way-policy thing; UPLOAD/DOWNLOAD never plan conflicts.
+- **Schedule slider**: `ui/SyncUi.kt` with `INTERVAL_OPTIONS` (15, 30 m, 1, 2, 3, 4, 6, 8, 12, 18 h, 1 d),
+  `intervalText`, `IntervalSlider(minutes, onChange)` (discrete Material3 Slider; onChange fires on
+  drag end), `ConflictPolicy.label()/hint()`. Replaces the interval FilterChips in both AddPairScreen
+  and PairScreen. PairScreen summary line: "On conflict: … · Schedule: every N (or manual only)".
+  WorkManager scheduling unchanged (minutes, UNMETERED or CONNECTED per Prefs.syncWifiOnly).
+- **Copy/paste conflict dialog**: `FileCopier.start(..., onConflict: CopyConflict = KEEP_BOTH)` with
+  `CopyConflict { KEEP_BOTH, REPLACE, SKIP }`. Clash = name already in target (listing, or stat probe
+  when the folder could not be listed); SKIP leaves the entry and counts `conflictsSkipped` (reported
+  in the finished message; a move with skipped entries keeps the clipboard); REPLACE writes over the
+  same name (folder-over-folder tolerated in copyTree: createDirectory failure swallowed when the dst
+  exists). BrowserScreen Paste first stats each clip entry in the target folder on IO; if any exist it
+  opens the "Already exists" AlertDialog with the names and TextButtons Keep both (number the new
+  copy) / Replace existing / Skip existing / Cancel, then starts the copier with that choice.
+- Verified on Redmi (debug b86/b87, DB migrated v4→v5 keeping both pairs at KEEP_BOTH):
+  slider drag 15 min → 2 h saved & rescheduled (interval_minutes=120), editor chips saved ASK then
+  NEWER then restored to KEEP_BOTH and 15 min; ASK end-to-end against NAS:/filemanager-test with a
+  test file changed on both sides (local via adb + ziptie shell): Sync now → "waiting 1", files
+  untouched, Keep remote → local got remote content & note "Resolved … kept the server copy",
+  pending row removed; second conflict Keep both → server copy renamed "(conflict …)" and both sides
+  hold both files; NEWER with local newer → note "kept the newer local copy", server file overwritten,
+  1 conflict, converges next run. Copy dialog: Paste hello.txt in Download → "Already exists";
+  Keep both → hello (2).txt; Skip existing → "Copied 0 files (0 B) · 1 already existed, skipped";
+  Replace existing → "Copied 1 file (39 B)", hello.txt mtime updated. Test files & hello (2).txt
+  removed; pair left at 15 min / two-way / keep both / scheduled on. 62 core tests green
+  (4 new: ASK + manual resolves, manual keep remote & keep both, NEWER local/remote/tie).
+- Bug found while testing: `notes = notes + "a" + (if …) + " copy"` added three list elements to
+  `List<String>` (chained + on a List); fixed by parenthesising the string
+  concatenation. Gotcha: tests that edit both sides within the same millisecond fall inside the 2 s
+  mtime slack and look like a one-sided change — set explicit mtimes in conflict tests.
+- Not done: conflict count/notifications for background (scheduled) runs beyond SyncStatus text and
+  the Home subtitle; no per-file preview in the copy dialog (names + folder only).

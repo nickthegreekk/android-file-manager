@@ -1,6 +1,7 @@
 package com.nikosm.filemanager.data
 
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.sync.ConflictPolicy
 import com.nikosm.filemanager.sync.SyncMode
 
 enum class StorageKind { SMB, SFTP }
@@ -32,6 +33,13 @@ data class PairConfig(
     val propagateDeletes: Boolean,
     val autoSync: Boolean = false,
     val intervalMinutes: Int = 720,
+    val conflictPolicy: ConflictPolicy = ConflictPolicy.KEEP_BOTH,
+)
+
+/** A path whose versions changed on both sides and waits for the user's decision (policy ASK). */
+data class PendingConflict(
+    val path: String,
+    val detectedAt: Long,
 )
 
 /** A bookmarked folder (local or on a storage), shown on Home. */

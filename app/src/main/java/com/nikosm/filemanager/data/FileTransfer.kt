@@ -28,6 +28,16 @@ import kotlinx.coroutines.withContext
 /** A file or folder on some storage, as held on the clipboard. */
 data class ClipEntry(val storageId: String, val path: FsPath)
 
+/** What Paste does when a name already exists in the destination folder. */
+enum class CopyConflict {
+    /** Keep the existing file and give the new copy a " (2)" number. */
+    KEEP_BOTH,
+    /** Overwrite the existing file with the new copy. */
+    REPLACE,
+    /** Leave the existing file alone and do not copy that entry. */
+    SKIP,
+}
+
 /** In-memory clipboard shared by every browser tab (gone when the process dies). */
 object FileClipboard {
     val items = mutableStateListOf<ClipEntry>()
@@ -101,6 +111,7 @@ object FileCopier {
         destStorageId: String,
         destDir: FsPath,
         move: Boolean = false,
+        onConflict: CopyConflict = CopyConflict.KEEP_BOTH,
     ) {
         if (entries.isEmpty() || busy) return
         val app = context.applicationContext
@@ -113,6 +124,7 @@ object FileCopier {
             val c = CopyCounters()
             var current = ""
             var skipped = 0
+            var conflictsSkipped = 0
             fun emit() {
                 c.lastEmit = System.currentTimeMillis()
                 _state.value = CopyProgress(true, current, c.done, c.total, moved = move)
@@ -146,24 +158,44 @@ object FileCopier {
                             errors += "${entry.path.name}: cannot copy a folder into itself"
                             continue
                         }
+                        val srcName = entry.path.name
+                        // A clash is a name already present in the target folder. When the folder
+                        // could not be listed, each name is probed with stat() instead of guessed.
+                        val targetExists: Boolean = if (existing != null) {
+                            srcName in existing
+                        } else {
+                            pathExists(dstFs, destDir.child(srcName))
+                        }
+                        if (targetExists && onConflict == CopyConflict.SKIP) {
+                            conflictsSkipped++
+                            continue
+                        }
                         if (top.isDirectory) {
                             c.total += srcFs.listRecursive(entry.path).files.sumOf { it.size }
                         } else {
                             c.total += top.size
                         }
                         val dstName = if (existing != null) {
-                            uniqueName(entry.path.name, existing).also { existing.add(it) }
-                        } else {
-                            var candidate = entry.path.name
-                            var i = 2
-                            while (pathExists(dstFs, destDir.child(candidate))) {
-                                val dot = entry.path.name.lastIndexOf('.')
-                                val base = if (dot > 0) entry.path.name.substring(0, dot) else entry.path.name
-                                val ext = if (dot > 0) entry.path.name.substring(dot) else ""
-                                candidate = "$base ($i)$ext"
-                                i++
+                            if (targetExists && onConflict == CopyConflict.REPLACE) {
+                                srcName
+                            } else {
+                                uniqueName(srcName, existing).also { existing.add(it) }
                             }
-                            candidate
+                        } else {
+                            if (targetExists && onConflict == CopyConflict.REPLACE) {
+                                srcName
+                            } else {
+                                var candidate = srcName
+                                var i = 2
+                                while (pathExists(dstFs, destDir.child(candidate))) {
+                                    val dot = srcName.lastIndexOf('.')
+                                    val base = if (dot > 0) srcName.substring(0, dot) else srcName
+                                    val ext = if (dot > 0) srcName.substring(dot) else ""
+                                    candidate = "$base ($i)$ext"
+                                    i++
+                                }
+                                candidate
+                            }
                         }
                         current = entry.path.name
                         emit()
@@ -198,13 +230,15 @@ object FileCopier {
                     finished = when {
                         errors.isEmpty() && skipped == entries.size ->
                             "Nothing to move — already in this folder"
+                        errors.isEmpty() && conflictsSkipped > 0 ->
+                            "$verb ${c.files} file${if (c.files == 1) "" else "s"} (${formatBytes(c.done)}) · $conflictsSkipped already existed, skipped"
                         errors.isEmpty() ->
                             "$verb ${c.files} file${if (c.files == 1) "" else "s"} (${formatBytes(c.done)})"
                         else ->
                             "$verb ${c.files} file(s), ${errors.size} failed — ${errors.first()}"
                     },
                     failed = errors.isNotEmpty(),
-                    clearClip = move && errors.isEmpty() && skipped == 0,
+                    clearClip = move && errors.isEmpty() && skipped == 0 && conflictsSkipped == 0,
                 )
             } catch (e: CancellationException) {
                 _state.value = CopyProgress(
@@ -266,7 +300,15 @@ private suspend fun copyTree(
 ) {
     currentCoroutineContext().ensureActive()
     if (isDir) {
-        dstFs.createDirectory(dst)
+        try {
+            dstFs.createDirectory(dst)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Replacing an existing folder: createDirectory may refuse, but the folder is there
+            // and the children are still copied into it.
+            if (!pathExists(dstFs, dst)) throw e
+        }
         for (child in srcFs.list(src)) {
             currentCoroutineContext().ensureActive()
             copyTree(srcFs, child.path, dstFs, dst.child(child.path.name), child.isDirectory, c, onName)

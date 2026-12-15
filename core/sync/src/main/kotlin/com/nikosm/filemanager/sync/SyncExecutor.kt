@@ -15,6 +15,12 @@ interface SyncListener {
     fun onAction(action: SyncAction) {}
     fun onProgress(path: FsPath, done: Long, total: Long) {}
     fun onConflict(path: FsPath, keptAs: FsPath) {}
+
+    /** Policy ASK: the path was left alone and waits for the user (see [ConflictResolution]). */
+    fun onConflictPending(path: FsPath) {}
+
+    /** Policy NEWER settled a conflict: the copy on the winning side was written over the other. */
+    fun onConflictResolved(path: FsPath, localWon: Boolean) {}
 }
 
 /**
@@ -28,6 +34,8 @@ data class SyncReport(
     val conflicts: List<FsPath>,
     val failures: List<Failure>,
     val aborted: String? = null,
+    /** Paths the ASK policy left untouched; the user decides (SyncExecutor.resolve). */
+    val unresolved: List<FsPath> = emptyList(),
 ) {
     data class Failure(val path: FsPath, val error: Throwable)
 
@@ -86,7 +94,53 @@ class SyncExecutor(
         var files = 0
         var bytes = 0L
         val conflicts = ArrayList<FsPath>()
+        val unresolved = ArrayList<FsPath>()
         val failures = ArrayList<SyncReport.Failure>()
+
+        /**
+         * Keeps both versions of [path]: the server's copy is renamed aside, the local version
+         * takes the canonical name on both sides, and the kept copy comes down too.
+         * Gives back the number of bytes copied.
+         */
+        suspend fun keepBoth(path: FsPath): Long {
+            val kept = conflictCopyOf(path, clock())
+            val remoteOriginal = path.under(pair.remoteRoot)
+            val remoteKept = kept.under(pair.remoteRoot)
+            val keptStat: FsStat = pair.remote.stat(remoteOriginal)
+
+            // 1. the server's version steps aside, under a name nobody else will pick
+            pair.remote.rename(remoteOriginal, remoteKept, replace = false)
+            // 2. the local version takes the canonical name on both sides
+            val localVersion = localStats[path]
+                ?: throw IllegalStateException("conflict on $path with no local entry")
+            var copied = transfer(
+                from = pair.local,
+                fromPath = path.under(pair.localRoot),
+                to = pair.remote,
+                toPath = remoteOriginal,
+                size = localVersion.size,
+                mtimeMillis = localVersion.mtimeMillis,
+                relative = path,
+                listener = listener,
+            )
+            // 3. and the kept copy comes down, so both sides hold both files
+            copied += transfer(
+                from = pair.remote,
+                fromPath = remoteKept,
+                to = pair.local,
+                toPath = kept.under(pair.localRoot),
+                size = keptStat.size,
+                mtimeMillis = keptStat.mtimeMillis,
+                relative = kept,
+                listener = listener,
+            )
+
+            index.upsert(snapshot(pair, path))
+            index.upsert(snapshot(pair, kept))
+            conflicts += path
+            listener.onConflict(path, kept)
+            return copied
+        }
 
         for (action in actions) {
             listener.onAction(action)
@@ -126,44 +180,59 @@ class SyncExecutor(
                         index.upsert(snapshot(pair, action.path))
                     }
 
-                    is SyncAction.Conflict -> {
-                        val kept = conflictCopyOf(action.path, clock())
-                        val remoteOriginal = action.path.under(pair.remoteRoot)
-                        val remoteKept = kept.under(pair.remoteRoot)
-                        val keptStat: FsStat = pair.remote.stat(remoteOriginal)
+                    is SyncAction.Conflict -> when (pair.conflictPolicy) {
+                        ConflictPolicy.ASK -> {
+                            // Change nothing: the files stay as they are until the user decides.
+                            unresolved += action.path
+                            listener.onConflictPending(action.path)
+                        }
 
-                        // 1. the server's version steps aside, under a name nobody else will pick
-                        pair.remote.rename(remoteOriginal, remoteKept, replace = false)
-                        // 2. the local version takes the canonical name on both sides
-                        val localVersion = localStats[action.path]
-                            ?: throw IllegalStateException("conflict on ${action.path} with no local entry")
-                        bytes += transfer(
-                            from = pair.local,
-                            fromPath = action.path.under(pair.localRoot),
-                            to = pair.remote,
-                            toPath = remoteOriginal,
-                            size = localVersion.size,
-                            mtimeMillis = localVersion.mtimeMillis,
-                            relative = action.path,
-                            listener = listener,
-                        )
-                        // 3. and the kept copy comes down, so both sides hold both files
-                        bytes += transfer(
-                            from = pair.remote,
-                            fromPath = remoteKept,
-                            to = pair.local,
-                            toPath = kept.under(pair.localRoot),
-                            size = keptStat.size,
-                            mtimeMillis = keptStat.mtimeMillis,
-                            relative = kept,
-                            listener = listener,
-                        )
+                        ConflictPolicy.KEEP_BOTH -> {
+                            bytes += keepBoth(action.path)
+                            files += 2
+                        }
 
-                        index.upsert(snapshot(pair, action.path))
-                        index.upsert(snapshot(pair, kept))
-                        conflicts += action.path
-                        listener.onConflict(action.path, kept)
-                        files += 2
+                        ConflictPolicy.NEWER -> {
+                            val localVersion = localStats[action.path]
+                                ?: throw IllegalStateException("conflict on ${action.path} with no local entry")
+                            val remoteVersion = remoteStats[action.path]
+                                ?: throw IllegalStateException("conflict on ${action.path} with no remote entry")
+                            val diff = localVersion.mtimeMillis - remoteVersion.mtimeMillis
+                            if (kotlin.math.abs(diff) <= SyncPlanner.DEFAULT_MTIME_SLACK_MILLIS) {
+                                // Same timestamp, different content: nothing to choose by, keep both.
+                                bytes += keepBoth(action.path)
+                                files += 2
+                            } else {
+                                val localWon = diff > 0
+                                if (localWon) {
+                                    bytes += transfer(
+                                        from = pair.local,
+                                        fromPath = action.path.under(pair.localRoot),
+                                        to = pair.remote,
+                                        toPath = action.path.under(pair.remoteRoot),
+                                        size = localVersion.size,
+                                        mtimeMillis = localVersion.mtimeMillis,
+                                        relative = action.path,
+                                        listener = listener,
+                                    )
+                                } else {
+                                    bytes += transfer(
+                                        from = pair.remote,
+                                        fromPath = action.path.under(pair.remoteRoot),
+                                        to = pair.local,
+                                        toPath = action.path.under(pair.localRoot),
+                                        size = remoteVersion.size,
+                                        mtimeMillis = remoteVersion.mtimeMillis,
+                                        relative = action.path,
+                                        listener = listener,
+                                    )
+                                }
+                                files++
+                                index.upsert(snapshot(pair, action.path))
+                                conflicts += action.path
+                                listener.onConflictResolved(action.path, localWon)
+                            }
+                        }
                     }
 
                     is SyncAction.Adopt -> {
@@ -189,7 +258,87 @@ class SyncExecutor(
             }
         }
 
-        return SyncReport(actions, files, bytes, conflicts, failures)
+        return SyncReport(actions, files, bytes, conflicts, failures, unresolved = unresolved)
+    }
+
+    /**
+     * Applies a manual decision for one path that an ASK run left for the user, and records both
+     * sides in [index]. KEEP_BOTH keeps the local version under the canonical name and the
+     * server's copy renamed aside. Gives back the number of bytes copied.
+     */
+    suspend fun resolve(
+        pair: SyncPair,
+        path: FsPath,
+        resolution: ConflictResolution,
+        index: SyncIndex,
+        listener: SyncListener = object : SyncListener {},
+    ): Long = withContext(Dispatchers.IO) {
+        when (resolution) {
+            ConflictResolution.KEEP_LOCAL -> {
+                val local = pair.local.stat(path.under(pair.localRoot))
+                val copied = transfer(
+                    from = pair.local,
+                    fromPath = path.under(pair.localRoot),
+                    to = pair.remote,
+                    toPath = path.under(pair.remoteRoot),
+                    size = local.size,
+                    mtimeMillis = local.mtimeMillis,
+                    relative = path,
+                    listener = listener,
+                )
+                index.upsert(snapshot(pair, path))
+                copied
+            }
+
+            ConflictResolution.KEEP_REMOTE -> {
+                val remote = pair.remote.stat(path.under(pair.remoteRoot))
+                val copied = transfer(
+                    from = pair.remote,
+                    fromPath = path.under(pair.remoteRoot),
+                    to = pair.local,
+                    toPath = path.under(pair.localRoot),
+                    size = remote.size,
+                    mtimeMillis = remote.mtimeMillis,
+                    relative = path,
+                    listener = listener,
+                )
+                index.upsert(snapshot(pair, path))
+                copied
+            }
+
+            ConflictResolution.KEEP_BOTH -> {
+                val kept = conflictCopyOf(path, clock())
+                val remoteOriginal = path.under(pair.remoteRoot)
+                val remoteKept = kept.under(pair.remoteRoot)
+                val keptStat = pair.remote.stat(remoteOriginal)
+                pair.remote.rename(remoteOriginal, remoteKept, replace = false)
+                val local = pair.local.stat(path.under(pair.localRoot))
+                var copied = transfer(
+                    from = pair.local,
+                    fromPath = path.under(pair.localRoot),
+                    to = pair.remote,
+                    toPath = remoteOriginal,
+                    size = local.size,
+                    mtimeMillis = local.mtimeMillis,
+                    relative = path,
+                    listener = listener,
+                )
+                copied += transfer(
+                    from = pair.remote,
+                    fromPath = remoteKept,
+                    to = pair.local,
+                    toPath = kept.under(pair.localRoot),
+                    size = keptStat.size,
+                    mtimeMillis = keptStat.mtimeMillis,
+                    relative = kept,
+                    listener = listener,
+                )
+                index.upsert(snapshot(pair, path))
+                index.upsert(snapshot(pair, kept))
+                listener.onConflict(path, kept)
+                copied
+            }
+        }
     }
 
     /**

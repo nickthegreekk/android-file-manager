@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.sync.ConflictPolicy
 import com.nikosm.filemanager.sync.SyncMode
 
 /**
@@ -180,6 +181,9 @@ class AppStore(context: Context) {
                     propagateDeletes = c.getInt(c.getColumnIndexOrThrow("propagate_deletes")) != 0,
                     autoSync = c.getInt(c.getColumnIndexOrThrow("auto_sync")) != 0,
                     intervalMinutes = c.getInt(c.getColumnIndexOrThrow("interval_minutes")),
+                    conflictPolicy = runCatching {
+                        ConflictPolicy.valueOf(c.getString(c.getColumnIndexOrThrow("conflict_policy")))
+                    }.getOrDefault(ConflictPolicy.KEEP_BOTH),
                 )
             }
             out
@@ -198,15 +202,63 @@ class AppStore(context: Context) {
             put("propagate_deletes", if (pair.propagateDeletes) 1 else 0)
             put("auto_sync", if (pair.autoSync) 1 else 0)
             put("interval_minutes", pair.intervalMinutes)
+            put("conflict_policy", pair.conflictPolicy.name)
         }
         helper.writableDatabase.insertWithOnConflict("sync_pair", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun deletePair(id: String) {
         helper.writableDatabase.delete("sync_pair", "id = ?", arrayOf(id))
+        deleteConflictsForPair(id)
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 4) {
+    /** Paths an ASK-policy run left alone, waiting for the user's KEEP_LOCAL / KEEP_REMOTE / KEEP_BOTH. */
+    fun conflicts(pairId: String): List<PendingConflict> =
+        helper.readableDatabase.query(
+            "sync_conflict", null, "pair_id = ?", arrayOf(pairId), null, null, "path COLLATE NOCASE",
+        ).use { c ->
+            val out = ArrayList<PendingConflict>()
+            while (c.moveToNext()) {
+                out += PendingConflict(
+                    path = c.getString(c.getColumnIndexOrThrow("path")),
+                    detectedAt = c.getLong(c.getColumnIndexOrThrow("detected_at")),
+                )
+            }
+            out
+        }
+
+    /** Replaces the pending-conflict list of a pair with what the last run left unresolved. */
+    fun replaceConflicts(pairId: String, paths: Collection<FsPath>) {
+        val db = helper.writableDatabase
+        val old = conflicts(pairId).associate { it.path to it.detectedAt }
+        db.beginTransaction()
+        try {
+            db.delete("sync_conflict", "pair_id = ?", arrayOf(pairId))
+            val now = System.currentTimeMillis()
+            for (p in paths) {
+                val key = p.toString()
+                val values = ContentValues().apply {
+                    put("pair_id", pairId)
+                    put("path", key)
+                    put("detected_at", old[key] ?: now)
+                }
+                db.insertWithOnConflict("sync_conflict", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun deleteConflict(pairId: String, path: String) {
+        helper.writableDatabase.delete("sync_conflict", "pair_id = ? AND path = ?", arrayOf(pairId, path))
+    }
+
+    fun deleteConflictsForPair(pairId: String) {
+        helper.writableDatabase.delete("sync_conflict", "pair_id = ?", arrayOf(pairId))
+    }
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 5) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -222,7 +274,8 @@ class AppStore(context: Context) {
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL,
                     remote_path TEXT NOT NULL, local_folder TEXT NOT NULL,
                     mode TEXT NOT NULL, propagate_deletes INTEGER NOT NULL,
-                    auto_sync INTEGER NOT NULL DEFAULT 0, interval_minutes INTEGER NOT NULL DEFAULT 720
+                    auto_sync INTEGER NOT NULL DEFAULT 0, interval_minutes INTEGER NOT NULL DEFAULT 720,
+                    conflict_policy TEXT NOT NULL DEFAULT 'KEEP_BOTH'
                 )
                 """.trimIndent(),
             )
@@ -234,6 +287,7 @@ class AppStore(context: Context) {
                 """.trimIndent(),
             )
             db.execSQL(TRASH_TABLE)
+            db.execSQL(CONFLICT_TABLE)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -250,6 +304,10 @@ class AppStore(context: Context) {
             if (oldVersion < 4) {
                 db.execSQL(TRASH_TABLE)
             }
+            if (oldVersion < 5) {
+                db.execSQL("ALTER TABLE sync_pair ADD COLUMN conflict_policy TEXT NOT NULL DEFAULT 'KEEP_BOTH'")
+                db.execSQL(CONFLICT_TABLE)
+            }
         }
 
         companion object {
@@ -258,6 +316,11 @@ class AppStore(context: Context) {
                     "id TEXT PRIMARY KEY, name TEXT NOT NULL, storage_id TEXT NOT NULL, " +
                     "storage_name TEXT NOT NULL, original_path TEXT NOT NULL, is_dir INTEGER NOT NULL, " +
                     "size INTEGER NOT NULL, deleted_at INTEGER NOT NULL)"
+
+            const val CONFLICT_TABLE =
+                "CREATE TABLE IF NOT EXISTS sync_conflict (" +
+                    "pair_id TEXT NOT NULL, path TEXT NOT NULL, detected_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY (pair_id, path))"
         }
     }
 }

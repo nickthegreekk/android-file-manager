@@ -40,16 +40,9 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.sync.ConflictPolicy
 import com.nikosm.filemanager.sync.SyncMode
 import java.util.UUID
-
-private val PAIR_INTERVALS = listOf(15, 60, 360, 720, 1440)
-
-private fun pairIntervalLabel(minutes: Int): String = when {
-    minutes < 60 -> "${minutes}m"
-    minutes < 1440 -> "${minutes / 60}h"
-    else -> "${minutes / 1440}d"
-}
 
 /**
  * Create a sync pair, or edit an existing one when [editId] is given (same form, prefilled, the
@@ -71,6 +64,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     var propagate by remember { mutableStateOf(existing?.propagateDeletes ?: false) }
     var autoSync by remember { mutableStateOf(existing?.autoSync ?: false) }
     var intervalMinutes by remember { mutableStateOf(existing?.intervalMinutes ?: 720) }
+    var conflictPolicy by remember { mutableStateOf(existing?.conflictPolicy ?: ConflictPolicy.KEEP_BOTH) }
 
     val trimmedLocal = localFolder.trim()
     val trimmedRemote = remotePath.trim().trim('/')
@@ -164,26 +158,34 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 Column(Modifier.weight(1f)) {
                     Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Runs automatically on Wi-Fi (unmetered network) at the interval below.",
+                        "Runs in the background at the interval below (Wi-Fi only unless changed in Settings).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (autoSync) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PAIR_INTERVALS.forEach { minutes ->
-                        FilterChip(
-                            selected = intervalMinutes == minutes,
-                            onClick = { intervalMinutes = minutes },
-                            label = { Text(pairIntervalLabel(minutes)) },
-                        )
-                    }
-                }
+                IntervalSlider(
+                    minutes = intervalMinutes,
+                    onChange = { intervalMinutes = it },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
+            Text(
+                "When a file changed on both sides",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(conflictPolicy == ConflictPolicy.NEWER, { conflictPolicy = ConflictPolicy.NEWER }, label = { Text("Newer wins") })
+                FilterChip(conflictPolicy == ConflictPolicy.KEEP_BOTH, { conflictPolicy = ConflictPolicy.KEEP_BOTH }, label = { Text("Keep both") })
+                FilterChip(conflictPolicy == ConflictPolicy.ASK, { conflictPolicy = ConflictPolicy.ASK }, label = { Text("Ask me") })
+            }
+            Text(
+                conflictPolicy.hint(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Button(
                 enabled = name.isNotBlank() && storageId.isNotEmpty() && localValid && remoteValid,
                 onClick = {
@@ -197,6 +199,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                         propagateDeletes = propagate,
                         autoSync = autoSync,
                         intervalMinutes = intervalMinutes,
+                        conflictPolicy = conflictPolicy,
                     )
                     store.savePair(saved)
                     if (saved.autoSync) SyncScheduler.schedule(context, saved) else SyncScheduler.cancel(context, saved.id)

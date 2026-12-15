@@ -381,8 +381,10 @@ fun HomeScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(pair.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            val waiting = store.conflicts(pair.id).size
                             Text(
-                                "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}",
+                                "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
+                                    if (waiting > 0) " · $waiting waiting" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
