@@ -1064,3 +1064,26 @@ name validation everywhere, archive no-overwrite, text editor scroll/part/discar
 fallback, symlink-safe LocalFs, SmbFs skip leak, SAF provider modes/errno, installer/apps fixes,
 keepScreenOn) shipped in FileManager-1.0.8-release.apk (Releases/). 58 core tests green.
 Also committed: Gradle wrapper update to 9.9.4 (user's IDE), todo.txt added to .gitignore.
+
+## 2026-12-15 — browser: New file/New folder in the ⋮ menu, breadcrumb like the screenshot, no top-bar title (1.0.9, code 11)
+
+User (with screenshot new-view.png = Home icon > Documents > test > test1):
+1. While in a folder, the three-dots menu now starts with **New folder** (CreateNewFolder) and **New
+   file** (InsertDriveFile), then a divider and the existing sort options / Show hidden / Bookmark /
+   Trash toggle. New file opens a dialog prefilled "New file" with the note "An empty text file — no
+   extension is added"; Create validates the name (isValidEntryName), refuses an existing file or
+   folder, else writes an empty file (openWrite Truncate) and snackbars "Created <name>". The FAB
+   stays as New folder.
+2. Breadcrumbs restyled: leading Home icon button (→ storage root, content-desc = root label), then
+   KeyboardArrowRight chevrons between segments; segments are labelLarge text, ancestors primary
+   colour + clickable, the current folder shown as a secondaryContainer pill (at root: Home ›
+   <storage name> pill). Horizontally scrollable and auto-scrolled to the end on path change
+   (LaunchedEffect(path) { scroll.animateScrollTo(maxValue) }). Material core has no ChevronRight/or
+   NoteAdd in our icons jar, so KeyboardArrowRight (AutoMirrored) + InsertDriveFile are used.
+3. Top bar title removed: it now only shows "N selected" while selecting; the folder name lives in
+   the breadcrumb (the tab chip still shows it too). Back / Paste / Search / layout / Sort(⋮) /
+   Refresh unchanged.
+Verified on test Redmi (debug b82): root shows Home › Internal storage pill; Download shows Home ›
+Download pill; Download/test shows Home › Download › test; tapping Download chip navigates; ⋮ menu
+lists New folder, New file, Name ↑…; New file created /sdcard/Download/New file (0 B, snackbar
+"Created New file"), artifact removed; New folder opens the dialog; no logcat crashes.

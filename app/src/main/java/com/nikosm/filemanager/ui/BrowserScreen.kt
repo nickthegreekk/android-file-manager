@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
@@ -105,8 +108,10 @@ import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
+import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -167,6 +172,7 @@ fun BrowserScreen(
     var ascending by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(setOf<FsPath>()) }
     var newFolderOpen by remember { mutableStateOf(false) }
+    var newFileOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
     var bookmarksTick by remember { mutableIntStateOf(0) }
@@ -391,14 +397,10 @@ fun BrowserScreen(
             TopAppBar(
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 title = {
+                    // The folder is shown by the breadcrumb row below; the bar carries only the
+                    // selection count while selecting.
                     if (selected.isNotEmpty()) {
                         Text("${selected.size} selected")
-                    } else {
-                        Text(
-                            if (path.isRoot) rootLabel else path.name,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 },
                 navigationIcon = {
@@ -473,6 +475,23 @@ fun BrowserScreen(
                         var menu by remember { mutableStateOf(false) }
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Sort") }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("New folder") },
+                                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                                onClick = {
+                                    menu = false
+                                    newFolderOpen = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("New file") },
+                                leadingIcon = { Icon(Icons.Filled.InsertDriveFile, null) },
+                                onClick = {
+                                    menu = false
+                                    newFileOpen = true
+                                },
+                            )
+                            HorizontalDivider()
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.label + if (option == sort) (if (ascending) "  ↑" else "  ↓") else "") },
@@ -694,6 +713,67 @@ fun BrowserScreen(
         }
     }
 
+    if (newFileOpen) {
+        var fileName by remember { mutableStateOf("New file") }
+        AlertDialog(
+            onDismissRequest = { newFileOpen = false },
+            title = { Text("New file") },
+            text = {
+                OutlinedTextField(
+                    fileName,
+                    { fileName = it },
+                    label = { Text("Name") },
+                    supportingText = { Text("An empty text file — no extension is added") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = isValidEntryName(fileName),
+                    onClick = {
+                        val target = fileName.trim()
+                        newFileOpen = false
+                        scope.launch {
+                            val failure = try {
+                                withContext(Dispatchers.IO) {
+                                    val f = fs
+                                    if (f == null) {
+                                        "Storage not available"
+                                    } else {
+                                        val dst = path.child(target)
+                                        val exists = try {
+                                            f.stat(dst)
+                                            true
+                                        } catch (e: FsException.NotFound) {
+                                            false
+                                        }
+                                        if (exists) {
+                                            "A file or folder named $target already exists"
+                                        } else {
+                                            f.openWrite(dst, WriteMode.Truncate).use { }
+                                            null
+                                        }
+                                    }
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                e.message ?: e::class.simpleName
+                            }
+                            if (failure != null) {
+                                snack.showSnackbar("Could not create file: $failure")
+                            } else {
+                                reload++
+                                snack.showSnackbar("Created $target")
+                            }
+                        }
+                    },
+                ) { Text("Create") }
+            },
+            dismissButton = { TextButton({ newFileOpen = false }) { Text("Cancel") } },
+        )
+    }
+
     if (newFolderOpen) {
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
@@ -790,28 +870,61 @@ fun BrowserScreen(
 }
 @Composable
 private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> Unit) {
+    val scroll = rememberScrollState()
+    // Deep paths scroll to the end so the current folder is the one visible.
+    LaunchedEffect(path) { scroll.animateScrollTo(scroll.maxValue) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            rootName,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable { onNavigate(FsPath.Root) }.padding(horizontal = 4.dp, vertical = 6.dp),
-        )
-        path.segments.forEachIndexed { index, segment ->
-            Text("/", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
-            val target = FsPath(path.segments.take(index + 1))
-            val last = index == path.segments.lastIndex
-            Text(
-                segment,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(enabled = !last) { onNavigate(target) }
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+        // Home = the root of this tab's storage; the storage name only appears as the root chip.
+        IconButton(onClick = { onNavigate(FsPath.Root) }, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Filled.Home,
+                contentDescription = rootName,
+                tint = if (path.isRoot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
+        }
+        if (path.isRoot) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                rootName,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        } else {
+            path.segments.forEachIndexed { index, segment ->
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(18.dp),
+                )
+                val target = FsPath(path.segments.take(index + 1))
+                val last = index == path.segments.lastIndex
+                Text(
+                    segment,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (last) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(if (last) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable(enabled = !last) { onNavigate(target) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }
