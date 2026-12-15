@@ -98,6 +98,15 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
     var report by remember { mutableStateOf<String?>(null) }
     var lastStatus by remember(pairId) { mutableStateOf(SyncStatus.read(context, pairId)) }
 
+    // SyncExecutor calls its listener on the IO thread; Compose state is only touched on main.
+    val uiScope = rememberCoroutineScope()
+    fun postNote(line: String) {
+        uiScope.launch { notes = notes + line }
+    }
+    fun postProgress(line: String) {
+        uiScope.launch { if (running) progress = line }
+    }
+
     fun saveAndReschedule(updated: com.nikosm.filemanager.data.PairConfig) {
         store.savePair(updated)
         if (updated.autoSync) SyncScheduler.schedule(context, updated) else SyncScheduler.cancel(context, updated.id)
@@ -135,7 +144,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                     val now = System.currentTimeMillis()
                                     if (done == total || now - lastProgressAt > 400) {
                                         lastProgressAt = now
-                                        progress = "${p.name}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                        postProgress("${p.name}: ${formatBytes(done)} / ${formatBytes(total)}")
                                     }
                                 }
                             })
@@ -152,7 +161,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                     }
                 }
                 notes = notes + message
-                conflicts = store.conflicts(pairId)
+                conflicts = withContext(Dispatchers.IO) { store.conflicts(pairId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -276,34 +285,36 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                     val result = SyncGate.withPair(current.id) {
                                       SyncExecutor().run(syncPair, index, object : SyncListener {
                                         override fun onAction(action: SyncAction) {
-                                            progress = "Plan: $action"
+                                            postProgress("Plan: $action")
                                         }
 
                                         override fun onProgress(path: FsPath, done: Long, total: Long) {
                                             val now = System.currentTimeMillis()
                                             if (done == total || now - lastProgressAt > 400) {
                                                 lastProgressAt = now
-                                                progress = "${path.name}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                                postProgress("${path.name}: ${formatBytes(done)} / ${formatBytes(total)}")
                                             }
                                         }
 
                                         override fun onConflict(path: FsPath, keptAs: FsPath) {
-                                            notes = notes + "Conflict on ${path.name} — kept both, copy named ${keptAs.name}"
+                                            postNote("Conflict on ${path.name} — kept both, copy named ${keptAs.name}")
                                         }
 
                                         override fun onConflictPending(path: FsPath) {
-                                            notes = notes + "Conflict on ${path.name} — waiting for your decision"
+                                            postNote("Conflict on ${path.name} — waiting for your decision")
                                         }
 
                                         override fun onConflictResolved(path: FsPath, localWon: Boolean) {
-                                            notes = notes + (
+                                            postNote(
                                                 "Conflict on ${path.name} — kept the newer " +
-                                                    (if (localWon) "local" else "server") + " copy"
-                                                )
+                                                    (if (localWon) "local" else "server") + " copy",
+                                            )
                                         }
                                     })
                                     }
-                                    store.replaceConflicts(current.id, result.unresolved)
+                                    // An aborted run (listing failed) says nothing about conflicts:
+                                    // keep the existing pending list instead of wiping it.
+                                    if (result.aborted == null) store.replaceConflicts(current.id, result.unresolved)
                                     buildString {
                                         append("Planned ${result.actions.size} action(s), transferred ${result.transferredFiles} file(s), ${formatBytes(result.transferredBytes)}")
                                         append("\nConflicts ${result.conflicts.size} · waiting ${result.unresolved.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
@@ -316,7 +327,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                 }
                             }
                             report = summary
-                            conflicts = store.conflicts(pairId)
+                            conflicts = withContext(Dispatchers.IO) { store.conflicts(pairId) }
                             Log.i("SyncUI", summary)
                             val stamp = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
                             val line = "Manual run $stamp: " + summary.lineSequence().first()

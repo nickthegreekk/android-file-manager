@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,14 +50,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.Prefs
+import com.nikosm.filemanager.data.PairConfig
+import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.ui.theme.accentHexToColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val ACCENTS = listOf(
     "Violet" to "#6750A4",
@@ -81,7 +91,23 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
     val wifiOnly by Prefs.syncWifiOnly.collectAsState()
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
-    val pairs = remember { store.pairs() }
+    // Reload on every ON_RESUME (coming back from a pair screen after editing it) and off the
+    // main thread. Nothing here is a Compose state write from IO: produceState assigns the result.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val pairs by produceState(initialValue = emptyList<PairConfig>(), resumeTick) {
+        value = withContext(Dispatchers.IO) { store.pairs() }
+    }
+    val storages by produceState(initialValue = emptyList<Storage>(), resumeTick) {
+        value = withContext(Dispatchers.IO) { store.storages() }
+    }
     var renaming by remember { mutableStateOf<BrowseTab?>(null) }
     val tabList = tabs.tabs.toList()
 
@@ -179,7 +205,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                 )
             }
             pairs.forEach { pair ->
-                val storageName = remember(pair.storageId) { store.storage(pair.storageId)?.name ?: "?" }
+                val storageName = storages.firstOrNull { it.id == pair.storageId }?.name ?: "?"
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpenPair(pair.id) }.padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

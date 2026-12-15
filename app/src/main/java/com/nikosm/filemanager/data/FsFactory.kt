@@ -70,6 +70,17 @@ object FsFactory {
         }
     }
 
+    /**
+     * A fresh, private connection for [storageId] that the caller closes — never the shared
+     * FsSessions entry, so a long transfer cannot collide with browsing or thumbnails on the same
+     * backend session. Local storages are plain LocalFs instances (nothing to close).
+     */
+    fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
+        localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        val storage = store.storage(storageId) ?: return null
+        return open(context, storage, store.String(storage.id))
+    }
+
     /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
         localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }

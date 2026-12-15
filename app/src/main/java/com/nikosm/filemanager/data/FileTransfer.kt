@@ -129,10 +129,19 @@ object FileCopier {
                 c.lastEmit = System.currentTimeMillis()
                 _state.value = CopyProgress(true, current, c.done, c.total, moved = move)
             }
+            // Private connections for this run: the shared FsSessions entry may be in use by a
+            // listing or a thumbnail, and a backend session should not serve both at once.
+            val opened = HashMap<String, Fs>()
+            val store = AppStore(app)
+            suspend fun fsFor(storageId: String): Fs {
+                opened[storageId]?.let { return it }
+                val fresh = FsFactory.openPrivate(app, store, storageId)
+                    ?: error("storage not available")
+                opened[storageId] = fresh
+                return fresh
+            }
             try {
-                val store = AppStore(app)
-                val dstFs = FsFactory.resolve(app, store, destStorageId)
-                    ?: error("destination storage not available")
+                val dstFs = fsFor(destStorageId)
                 // If the folder cannot be listed, never assume it is empty: names are then probed
                 // with stat() one by one so an existing file cannot be overwritten by accident.
                 val existing: MutableSet<String>? = try {
@@ -144,8 +153,7 @@ object FileCopier {
                 }
                 for (entry in entries) {
                     try {
-                        val srcFs = FsFactory.resolve(app, store, entry.storageId)
-                            ?: error("source storage not available")
+                        val srcFs = fsFor(entry.storageId)
                         val top = srcFs.stat(entry.path)
                         if (move && entry.storageId == destStorageId && entry.path.parent == destDir) {
                             // Moving an entry into the folder it already is in: nothing to do.
@@ -257,6 +265,8 @@ object FileCopier {
                     finished = "${if (move) "Move" else "Copy"} failed: ${e.message ?: e::class.simpleName}",
                     failed = true,
                 )
+            } finally {
+                for (f in opened.values) FsFactory.close(f)
             }
         }
     }

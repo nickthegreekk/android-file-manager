@@ -1293,3 +1293,35 @@ lists New folder, New file, Name ↑…; New file created /sdcard/Download/New f
   Phone left on Home with the two original tabs (local /, NAS /), active local, no crashes.
 - Release: Releases/FileManager-1.0.15-release.apk 10,127,491 B md5 5d67c337c6f8b15ad9c5857162c8107c
   (versionCode 17 / 1.0.15); 62 core tests green.
+
+## 1.0.16 — the five review fixes (pending wipe, copy connections, IO→main state, Settings refresh, DB off main)
+
+- **Pending conflicts no longer wiped by an aborted run**: PairScreen's manual run and SyncWorker
+  call `store.replaceConflicts(...)` only when `report.aborted == null` (an aborted run has an
+  empty unresolved list and says nothing about conflicts).
+- **FileCopier private connections**: new `FsFactory.openPrivate(context, store, storageId)` —
+  local root (LocalFs, nothing to close) or `FsFactory.open(...)` with the stored credential, never
+  the shared FsSessions entry. FileCopier.start builds a private Fs per storage id on demand
+  (`fsFor`, cached in a HashMap) for both source entries and the destination, and closes them all
+  in a `finally`. The browser/Search/Thumbs keep using FsSessions as before; PairScreen and
+  SyncWorker already used private connections.
+- **PairScreen UI state written only on main**: `rememberCoroutineScope()` (`uiScope`) plus
+  `postNote(line)` / `postProgress(line)` helpers; every SyncListener callback (onAction,
+  onProgress, onConflict, onConflictPending, onConflictResolved — both the manual run and
+  resolveConflict) now posts through them instead of assigning `notes`/`progress` on the IO thread.
+  postProgress checks `running` so a late post cannot revive a stale progress line after the
+  finally block. `store.conflicts(pairId)` reloads after runs/resolves moved to Dispatchers.IO.
+- **Settings pair list refreshes**: `pairs` and `storages` come from `produceState` keyed on an
+  ON_RESUME tick (lifecycle observer) on Dispatchers.IO; the storage name lookup uses the loaded
+  storages list instead of `store.storage()` inside `remember`.
+- **HomeScreen waiting counts off main / out of composition**: `waitingByPair` is a `produceState`
+  keyed on (pairs, resumeTick) querying `store.conflicts(id).size` on IO; the pair card reads the
+  map instead of calling the DB each recomposition.
+- Verified on Redmi (debug b91): local copy hello.txt → Keep both → hello (2).txt created (then
+  deleted); SMB copy video.mp4 in NAS:/filemanager-test → Keep both → video (2).mp4 created via the
+  private connection (verified on ziptie, removed); pair screen Sync now → "Planned 0 … Sync
+  complete" and last-run line updated (listener state updates work from the background);
+  Settings → Sync pairs lists pairsync and sftpsync (async load); Back → Home with pair list; no
+  crashes. 62 core tests green.
+- Release: Releases/FileManager-1.0.16-release.apk 10,143,875 B md5 9db483f54334f8dc7b35bfed75f86580
+  (versionCode 18 / 1.0.16).

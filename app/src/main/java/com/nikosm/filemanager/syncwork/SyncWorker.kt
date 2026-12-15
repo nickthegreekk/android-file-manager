@@ -51,7 +51,8 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
                 )
             }
             // Paths the ASK policy left alone are remembered so the pair screen can offer the choice.
-            store.replaceConflicts(pair.id, report.unresolved)
+            // An aborted run says nothing about conflicts, so it must not wipe the pending list.
+            if (report.aborted == null) store.replaceConflicts(pair.id, report.unresolved)
             val summary = "Scheduled run ${stamp()}: " +
                 if (report.isComplete) {
                     "ok — ${report.transferredFiles} file(s), ${report.transferredBytes} bytes" +

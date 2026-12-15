@@ -123,6 +123,12 @@ fun HomeScreen(
     }
     val volumes = remember(refresh, resumeTick) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
+    // Pending-conflict counts per pair, queried off the main thread (never inside composition).
+    val waitingByPair by produceState(initialValue = emptyMap<String, Int>(), pairs, resumeTick) {
+        value = withContext(Dispatchers.IO) {
+            pairs.associate { it.id to store.conflicts(it.id).size }
+        }
+    }
     val bookmarks = remember(refresh) { store.bookmarks() }
     LaunchedEffect(bookmarks) { updateBookmarkShortcuts(context, bookmarks) }
     var deleteStorage by remember { mutableStateOf<Storage?>(null) }
@@ -391,7 +397,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(pair.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            val waiting = store.conflicts(pair.id).size
+                            val waiting = waitingByPair[pair.id] ?: 0
                             Text(
                                 "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
                                     if (waiting > 0) " · $waiting waiting" else "",
