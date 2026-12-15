@@ -1087,3 +1087,32 @@ Verified on test Redmi (debug b82): root shows Home › Internal storage pill; D
 Download pill; Download/test shows Home › Download › test; tapping Download chip navigates; ⋮ menu
 lists New folder, New file, Name ↑…; New file created /sdcard/Download/New file (0 B, snackbar
 "Created New file"), artifact removed; New folder opens the dialog; no logcat crashes.
+
+## 2026-12-15 — PDF zoom + printing (1.0.10, code 12)
+
+- **PDF viewer** rewritten (PdfViewerScreen.kt): LazyColumn of pages → HorizontalPager (one page at
+  a time) with the photo viewer's gesture model per page — pinch to zoom (min fit 1×, max
+  max(4, 2/fit)), double-tap toggles 2.5× around the tap point, pan clamped to the page while
+  zoomed; pager swipe disabled while zoomed; zoom resets when another page becomes current. Page
+  bitmaps render at renderWidth = min(max(screenWidth*2, 1200), 1400) px (up to 1400 so zooming in
+  stays sharp) under synchronized(renderer); double-tap reset returns exactly to the fit view.
+  Top bar: file name with a "page / total" subtitle (e.g. "1 / 1") and a Print action.
+- **Printing** (ui/Print.kt): system PrintManager dialog (print service or "Save as PDF"):
+  `isPrintable(name)` = pdf | image | text; `launchPrint(context, storageId, path)` — PDF streamed
+  as-is by FsPdfPrintAdapter (background thread, runBlocking fs.openRead → FileOutputStream(dest fd));
+  images decoded via decodeSampled (made `internal`) → one A4 page PDF (PdfDocument, page 595x842,
+  margin 36, centred, aspect preserved) via BytesPrintAdapter; text → monospaced 9pt A4 pages
+  (Paint.breakText wrapping, tabs → 4 spaces, footer name + "page / total"), same adapter.
+  `launchPrintText(context, jobName, read)` for the editor buffer.
+- Entry points: PDF viewer top bar Print icon; photo viewer top bar Print icon (current photo);
+  text editor top bar Print icon (prints the unsaved buffer); browser entry popup (long-press name)
+  "Print" for non-directory pdf/image/text entries; MediaScreen popup "Print" for printable items.
+  Failure → Toast or snackbar "Print failed: …".
+- Verified on test Redmi (debug b83): test.pdf → viewer shows "test.pdf / 1 / 1", Print icon; page
+  contentDescription "Page 1"; double tap → screenshot diff (page fills width, 1,128,337 px changed
+  below bar); second double tap → 0 changed px (exact reset). Print in PDF viewer → printspooler
+  PrintActivity, "Page 1 of 1", printers Lexmark B2236dw + Save as PDF; Save to PDF → DocumentsUI
+  picker → saved a 1002-byte file starting "%PDF-1.4" (landed in Fox/ because the picker row tapped
+  was Fox, not Download; deleted). Text editor hello.txt → Print → spooler "Page 1 of 1"; photo
+  viewer test-image.png → Print → spooler "Page 1 of 1"; long-press hello.txt popup lists Print.
+  No logcat crashes.

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
@@ -374,6 +375,20 @@ fun MediaScreen(
                                     leadingIcon = { Icon(Icons.Filled.Share, null) },
                                     onClick = { menuKey = null; shareItems(listOf(item)) },
                                 )
+                                if (isPrintable(item.name)) {
+                                    DropdownMenuItem(
+                                        text = { Text("Print") },
+                                        leadingIcon = { Icon(Icons.Filled.Print, null) },
+                                        onClick = {
+                                            menuKey = null
+                                            scope.launch {
+                                                launchPrint(context, item.storageId, item.path).onFailure { e ->
+                                                    snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Copy") },
                                     leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },

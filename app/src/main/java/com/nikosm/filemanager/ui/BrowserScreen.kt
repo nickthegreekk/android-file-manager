@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -665,6 +666,14 @@ fun BrowserScreen(
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
+                                    onPrint = {
+                                        menuPath = null
+                                        scope.launch {
+                                            launchPrint(context, storageId, entry.path).onFailure { e ->
+                                                snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                            }
+                                        }
+                                    },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -697,6 +706,14 @@ fun BrowserScreen(
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
+                                    onPrint = {
+                                        menuPath = null
+                                        scope.launch {
+                                            launchPrint(context, storageId, entry.path).onFailure { e ->
+                                                snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                            }
+                                        }
+                                    },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -1063,6 +1080,7 @@ private fun EntryActionMenu(
     onDismiss: () -> Unit,
     onOpenWith: () -> Unit,
     onShare: () -> Unit,
+    onPrint: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onRename: () -> Unit,
@@ -1085,6 +1103,13 @@ private fun EntryActionMenu(
             enabled = !entry.isDirectory,
             onClick = onShare,
         )
+        if (!entry.isDirectory && isPrintable(entry.path.name)) {
+            DropdownMenuItem(
+                text = { Text("Print") },
+                leadingIcon = { Icon(Icons.Filled.Print, null) },
+                onClick = onPrint,
+            )
+        }
         DropdownMenuItem(
             text = { Text("Copy") },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },

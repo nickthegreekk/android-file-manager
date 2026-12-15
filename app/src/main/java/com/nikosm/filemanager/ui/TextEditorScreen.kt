@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -150,6 +151,13 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        scope.launch {
+                            launchPrintText(context, path.name) { text }.onFailure { e ->
+                                snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                            }
+                        }
+                    }) { Icon(Icons.Filled.Print, "Print") }
                     TextButton(onClick = { save() }, enabled = dirty && !saving) {
                         Text(if (saving) "Saving…" else "Save")
                     }
