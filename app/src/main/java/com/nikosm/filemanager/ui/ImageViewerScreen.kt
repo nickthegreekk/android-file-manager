@@ -170,11 +170,13 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
     // Slideshow: every 3 s the next photo in the swiping-right direction (back through the
     // reversed pager), wrapping at the end. Any manual swipe or delete restarts the 3 s timer
     // because the effect is keyed on the page. Stopped from the menu or when leaving the viewer.
+    // scrollToPage, not animateScrollToPage: changing currentPage restarts this effect at once,
+    // which cancelled a running slide half way and left the pager showing part of two photos.
     LaunchedEffect(slideshow, pagerState.currentPage, ordered.size) {
         if (!slideshow || ordered.size < 2) return@LaunchedEffect
         delay(SLIDESHOW_INTERVAL_MS)
         val next = if (pagerState.currentPage == 0) ordered.lastIndex else pagerState.currentPage - 1
-        pagerState.animateScrollToPage(next)
+        pagerState.scrollToPage(next)
     }
     val view = LocalView.current
     DisposableEffect(slideshow) {

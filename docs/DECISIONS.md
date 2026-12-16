@@ -1604,3 +1604,15 @@ Three items were real or worth hardening; the rest were checked and found not to
   Slideshow → title advanced every ~3 s (test-image.png → IMG-c0869… → Screenshot_20261210… →
   IMG-0e7ee…, later 2026-12-05-20-42-38-054.jpg); menu then read "Stop slideshow"; after Stop the
   title stayed the same for 4.5 s. 0 FATAL. Not published (version still 1.0.22 / code 24).
+
+## Unreleased (debug b104) — slideshow fix: clean page cut instead of a cancelled slide
+- Bug: the slideshow effect was keyed on `pagerState.currentPage`, so as soon as
+  `animateScrollToPage(next)` moved the pager far enough for `currentPage` to become `next`, the
+  effect restarted and cancelled the animation half way — the viewer was left showing e.g. 8/10 of
+  one photo, black gap, 2/10 of the next.
+- Fix: `pagerState.scrollToPage(next)` (immediate, no animation) in the same keyed effect; the
+  timer still restarts on every page change and the effect is never cancelled mid-move.
+- Verified Redmi b104: slideshow on the Photos gallery (test-image.png → IMG-c0869… →
+  Screenshot_20261210… → IMG-d69eb4… → IMG-0e7ee… → camera photos 2026-12-08… → screenshots), 12 UI
+  polls ~2 s apart: every poll listed exactly one image node at full bounds [0,278][1080,2334];
+  Stop slideshow works; 0 FATAL. Still unreleased (1.0.22 / code 24).
