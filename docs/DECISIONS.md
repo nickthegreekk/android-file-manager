@@ -1631,3 +1631,12 @@ Three items were real or worth hardening; the rest were checked and found not to
   before: 56 rows in the subtitle band with >250 px pure-black runs (longest 675 px at y 837);
   after: 0 rows (longest 143 px), white text + outline visible; user checked the paused frame:
   "it looks good!". Still unreleased (1.0.22 / code 24).
+
+## 1.0.23 (code 25) — release: EXIF picture info, viewer menu + slideshow, subtitle style
+- Publishes the "unreleased" rounds above (commits 1d07a13, f73c76c, 23a15ee, 5dc8612, bf40190):
+  photo viewer (i) Picture info dialog with EXIF (PhotoExif), top-bar ⋮ menu with Slideshow
+  (flat 3 s, clean cut, Stop slideshow) / Share / Print / Delete, smaller Picture info text;
+  video subtitles as outlined white medium-weight text without the black box.
+- README updated (1.0.23 status, viewer + subtitle paragraphs). 76 tests green (69 core + 7 app).
+- Release: Releases/FileManager-1.0.23-release.apk 10,209,411 B md5 e1d9a3080950676e704e336981a566c8
+  sha256 3a68f286dfd8515793aa0b244537460bd0c62f2c8b13118833db43bbca19f097.

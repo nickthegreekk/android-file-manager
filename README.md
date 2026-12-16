@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.22** (versionCode 24). No ads, no analytics, no cloud, no root.
+**Status: 1.0.23** (versionCode 25). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -62,14 +62,18 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   treating files as deleted. Manual and scheduled runs share a per-pair lock.
 
 ### Viewers, editors, printing
-- **Photos**: full-screen viewer with swipe paging, **Share** and **Delete** (local files go to
-  Trash; it then moves to the next photo) in its top bar. Opened from the Photos screen it pages
-  through that list across folders in the shown sort/album order; opened from a browser folder it
-  pages that folder's images. Pinch/double-tap zoom and pan, EXIF rotation, downsampling for large
-  files. The audio player can share the current track too.
+- **Photos**: full-screen viewer with swipe paging, pinch/double-tap zoom and pan, EXIF rotation,
+  downsampling for large files. The top bar holds the name, **(i) Picture info** (EXIF: dimensions,
+  date taken, camera, exposure, aperture, ISO, focal length, flash, GPS location — works for
+  SMB/SFTP photos too) and a **⋮ menu** with **Slideshow** (flat 3 seconds per photo, loops, keeps
+  the screen on, Stop slideshow), **Share**, **Print** and **Delete** (local files go to Trash;
+  the viewer then moves to the next photo). Opened from the Photos screen it pages through that
+  list across folders in the shown sort/album order; opened from a browser folder it pages that
+  folder's images. The audio player can share the current track too.
 - **Video & audio** (media3/ExoPlayer, background playback via `MediaSessionService`): fullscreen
-  controls, subtitles, gestures, and an arm64 FFmpeg audio extension so AC-3/E-AC3/DTS/TrueHD tracks
-  the platform cannot decode still play.
+  controls, gestures, subtitles (embedded tracks and external `.srt`, rendered as white
+  medium-weight text with a dark outline and no background box), and an arm64 FFmpeg audio
+  extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play.
 - **Text editor** (save, discard guard) and **PDF viewer** (pager, pinch/double-tap zoom).
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
 - **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort,
