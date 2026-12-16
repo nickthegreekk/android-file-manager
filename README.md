@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.20** (versionCode 22). No ads, no analytics, no cloud, no root.
+**Status: 1.0.21** (versionCode 23). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -22,7 +22,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Browser**: list/grid, sort, breadcrumbs, hidden-files toggle, search (local and remote).
   Hold an icon to start multi-selection, hold a name for the entry menu.
   Actions: copy, cut (move), paste, rename, new folder, new file, delete, share, Open with,
-  Properties, Bookmark, Add to home screen (pinned launcher shortcut, with incoming share/VIEW).
+  **Compress (zip)** (hold a name → zips the file or folder into `<name>.zip` in the same folder,
+  never overwriting), Properties, Bookmark, Add to home screen (pinned launcher shortcut, with
+  incoming share/VIEW).
   - Paste asks when a name already exists: **Keep both** (number the new copy), **Replace existing**
     or **Skip existing**.
   - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
@@ -33,8 +35,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   removable volumes as read-only document roots for other apps' pickers.
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer.
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
-  action; the in-app progress banner shows bytes, percentage and the current speed (MB/s), and can
-  be hidden or cancelled.
+  action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
+  own line, and can be hidden or cancelled.
 
 ### Sync (the point of the app)
 - A **pair** is one local folder ⇄ one folder on a server. Direction: upload, download or two-way;
@@ -99,7 +101,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (69 tests).
+settled runs under JUnit with no device, network or Android runtime (72 tests, core + app).
 
 ## Build
 

@@ -1452,7 +1452,7 @@ Three items were real or worth hardening; the rest were checked and found not to
   sha256 cf9f70b9c7ffc968e31cf004fb9ee3310b59d1969681a0260f0d05dc01e54301 (versionCode 22 /
   1.0.20); 69 core tests green.
 
-## Unreleased (debug b96) — Compress (zip) in the hold-name menu; two-line transfer banner
+## 1.0.21 — Compress (zip) in the hold-name menu; two-line transfer banner
 - `data/Compressor.kt`: `Compressor.zip(context, storageId, src)` opens a private Fs
   (`FsFactory.openPrivate`) and delegates to `zipOn(fs, src)` (unit-testable): names the archive
   `<base>.zip` (file: name without last extension; folder: its name), uniquely (`<base> (2).zip`…)
@@ -1471,5 +1471,14 @@ Three items were real or worth hardening; the rest were checked and found not to
   content equal, no .part), folder zip (entries, nested path, " (2)" name on second run, both
   archives valid), empty folder ("empty/"). All pass via `:app:testDebugUnitTest --tests
   *CompressorTest*`.
-- NOT verified on device: the Redmi (99a06cb7) disappeared from adb mid-round (no USB device at
-  all) — the menu item, compress banner and new two-line copy banner still need a device run.
+- Verified on Redmi (debug b96, after the phone was reconnected): hold video.mp4 name → menu shows
+  Compress (zip) → snackbar "Compressed video.mp4 → video.zip (1 file, 1.9 MB)", video.zip in the
+  listing, unzip on ziptie: valid, content sha256 equals the original, mtime preserved (removed).
+  Local folder Download/test → Compress created "test (2).zip" (existing test.zip untouched),
+  entries test/a.txt + test/sub/b.txt, valid (removed). Long-name copy Keep both of
+  big (conflict 1797244262091).bin → banner line 1 "Copying big (conflict 1797244262091).bin",
+  line 2 "10.1 MB / 200.0 MB · 4.6 MB/s" then "32.1 MB / 200.0 MB · 5.1 MB/s" (visible both polls);
+  finished, removed from ziptie. 0 FATAL.
+- Release: Releases/FileManager-1.0.21-release.apk 10,160,259 B md5 fd3408e0ece1dbb5fb3382335c38059e
+  sha256 f1c4dbb7ae157ed5218dc8ea59279a138aa749f27c60eb1d3b74849852ce0de0 (versionCode 23 /
+  1.0.21); 72 tests green (69 core + 3 app CompressorTest).
