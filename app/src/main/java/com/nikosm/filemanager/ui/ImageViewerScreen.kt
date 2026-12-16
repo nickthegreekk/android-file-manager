@@ -16,6 +16,15 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -23,6 +32,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -30,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +71,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.PhotoExif
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.fs.Fs
@@ -137,16 +149,30 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
     var zoomed by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
     val current = ordered.getOrNull(pagerState.currentPage) ?: startRef
 
     LaunchedEffect(pagerState.currentPage) { zoomed = false }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = {
+            Column {
+                TopAppBar(
+                    title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                    actions = {
+                        IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, "Info") }
+                    },
+                )
+                // Share / Print / Delete live in their own bar under the name; the title bar keeps
+                // only the name and the (i) picture-info button.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(onClick = {
                         scope.launch {
                             launchShare(context, current.storageId, listOf(current.path)).onFailure { e ->
@@ -161,9 +187,10 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                             }
                         }
                     }) { Icon(Icons.Filled.Print, "Print") }
+                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
-                },
-            )
+                }
+            }
         },
     ) { padding ->
         HorizontalPager(
@@ -240,6 +267,58 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                 ) { Text(if (toTrash) "Move to Trash" else "Delete") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showInfo) {
+        val ref = current
+        val infoFs = remember(ref.storageId) { FsFactory.resolve(context, store, ref.storageId) }
+        var rows by remember(ref) { mutableStateOf<List<Pair<String, String>>?>(null) }
+        var infoError by remember(ref) { mutableStateOf<String?>(null) }
+        LaunchedEffect(ref) {
+            val f = infoFs
+            if (f == null) {
+                infoError = "Storage not available"
+                return@LaunchedEffect
+            }
+            try {
+                rows = withContext(Dispatchers.IO) { PhotoExif.read(f, ref.path) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                infoError = e.message ?: e::class.simpleName
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("Picture info") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val err = infoError
+                    val list = rows
+                    when {
+                        err != null -> Text("Could not read the picture info: $err", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("Reading…", style = MaterialTheme.typography.bodySmall)
+                        }
+                        list.isEmpty() -> Text("No information found for this picture.", style = MaterialTheme.typography.bodySmall)
+                        else -> list.forEach { (label, value) ->
+                            Row(Modifier.padding(vertical = 3.dp)) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(96.dp),
+                                )
+                                Text(value, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } },
         )
     }
 }

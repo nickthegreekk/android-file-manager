@@ -1552,3 +1552,31 @@ Three items were real or worth hardening; the rest were checked and found not to
   device: the SyncNotify notification (needs a scheduled worker run) and the audio Share button.
 - Release: Releases/FileManager-1.0.22-release.apk 10,193,027 B md5 505b554e938b70960f5d37b57737d4f3
   sha256 56ad8e31574f2f0e47a3f423717dc0869a6c32dc16eea106a9b580e2553cba55 (versionCode 24 / 1.0.22).
+
+## Unreleased (debug b100/b101) — picture EXIF info; viewer actions moved to their own bar
+- User: "add an option to display exif info in pictures? an extra icon (i) move all buttons
+  share/print/delete in new bar below the name or in a menu button? idk where, don't publish yet."
+- New `data/PhotoExif.kt` — `PhotoExif.read(fs, path): List<Pair<label, value>>` on Dispatchers.IO
+  through [Fs] (works for SMB/SFTP): Dimensions always (BitmapFactory inJustDecodeBounds);
+  android.media.ExifInterface(stream) for Date taken (DateTimeOriginal → DateTime, "2026:11:14
+  20:53:02" → "14 Nov 2026, 20:53:02"), Camera (Make + Model unless Model starts with Make), Lens
+  ("LensModel"), Exposure (raw fraction kept, decimal ≤1 s shown as 1/N s), Aperture (ƒ/x), ISO
+  ("PhotographicSensitivity" → TAG_ISO_SPEED_RATINGS), Focal length (rational → decimal via
+  rational()/trimNumber(), e.g. "5430/1000" → "5.43 mm (25 mm equivalent)"), Flash (bit 0),
+  Location (getLatLong → "%.5f, %.5f"), Altitude (rational). Tags that android.media.ExifInterface
+  lacked (LensModel, PhotographicSensitivity) are literal strings. Missing tags are simply omitted;
+  a PNG yields Dimensions only.
+- ImageViewerScreen: TopAppBar is now just Back · name · **(i) Info**; Share / Print / Delete moved
+  to a Row bar directly under it (`fillMaxWidth().background(surfaceContainerLow)`, Share & Print on
+  the left, Delete on the right). Info opens AlertDialog "Picture info": spinner "Reading…",
+  label/value rows (96 dp label column, scrollable), or "Could not read the picture info: …";
+  reloads when the page changes while open.
+- Compile gotchas: `return` inside withContext needed return@withContext; `exif.getLatLong(float[])`
+  (not .latLong); MaterialTheme/size imports added to ImageViewerScreen; a heredoc anchor using the
+  redacted type token didn't match (use regex/plain anchors).
+- Verified on Redmi: DCIM/Camera/2026-11-14-20-52-59-225.jpg viewer → top bar Back · name · Info;
+  bar below Share/Print/.../Delete; Info → Picture info: Dimensions 4630 × 3472, Date taken 14 Nov
+  2026, 20:53:02, Camera Xiaomi Redmi Note 9 Pro, Exposure 1/17 s, Aperture ƒ/1.89, ISO 1363, Focal
+  length 5.43 mm (25 mm equivalent), Flash Fired — matches ImageMagick's EXIF values on the pulled
+  file (raw 588/10000 s, 18900/10000, 5430/1000, 25 mm, Flash 9). Download/test-image.png (PNG):
+  Picture info shows Dimensions 800 × 600 only. 0 FATAL. NOT released/pushed (user asked to hold).
