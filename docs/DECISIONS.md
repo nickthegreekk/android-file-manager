@@ -1616,3 +1616,18 @@ Three items were real or worth hardening; the rest were checked and found not to
   Screenshot_20261210… → IMG-d69eb4… → IMG-0e7ee… → camera photos 2026-12-08… → screenshots), 12 UI
   polls ~2 s apart: every poll listed exactly one image node at full bounds [0,278][1080,2334];
   Stop slideshow works; 0 FATAL. Still unreleased (1.0.22 / code 24).
+
+## Unreleased (debug b105) — subtitles: outlined text, no black box
+- User: "while playing a video with subtitles there is a black bar behind the subtitles, can you
+  make the font clear text with semi bold edges and remove the black background?"
+- PlayerScreen: `private fun subtitleStyle(): CaptionStyleCompat` — foreground white,
+  backgroundColor TRANSPARENT, windowColor TRANSPARENT, EDGE_TYPE_OUTLINE with edgeColor
+  argb(200, 0, 0, 0) (semi-opaque dark outline = the semi-bold edge), typeface
+  Typeface.create("sans-serif-medium", NORMAL). Applied as `subtitleView?.setStyle(subtitleStyle())`
+  both in the PlayerView factory and the AndroidView update block.
+- Gotcha: inserting the helper before `private fun SubtitleAction(` landed between the
+  `@Composable` annotation and the function → compile error; moved `@Composable` down.
+- Verified Redmi b105: paused frame of the NAS movie (Merry Christmas Aubrey Flint) — screenshot
+  before: 56 rows in the subtitle band with >250 px pure-black runs (longest 675 px at y 837);
+  after: 0 rows (longest 143 px), white text + outline visible; user checked the paused frame:
+  "it looks good!". Still unreleased (1.0.22 / code 24).

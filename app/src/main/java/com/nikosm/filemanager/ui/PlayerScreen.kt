@@ -83,6 +83,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.fs.FsPath
@@ -362,6 +363,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         // Video draws its own gesture-aware controls; audio keeps the native controller.
                         useController = !video
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        subtitleView?.setStyle(subtitleStyle())
                     }
                 },
                 update = {
@@ -373,6 +375,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     } else {
                         AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
+                    it.subtitleView?.setStyle(subtitleStyle())
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -536,6 +539,19 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 }
 
 /** CC button + track menu, shared by the audio top bar and the video controls overlay. */
+/**
+ * Subtitle look: white medium-weight text with a dark outline (the semi-bold edge) and nothing
+ * behind it — the media3 default draws a solid black box behind every cue.
+ */
+private fun subtitleStyle(): CaptionStyleCompat = CaptionStyleCompat(
+    android.graphics.Color.WHITE,                    // foreground
+    android.graphics.Color.TRANSPARENT,              // no box behind the glyphs
+    android.graphics.Color.TRANSPARENT,              // no full-width window
+    CaptionStyleCompat.EDGE_TYPE_OUTLINE,            // outline around the letters
+    android.graphics.Color.argb(200, 0, 0, 0),       // semi-opaque dark edge
+    android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL),
+)
+
 @Composable
 private fun SubtitleAction(
     textTracks: List<Tracks.Group>,
