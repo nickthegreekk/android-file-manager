@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -49,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -69,6 +71,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,11 +84,15 @@ import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+
+/** Flat slideshow interval: no settings, every photo stays this long. */
+private const val SLIDESHOW_INTERVAL_MS = 3_000L
 
 /** One photo the viewer can page to; pages may come from different folders than the tapped one. */
 data class PhotoRef(val storageId: String, val path: FsPath)
@@ -155,9 +162,25 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
     var deleting by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
+    var slideshow by remember { mutableStateOf(false) }
     val current = ordered.getOrNull(pagerState.currentPage) ?: startRef
 
     LaunchedEffect(pagerState.currentPage) { zoomed = false }
+
+    // Slideshow: every 3 s the next photo in the swiping-right direction (back through the
+    // reversed pager), wrapping at the end. Any manual swipe or delete restarts the 3 s timer
+    // because the effect is keyed on the page. Stopped from the menu or when leaving the viewer.
+    LaunchedEffect(slideshow, pagerState.currentPage, ordered.size) {
+        if (!slideshow || ordered.size < 2) return@LaunchedEffect
+        delay(SLIDESHOW_INTERVAL_MS)
+        val next = if (pagerState.currentPage == 0) ordered.lastIndex else pagerState.currentPage - 1
+        pagerState.animateScrollToPage(next)
+    }
+    val view = LocalView.current
+    DisposableEffect(slideshow) {
+        view.keepScreenOn = slideshow
+        onDispose { view.keepScreenOn = false }
+    }
 
     Scaffold(
         topBar = {
@@ -170,6 +193,16 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                     Box {
                         IconButton(onClick = { moreOpen = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
                         DropdownMenu(moreOpen, onDismissRequest = { moreOpen = false }) {
+                            if (ordered.size > 1 || slideshow) {
+                                DropdownMenuItem(
+                                    text = { Text(if (slideshow) "Stop slideshow" else "Slideshow") },
+                                    leadingIcon = { Icon(Icons.Filled.Slideshow, null) },
+                                    onClick = {
+                                        moreOpen = false
+                                        slideshow = !slideshow
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Share") },
                                 leadingIcon = { Icon(Icons.Filled.Share, null) },

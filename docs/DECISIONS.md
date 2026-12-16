@@ -1590,3 +1590,17 @@ Three items were real or worth hardening; the rest were checked and found not to
 - Verified Redmi: viewer top bar shows Info [838..904] and Menu [970..1036]; menu lists
   Share/Print/Delete; Share from the menu opened ChooserActivity; Picture info still shows
   Dimensions 4630 × 3472 … Focal length 5.43 mm (25 mm equivalent) in the smaller font; 0 FATAL.
+
+## Unreleased (debug b103) — slideshow in the photo viewer menu
+- User: "add a button start a slideshow - no settings some x seconds flat, inside the menu (share/print...)".
+- ImageViewerScreen: `private const val SLIDESHOW_INTERVAL_MS = 3_000L`; state `slideshow`;
+  `LaunchedEffect(slideshow, pagerState.currentPage, ordered.size)`: when on and >1 page, delay 3 s
+  then `animateScrollToPage(currentPage - 1, wrapping 0 → ordered.lastIndex)` — i.e. the same
+  forward order as swiping right through the gallery list; any page change (manual swipe, delete)
+  restarts the timer. While on, `LocalView.keepScreenOn = true` (DisposableEffect). Menu item at
+  the top of the ⋮ DropdownMenu (Icons.Filled.Slideshow) reading "Slideshow" / "Stop slideshow",
+  shown only when there is more than one photo (or the slideshow is running); tapping toggles.
+- Verified Redmi b103: Photos → test-image.png → menu lists Slideshow, Share, Print, Delete;
+  Slideshow → title advanced every ~3 s (test-image.png → IMG-c0869… → Screenshot_20261210… →
+  IMG-0e7ee…, later 2026-12-05-20-42-38-054.jpg); menu then read "Stop slideshow"; after Stop the
+  title stayed the same for 4.5 s. 0 FATAL. Not published (version still 1.0.22 / code 24).
