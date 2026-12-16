@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.commons.compress)
     implementation(libs.androidx.work.runtime.ktx)
+    testImplementation(libs.junit)
 
     implementation(project(":core:fs"))
     implementation(project(":core:smb"))

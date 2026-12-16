@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -101,6 +102,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.ClipEntry
+import com.nikosm.filemanager.data.Compressor
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.CopyConflict
 import com.nikosm.filemanager.data.FileCopier
@@ -177,6 +179,7 @@ fun BrowserScreen(
     var newFileOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
+    var compressing by remember { mutableStateOf<String?>(null) }
     var bookmarksTick by remember { mutableIntStateOf(0) }
     var renameTarget by remember { mutableStateOf<FsPath?>(null) }
     var detailsTarget by remember { mutableStateOf<FsPath?>(null) }
@@ -185,6 +188,25 @@ fun BrowserScreen(
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clip = FileClipboard.items
+    // Long operation on the screen's scope: leaving the browser cancels it and the .part is removed.
+    fun compressEntry(target: FsPath) {
+        if (compressing != null) return
+        compressing = target.name
+        scope.launch {
+            val outcome = runCatching { Compressor.zip(context, storageId, target) }
+            outcome.onSuccess { r ->
+                reload++
+                compressing = null
+                snack.showSnackbar(
+                    "Compressed ${target.name} → ${r.archive.name} (${r.files} file${if (r.files == 1) "" else "s"}, ${formatBytes(r.bytes)})",
+                )
+            }.onFailure { e ->
+                compressing = null
+                if (e is CancellationException) throw e
+                snack.showSnackbar("Compress failed: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
     val copyState by FileCopier.state.collectAsState()
     val copyHidden by FileCopier.hidden.collectAsState()
     var pasteClashes by remember { mutableStateOf<List<ClipEntry>?>(null) }
@@ -579,29 +601,58 @@ fun BrowserScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Breadcrumbs(path, rootLabel, onNavigate)
+            compressing?.let { name ->
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        "Compressing $name…",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
             if (!copyHidden) copyState?.let { cs ->
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        val label = if (cs.running) {
-                            val name = cs.currentName.ifEmpty { "…" }
-                            val speed = formatSpeed(cs.speedBytesPerSec).let { if (it.isEmpty()) "" else " · $it" }
-                            if (cs.totalBytes > 0) {
-                                "Copying $name — ${formatBytes(cs.doneBytes)} / ${formatBytes(cs.totalBytes)}$speed"
-                            } else {
-                                "Copying $name…$speed"
+                        if (cs.running) {
+                            // Name alone on the first line (ellipsized if long); bytes and speed on
+                            // their own line so a long file name can never push the speed out of view.
+                            Text(
+                                "Copying ${cs.currentName.ifEmpty { "…" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val speed = formatSpeed(cs.speedBytesPerSec)
+                            val info = buildString {
+                                if (cs.totalBytes > 0) append("${formatBytes(cs.doneBytes)} / ${formatBytes(cs.totalBytes)}")
+                                if (speed.isNotEmpty()) {
+                                    if (isNotEmpty()) append(" · ")
+                                    append(speed)
+                                }
+                            }
+                            if (info.isNotEmpty()) {
+                                Text(
+                                    info,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
                             }
                         } else {
-                            cs.finished ?: ""
+                            Text(
+                                cs.finished ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                         if (cs.running) {
                             val frac = if (cs.totalBytes > 0) {
                                 (cs.doneBytes.toFloat() / cs.totalBytes).coerceIn(0f, 1f)
@@ -705,6 +756,7 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onCompress = { menuPath = null; compressEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
                                     onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
@@ -745,6 +797,7 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onCompress = { menuPath = null; compressEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
                                     onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
@@ -1158,6 +1211,7 @@ private fun EntryActionMenu(
     onPrint: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
+    onCompress: () -> Unit,
     onRename: () -> Unit,
     onDetails: () -> Unit,
     onDelete: () -> Unit,
@@ -1194,6 +1248,11 @@ private fun EntryActionMenu(
             text = { Text("Cut") },
             leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
             onClick = onCut,
+        )
+        DropdownMenuItem(
+            text = { Text("Compress (zip)") },
+            leadingIcon = { Icon(Icons.Filled.Archive, null) },
+            onClick = onCompress,
         )
         DropdownMenuItem(
             text = { Text("Rename") },

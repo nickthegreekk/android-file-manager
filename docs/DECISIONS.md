@@ -1451,3 +1451,25 @@ Three items were real or worth hardening; the rest were checked and found not to
 - Release: Releases/FileManager-1.0.20-release.apk 10,160,259 B md5 1ab55f4d60ecefe58ad5388845931bff
   sha256 cf9f70b9c7ffc968e31cf004fb9ee3310b59d1969681a0260f0d05dc01e54301 (versionCode 22 /
   1.0.20); 69 core tests green.
+
+## Unreleased (debug b96) — Compress (zip) in the hold-name menu; two-line transfer banner
+- `data/Compressor.kt`: `Compressor.zip(context, storageId, src)` opens a private Fs
+  (`FsFactory.openPrivate`) and delegates to `zipOn(fs, src)` (unit-testable): names the archive
+  `<base>.zip` (file: name without last extension; folder: its name), uniquely (`<base> (2).zip`…)
+  via stat probe; writes `.<archive>.part` and renames (replace=false) into place; `.part` removed
+  in finally under NonCancellable; folder entries are relative to the parent ("test/sub/b.txt"),
+  empty folder gets a "dir/" entry; ZipEntry.time = mtime; 64 KiB buffer; ensureActive per chunk.
+- BrowserScreen: EntryActionMenu got "Compress (zip)" (Icons.Filled.Archive) between Cut and Rename,
+  wired in both list and grid call sites to `compressEntry(path)` (screen scope; guards one at a
+  time; shows a "Compressing <name>…" banner under the breadcrumbs; reload++ then snackbar
+  "Compressed X → X.zip (N files, size)" or "Compress failed: …").
+- Transfer banner: while running, line 1 = "Copying <name>" (maxLines 1, ellipsis), line 2 =
+  "<done> / <total> · <speed>" (always visible; a long name can no longer hide the speed);
+  finished text maxLines 2.
+- `app/src/test/java/com/nikosm/filemanager/data/CompressorTest.kt` (first app-module unit test;
+  `testImplementation(libs.junit)` added to app/build.gradle.kts): 3 tests — file zip (original kept,
+  content equal, no .part), folder zip (entries, nested path, " (2)" name on second run, both
+  archives valid), empty folder ("empty/"). All pass via `:app:testDebugUnitTest --tests
+  *CompressorTest*`.
+- NOT verified on device: the Redmi (99a06cb7) disappeared from adb mid-round (no USB device at
+  all) — the menu item, compress banner and new two-line copy banner still need a device run.
