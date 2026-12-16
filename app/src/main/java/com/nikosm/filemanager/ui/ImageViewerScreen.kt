@@ -33,10 +33,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.PhotoExif
@@ -150,47 +154,58 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
     val current = ordered.getOrNull(pagerState.currentPage) ?: startRef
 
     LaunchedEffect(pagerState.currentPage) { zoomed = false }
 
     Scaffold(
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                    actions = {
-                        IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, "Info") }
-                    },
-                )
-                // Share / Print / Delete live in their own bar under the name; the title bar keeps
-                // only the name and the (i) picture-info button.
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = {
-                        scope.launch {
-                            launchShare(context, current.storageId, listOf(current.path)).onFailure { e ->
-                                Toast.makeText(context, "Share failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
-                            }
+            TopAppBar(
+                title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    // (i) picture info, then a menu with Share / Print / Delete.
+                    IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, "Info") }
+                    Box {
+                        IconButton(onClick = { moreOpen = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
+                        DropdownMenu(moreOpen, onDismissRequest = { moreOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Share") },
+                                leadingIcon = { Icon(Icons.Filled.Share, null) },
+                                onClick = {
+                                    moreOpen = false
+                                    scope.launch {
+                                        launchShare(context, current.storageId, listOf(current.path)).onFailure { e ->
+                                            Toast.makeText(context, "Share failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Print") },
+                                leadingIcon = { Icon(Icons.Filled.Print, null) },
+                                onClick = {
+                                    moreOpen = false
+                                    scope.launch {
+                                        launchPrint(context, current.storageId, current.path).onFailure { e ->
+                                            Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete") },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                                onClick = {
+                                    moreOpen = false
+                                    confirmDelete = true
+                                },
+                            )
                         }
-                    }) { Icon(Icons.Filled.Share, "Share") }
-                    IconButton(onClick = {
-                        scope.launch {
-                            launchPrint(context, current.storageId, current.path).onFailure { e ->
-                                Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }) { Icon(Icons.Filled.Print, "Print") }
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
-                }
-            }
+                    }
+                },
+            )
         },
     ) { padding ->
         HorizontalPager(
@@ -294,25 +309,26 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
             title = { Text("Picture info") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp)
                     val err = infoError
                     val list = rows
                     when {
-                        err != null -> Text("Could not read the picture info: $err", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        err != null -> Text("Could not read the picture info: $err", style = small, color = MaterialTheme.colorScheme.error)
                         list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text("Reading…", style = MaterialTheme.typography.bodySmall)
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Reading…", style = small)
                         }
-                        list.isEmpty() -> Text("No information found for this picture.", style = MaterialTheme.typography.bodySmall)
+                        list.isEmpty() -> Text("No information found for this picture.", style = small)
                         else -> list.forEach { (label, value) ->
-                            Row(Modifier.padding(vertical = 3.dp)) {
+                            Row(Modifier.padding(vertical = 2.dp)) {
                                 Text(
                                     label,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = small,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(96.dp),
+                                    modifier = Modifier.width(88.dp),
                                 )
-                                Text(value, style = MaterialTheme.typography.bodySmall)
+                                Text(value, style = small)
                             }
                         }
                     }

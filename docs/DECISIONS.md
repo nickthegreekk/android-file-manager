@@ -1580,3 +1580,13 @@ Three items were real or worth hardening; the rest were checked and found not to
   length 5.43 mm (25 mm equivalent), Flash Fired — matches ImageMagick's EXIF values on the pulled
   file (raw 588/10000 s, 18900/10000, 5430/1000, 25 mm, Flash 9). Download/test-image.png (PNG):
   Picture info shows Dimensions 800 × 600 only. 0 FATAL. NOT released/pushed (user asked to hold).
+
+## Unreleased (debug b102) — viewer adjustment: Info + ⋮ menu, smaller Picture info text
+- Per user: the second action bar under the title is gone. TopAppBar keeps Back · name · **(i)
+  Info** · **⋮ Menu** (Icons.Filled.MoreVert). The menu (DropdownMenu) holds Share, Print, Delete
+  with leading icons; Delete opens the existing confirm dialog. Picture info dialog text uses
+  bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp), label column 88 dp, row padding 2 dp,
+  spinner 14 dp.
+- Verified Redmi: viewer top bar shows Info [838..904] and Menu [970..1036]; menu lists
+  Share/Print/Delete; Share from the menu opened ChooserActivity; Picture info still shows
+  Dimensions 4630 × 3472 … Focal length 5.43 mm (25 mm equivalent) in the smaller font; 0 FATAL.
