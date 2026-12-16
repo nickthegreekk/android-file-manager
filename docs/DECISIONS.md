@@ -1482,3 +1482,73 @@ Three items were real or worth hardening; the rest were checked and found not to
 - Release: Releases/FileManager-1.0.21-release.apk 10,160,259 B md5 fd3408e0ece1dbb5fb3382335c38059e
   sha256 f1c4dbb7ae157ed5218dc8ea59279a138aa749f27c60eb1d3b74849852ce0de0 (versionCode 23 /
   1.0.21); 72 tests green (69 core + 3 app CompressorTest).
+
+## 1.0.22 — conflicts with context + notification, shared-storage sync folders, compress selected / extract here, checksums, viewer share/delete, daily update check
+
+- **Conflict context** (core + DB v6): `UnresolvedConflict(path, localSize, localMtimeMillis,
+  remoteSize, remoteMtimeMillis)`; `SyncReport.unresolvedInfo` (new field, default empty) filled
+  in the ASK branch from the planner's stats (existing `unresolved` kept). AppStore DB v5 → v6:
+  `sync_conflict` gets `local_size, local_mtime, remote_size, remote_mtime` (ALTER in onUpgrade <6;
+  CONFLICT_TABLE updated for new installs). `PendingConflict` carries the four fields;
+  `replaceConflicts(pairId, Collection<UnresolvedConflict>)`; PairScreen + SyncWorker pass
+  `report.unresolvedInfo`. PairScreen waiting list shows "Local: 35 B · 16 Dec 16:55" /
+  "Server: 29 B · 16 Dec 16:55" under the path (hidden for old zero rows).
+- **Conflict notification**: new `data/SyncNotify.kt` — channel "sync_conflicts", id 4300 +
+  pairId.hashCode() & 0xFFFF, "Sync needs your decision" + "<pair>: N file(s) waiting — Keep local,
+  Keep remote or Keep both", opens MainActivity, auto-cancel; respects POST_NOTIFICATIONS.
+  SyncWorker notifies after a non-aborted run (count 0 → clear); PairScreen clears it when the
+  pending list becomes empty after a run or a resolve.
+- **Shared-storage local sync folders**: `FsFactory.localFolder(context, name)` treats a name
+  starting with "/" as a folder under `Environment.getExternalStorageDirectory()` (needs All files
+  access), anything else as before under the app's external files dir. New
+  `FsFactory.sharedRoot(context)`. AddPairScreen: localFolder with leading "/" is valid and stays
+  absolute; local FolderField opens a chooser dialog (App files (private) → picker at localRoot;
+  Phone storage → `hasSharedAccess()` ? picker at sharedRoot : "All files access needed" dialog
+  with Open settings), both allowRoot=false; picker writes "/…" for phone folders. PairScreen
+  "Local folder: Phone storage/Download/x"; Home pair card "Phone/Download/x ⇄ …".
+- **Compress selected…**: `Compressor.zip(context, storageId, sources: List<FsPath>,
+  archiveName: String? = null)` → `zipManyOn(fs, sources, wantedName)` (zipOn(fs, src) kept):
+  multiple files/folders into one archive; name from prompt (strips a trailing .zip, refuses
+  empty / "/" / "\" / "." / ".."), default "archive" for several; unique name as before.
+  BrowserScreen selection toolbar got Icons.Filled.Archive "Compress" → AlertDialog "Compress N
+  items to zip" with "Archive name (.zip is added)" field → clears selection, compressEntries
+  runs Compressor.zip and shows the snackbar. Hold-menu "Compress (zip)" still compresses one entry
+  with the automatic name. Screen state `compressing` → `busy` (label shown in the banner under the
+  breadcrumbs, used by both compress and extract).
+- **Extract here**: `extractArchive` in ArchiveScreen.kt made internal; hold-name menu shows
+  "Extract here" (Icons.Filled.Unarchive) for files where `isArchive(name)`; `extractEntry(path)`
+  runs extractArchive on the browser's fs, reloads, snackbar with its message.
+- **Checksums in Details**: new `data/Checksums.kt` — `Checksums.of(fs, path)` streams once and
+  returns (SHA-256 hex, MD5 hex). PropertiesDialog (files only) got "Compute checksums" →
+  spinner "Hashing the file…" → SHA-256 (chunked 32 chars per line) + MD5, Retry on error.
+- **Viewer share/delete**: ImageViewerScreen top bar now Share (launchShare), Print, Delete;
+  Delete → AlertDialog ("Move it to the Trash? …" when local & useTrash, else "Delete it
+  permanently?") → Trash.move or private-Fs delete; on success removes the page from the pager's
+  SnapshotStateList (pages.reversed().toMutableStateList(), pageCount follows ordered.size), moves
+  to the remaining page or onBack when empty. PlayerScreen audio top bar got Share.
+- **Daily update check**: UpdateChecker now caches the last good answer in SharedPreferences
+  "update_check" (tag, page, apk, checked_at); `cached(context)`, `isDue(context)` (24 h),
+  `checkIfDue(context)`; `check` saves successful results. HomeScreen runs
+  `LaunchedEffect(resumeTick) { UpdateChecker.checkIfDue(context) }` silently; About starts from
+  `cached(context)` and refreshes via checkIfDue.
+- Tests: SyncExecutorTest ASK test asserts unresolvedInfo sizes (17/19 B) + mtimes; app
+  CompressorTest +2 (multi-source named archive; .ZIP not doubled + bad names refused); new
+  ChecksumsTest (2: SHA-256/MD5 of "hello", empty file). 69 core + 7 app = 76 green.
+- Verified on Redmi (debug b98): DB v5→v6 (user_version 6, new columns, pairs intact);
+  update_check.xml written by Home (tag v1.0.21); new pair sharedsync: Phone storage picker at "/",
+  Download → New folder synctest → Use this folder → saved local_folder "/Download/synctest", card
+  "Phone/Download/synctest ⇄ NAS:/filemanager-sharedtest · two-way"; file placed in
+  /sdcard/Download/synctest → Sync now "transferred 1 file(s), 15 B · Sync complete", file on
+  ziptie; edited both sides with policy Ask me → "Waiting for your decision (1)", "Local: 35 B ·
+  16 Dec 16:55", "Server: 29 B · 16 Dec 16:55", DB row sizes/mtimes; Keep remote resolved, pending
+  0; test pair deleted, synctest + filemanager-sharedtest removed. Multi-select a.txt + b.txt →
+  toolbar Compress icon → dialog "Compress 2 items to zip" prefilled archive → typed "mypack" →
+  "Compressed 2 items → mypack.zip (2 files, 18 B)", entries a.txt/b.txt content correct.
+  Hold mypack.zip name → "Extract here" → folder mypack/a.txt + b.txt. Details of a.txt → Compute
+  checksums → SHA-256 b6a98d9c… / MD5 9f9f90db… match host digests. pic.png in viewer → Share
+  opened ChooserActivity; Delete → "Move it to the Trash?" → Move to Trash → back in browser,
+  file gone, trash row ('pic.png', '/Download/synctest/pic.png'). 0 FATAL. Fixed after testing:
+  toolbar Compress now clears `selected` on confirm (selection had stayed). Not exercised on
+  device: the SyncNotify notification (needs a scheduled worker run) and the audio Share button.
+- Release: Releases/FileManager-1.0.22-release.apk 10,193,027 B md5 505b554e938b70960f5d37b57737d4f3
+  sha256 56ad8e31574f2f0e47a3f423717dc0869a6c32dc16eea106a9b580e2553cba55 (versionCode 24 / 1.0.22).

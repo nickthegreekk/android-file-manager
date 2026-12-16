@@ -10,6 +10,7 @@ import androidx.security.crypto.MasterKey
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.ConflictPolicy
 import com.nikosm.filemanager.sync.SyncMode
+import com.nikosm.filemanager.sync.UnresolvedConflict
 
 /**
  * Storages and sync pairs in SQLite; passwords in [EncryptedSharedPreferences] (Android Keystore-backed master
@@ -222,25 +223,33 @@ class AppStore(context: Context) {
                 out += PendingConflict(
                     path = c.getString(c.getColumnIndexOrThrow("path")),
                     detectedAt = c.getLong(c.getColumnIndexOrThrow("detected_at")),
+                    localSize = c.getLong(c.getColumnIndexOrThrow("local_size")),
+                    localMtimeMillis = c.getLong(c.getColumnIndexOrThrow("local_mtime")),
+                    remoteSize = c.getLong(c.getColumnIndexOrThrow("remote_size")),
+                    remoteMtimeMillis = c.getLong(c.getColumnIndexOrThrow("remote_mtime")),
                 )
             }
             out
         }
 
     /** Replaces the pending-conflict list of a pair with what the last run left unresolved. */
-    fun replaceConflicts(pairId: String, paths: Collection<FsPath>) {
+    fun replaceConflicts(pairId: String, unresolved: Collection<UnresolvedConflict>) {
         val db = helper.writableDatabase
         val old = conflicts(pairId).associate { it.path to it.detectedAt }
         db.beginTransaction()
         try {
             db.delete("sync_conflict", "pair_id = ?", arrayOf(pairId))
             val now = System.currentTimeMillis()
-            for (p in paths) {
-                val key = p.toString()
+            for (c in unresolved) {
+                val key = c.path.toString()
                 val values = ContentValues().apply {
                     put("pair_id", pairId)
                     put("path", key)
                     put("detected_at", old[key] ?: now)
+                    put("local_size", c.localSize)
+                    put("local_mtime", c.localMtimeMillis)
+                    put("remote_size", c.remoteSize)
+                    put("remote_mtime", c.remoteMtimeMillis)
                 }
                 db.insertWithOnConflict("sync_conflict", null, values, SQLiteDatabase.CONFLICT_REPLACE)
             }
@@ -258,7 +267,7 @@ class AppStore(context: Context) {
         helper.writableDatabase.delete("sync_conflict", "pair_id = ?", arrayOf(pairId))
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 5) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "app.db", null, 6) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
@@ -308,6 +317,12 @@ class AppStore(context: Context) {
                 db.execSQL("ALTER TABLE sync_pair ADD COLUMN conflict_policy TEXT NOT NULL DEFAULT 'KEEP_BOTH'")
                 db.execSQL(CONFLICT_TABLE)
             }
+            if (oldVersion < 6) {
+                db.execSQL("ALTER TABLE sync_conflict ADD COLUMN local_size INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE sync_conflict ADD COLUMN local_mtime INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE sync_conflict ADD COLUMN remote_size INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE sync_conflict ADD COLUMN remote_mtime INTEGER NOT NULL DEFAULT 0")
+            }
         }
 
         companion object {
@@ -320,6 +335,8 @@ class AppStore(context: Context) {
             const val CONFLICT_TABLE =
                 "CREATE TABLE IF NOT EXISTS sync_conflict (" +
                     "pair_id TEXT NOT NULL, path TEXT NOT NULL, detected_at INTEGER NOT NULL, " +
+                    "local_size INTEGER NOT NULL DEFAULT 0, local_mtime INTEGER NOT NULL DEFAULT 0, " +
+                    "remote_size INTEGER NOT NULL DEFAULT 0, remote_mtime INTEGER NOT NULL DEFAULT 0, " +
                     "PRIMARY KEY (pair_id, path))"
         }
     }

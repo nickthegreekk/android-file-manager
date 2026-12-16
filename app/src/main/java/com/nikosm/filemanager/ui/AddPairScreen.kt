@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -26,6 +28,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,9 +74,11 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
 
     val trimmedLocal = localFolder.trim()
     val trimmedRemote = remotePath.trim().trim('/')
+    // A leading "/" means a folder in shared phone storage ("/Download/Sync"); without it the
+    // folder lives under the app's own external files dir (the original behaviour).
+    val localShared = trimmedLocal.startsWith("/")
     val localPath = runCatching { FsPath.of(trimmedLocal) }.getOrNull()
-    val localValid = !trimmedLocal.startsWith("/") && '\\' !in trimmedLocal &&
-        localPath != null && !localPath.isRoot
+    val localValid = '\\' !in trimmedLocal && localPath != null && !localPath.isRoot
     val remoteParsed = runCatching { FsPath.of(trimmedRemote) }.getOrNull()
     val remoteValid = remoteParsed != null
 
@@ -117,7 +122,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 modifier = Modifier.padding(top = 8.dp),
             )
             FolderField(
-                label = "Local folder (under app files)",
+                label = "Local folder",
                 value = localFolder,
                 placeholder = "Tap to choose a folder on the phone",
                 onClick = { picker = 2 },
@@ -125,7 +130,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
             )
             if (trimmedLocal.isNotEmpty() && !localValid) {
                 Text(
-                    "Local folder must be relative (no leading /, no \\\\, no .. escaping the folder).",
+                    "Local folder must stay inside the chosen storage (no \\\\, no .. escaping it).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -197,7 +202,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                         name = name.trim(),
                         storageId = storageId,
                         remotePath = remoteParsed?.toString()?.removePrefix("/") ?: "",
-                        localFolder = localPath?.toString()?.removePrefix("/") ?: "",
+                        localFolder = localPath?.toString()?.let { if (localShared) it else it.removePrefix("/") } ?: "",
                         mode = mode,
                         propagateDeletes = propagate,
                         autoSync = autoSync,
@@ -229,15 +234,79 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
         )
     }
     if (picker == 2) {
+        AlertDialog(
+            onDismissRequest = { picker = 0 },
+            title = { Text("Local folder") },
+            text = {
+                Column {
+                    Text(
+                        "App files (private)",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable { picker = 3 }.padding(vertical = 8.dp),
+                    )
+                    Text(
+                        "Under Android/data/.../files. Always available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Phone storage (Downloads, DCIM, …)",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            picker = if (FsFactory.hasSharedAccess()) 4 else 5
+                        }.padding(vertical = 8.dp),
+                    )
+                    Text(
+                        "Any folder on the phone; needs All files access.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { picker = 0 }) { Text("Cancel") }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    if (picker == 5) {
+        AlertDialog(
+            onDismissRequest = { picker = 0 },
+            title = { Text("All files access needed") },
+            text = { Text("Syncing a folder in phone storage needs \"All files access\" for this app. Grant it in the settings screen that opens, then choose the folder again.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    picker = 0
+                    FsFactory.openAllFilesSettings(context)
+                }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton(onClick = { picker = 0 }) { Text("Cancel") } },
+        )
+    }
+    if (picker == 3) {
         FolderPickerDialog(
-            title = "Local folder",
+            title = "App folder",
             subtitle = "Inside the app's folder on the phone (Android/data/.../files)",
             open = { FsFactory.localRoot(context) },
-            start = runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root,
+            start = if (localFolder.startsWith("/")) FsPath.Root else runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root,
             allowRoot = false,
             onDismiss = { picker = 0 },
             onPicked = { picked ->
                 localFolder = picked.toString().removePrefix("/")
+                picker = 0
+            },
+        )
+    }
+    if (picker == 4) {
+        FolderPickerDialog(
+            title = "Phone folder",
+            subtitle = "Shared storage, e.g. Download, DCIM, Documents",
+            open = { FsFactory.sharedRoot(context) ?: error("All files access is needed for phone storage") },
+            start = if (localShared) runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root else FsPath.Root,
+            allowRoot = false,
+            onDismiss = { picker = 0 },
+            onPicked = { picked ->
+                localFolder = picked.toString()
                 picker = 0
             },
         )

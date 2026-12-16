@@ -287,6 +287,11 @@ class SyncExecutorTest {
         val report = executor.run(ask, index)
 
         assertEquals(listOf(FsPath.of("a.txt")), report.unresolved)
+        assertEquals(1, report.unresolvedInfo.size)
+        assertEquals(17L, report.unresolvedInfo[0].localSize)
+        assertEquals(19L, report.unresolvedInfo[0].remoteSize)
+        assertTrue(report.unresolvedInfo[0].localMtimeMillis > 0L)
+        assertTrue(report.unresolvedInfo[0].remoteMtimeMillis > 0L)
         assertTrue(report.conflicts.isEmpty())
         assertEquals(0, report.transferredFiles)
         assertEquals("the local version", String(local.readAllBytes(FsPath.of("a.txt"))))

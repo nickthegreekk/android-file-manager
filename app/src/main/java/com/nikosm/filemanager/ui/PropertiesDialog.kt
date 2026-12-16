@@ -2,6 +2,7 @@ package com.nikosm.filemanager.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,10 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.Checksums
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
 import com.nikosm.filemanager.fs.listRecursive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -82,6 +86,49 @@ fun PropertiesDialog(context: Context, storageId: String, path: FsPath, onDismis
                     }
                     PropRow("Modified", formatDate(st.mtimeMillis))
                     st.fileId?.let { PropRow("Id", it) }
+                    if (!st.isDirectory) {
+                        Spacer(Modifier.height(8.dp))
+                        var hashTry by remember(storageId, path) { mutableIntStateOf(0) }
+                        var hashing by remember(storageId, path) { mutableStateOf(false) }
+                        var hashes by remember(storageId, path) { mutableStateOf<Pair<String, String>?>(null) }
+                        var hashError by remember(storageId, path) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(hashTry) {
+                            if (hashTry == 0) return@LaunchedEffect
+                            hashing = true
+                            hashError = null
+                            try {
+                                val fs = FsFactory.resolve(context, store, storageId) ?: error("Storage not available")
+                                hashes = withContext(Dispatchers.IO) { Checksums.of(fs, path) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                hashError = e.message ?: e::class.simpleName
+                            } finally {
+                                hashing = false
+                            }
+                        }
+                        val done = hashes
+                        when {
+                            done != null -> {
+                                PropRow("SHA-256", done.first.chunked(32).joinToString("\n"))
+                                PropRow("MD5", done.second)
+                            }
+                            hashing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Hashing the file…", style = MaterialTheme.typography.bodySmall)
+                            }
+                            hashError != null -> {
+                                Text(
+                                    "Could not hash: $hashError",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                TextButton(onClick = { hashTry++ }) { Text("Retry") }
+                            }
+                            else -> TextButton(onClick = { hashTry++ }) { Text("Compute checksums") }
+                        }
+                    }
                 }
             }
         },

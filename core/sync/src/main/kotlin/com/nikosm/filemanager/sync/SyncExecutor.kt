@@ -36,11 +36,22 @@ data class SyncReport(
     val aborted: String? = null,
     /** Paths the ASK policy left untouched; the user decides (SyncExecutor.resolve). */
     val unresolved: List<FsPath> = emptyList(),
+    /** The same paths with both sides' current size and mtime, for the "waiting" list. */
+    val unresolvedInfo: List<UnresolvedConflict> = emptyList(),
 ) {
     data class Failure(val path: FsPath, val error: Throwable)
 
     val isComplete: Boolean get() = aborted == null && failures.isEmpty()
 }
+
+/** One path left for the user by the ASK policy, with what both sides reported when the run saw it. */
+data class UnresolvedConflict(
+    val path: FsPath,
+    val localSize: Long,
+    val localMtimeMillis: Long,
+    val remoteSize: Long,
+    val remoteMtimeMillis: Long,
+)
 
 /**
  * Turns a [SyncPlanner] plan into transfers.
@@ -95,6 +106,7 @@ class SyncExecutor(
         var bytes = 0L
         val conflicts = ArrayList<FsPath>()
         val unresolved = ArrayList<FsPath>()
+        val unresolvedInfo = ArrayList<UnresolvedConflict>()
         val failures = ArrayList<SyncReport.Failure>()
 
         /**
@@ -184,6 +196,17 @@ class SyncExecutor(
                         ConflictPolicy.ASK -> {
                             // Change nothing: the files stay as they are until the user decides.
                             unresolved += action.path
+                            val localSide = localStats[action.path]
+                            val remoteSide = remoteStats[action.path]
+                            if (localSide != null && remoteSide != null) {
+                                unresolvedInfo += UnresolvedConflict(
+                                    path = action.path,
+                                    localSize = localSide.size,
+                                    localMtimeMillis = localSide.mtimeMillis,
+                                    remoteSize = remoteSide.size,
+                                    remoteMtimeMillis = remoteSide.mtimeMillis,
+                                )
+                            }
                             listener.onConflictPending(action.path)
                         }
 
@@ -258,7 +281,10 @@ class SyncExecutor(
             }
         }
 
-        return SyncReport(actions, files, bytes, conflicts, failures, unresolved = unresolved)
+        return SyncReport(
+            actions, files, bytes, conflicts, failures,
+            unresolved = unresolved, unresolvedInfo = unresolvedInfo,
+        )
     }
 
     /**

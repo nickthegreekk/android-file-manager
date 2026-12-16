@@ -69,6 +69,39 @@ class CompressorTest {
     }
 
     @Test
+    fun `zips several entries into one named archive`(): Unit = runBlocking {
+        val fs = newFs()
+        fs.writeAllBytes(FsPath.of("a.txt"), "A".toByteArray())
+        fs.writeAllBytes(FsPath.of("folder/b.txt"), "BB".toByteArray())
+
+        val r = Compressor.zipManyOn(fs, listOf(FsPath.of("a.txt"), FsPath.of("folder")), "my pack")
+
+        assertEquals("my pack.zip", r.archive.name)
+        assertEquals(2, r.files)
+        assertEquals(3L, r.bytes)
+        val zip = File(root, "my pack.zip")
+        assertEquals(setOf("a.txt", "folder/b.txt"), names(zip).toSet())
+        assertEquals("A", content(zip, "a.txt"))
+        assertEquals("BB", content(zip, "folder/b.txt"))
+    }
+
+    @Test
+    fun `a custom name ending in zip is not doubled and bad names are refused`(): Unit = runBlocking {
+        val fs = newFs()
+        fs.writeAllBytes(FsPath.of("a.txt"), "A".toByteArray())
+        val r = Compressor.zipManyOn(fs, listOf(FsPath.of("a.txt")), "backup.ZIP")
+        assertEquals("backup.zip", r.archive.name)
+        for (bad in listOf("", "  ", "x/y", "..", "a\\b")) {
+            try {
+                Compressor.zipManyOn(fs, listOf(FsPath.of("a.txt")), bad)
+                throw AssertionError("name '$bad' should be refused")
+            } catch (e: IllegalStateException) {
+                // expected
+            }
+        }
+    }
+
+    @Test
     fun `an empty folder still makes a valid archive`(): Unit = runBlocking {
         val fs = newFs()
         fs.createDirectory(FsPath.of("empty"))

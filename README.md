@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.21** (versionCode 23). No ads, no analytics, no cloud, no root.
+**Status: 1.0.22** (versionCode 24). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -22,9 +22,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Browser**: list/grid, sort, breadcrumbs, hidden-files toggle, search (local and remote).
   Hold an icon to start multi-selection, hold a name for the entry menu.
   Actions: copy, cut (move), paste, rename, new folder, new file, delete, share, Open with,
-  **Compress (zip)** (hold a name → zips the file or folder into `<name>.zip` in the same folder,
-  never overwriting), Properties, Bookmark, Add to home screen (pinned launcher shortcut, with
-  incoming share/VIEW).
+  **Compress (zip)** (hold a name, or select several items and pick a name → a `<name>.zip` in the
+  same folder, never overwriting), **Extract here** on archives (hold a zip/tar/gz name), Properties
+  (with streaming **SHA-256 / MD5** checksums for files), Bookmark, Add to home screen (pinned
+  launcher shortcut, with incoming share/VIEW).
   - Paste asks when a name already exists: **Keep both** (number the new copy), **Replace existing**
     or **Skip existing**.
   - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
@@ -39,8 +40,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   own line, and can be hidden or cancelled.
 
 ### Sync (the point of the app)
-- A **pair** is one local folder ⇄ one folder on a server. Direction: upload, download or two-way;
-  deletes propagate only when asked.
+- A **pair** is one local folder ⇄ one folder on a server. The local folder can be inside the app's
+  private files folder or **any folder on phone storage** (Download, DCIM, Documents, … — needs
+  All files access). Direction: upload, download or two-way; deletes propagate only when asked.
 - Paths are chosen with a **folder picker** (browse the share or the app's local folders, create a
   new folder on the way) — no typing paths.
 - **Schedule**: off (manual) or a slider from every 15 minutes to every day, run by WorkManager;
@@ -51,16 +53,20 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   - **Keep both** — the server's copy is renamed to `<name> (conflict <time>)` and both sides end up
     with both files;
   - **Ask me** — nothing is changed; the file is listed under "Waiting for your decision" on the pair
-    screen (and counted on Home) with **Keep local / Keep remote / Keep both** buttons.
+    screen (and counted on Home) with its **local and server size + modified time** and
+    **Keep local / Keep remote / Keep both** buttons. A scheduled run that leaves files waiting
+    posts a notification; it clears once the pair has no pending conflicts.
 - **Engine**: change detection is (size, mtime) per side against a SQLite index; writes go to
   `name.part` and are renamed into place; an interrupted transfer resumes from the leftover `.part`
   plus a sidecar that pins the source version; an unreadable listing aborts the run rather than
   treating files as deleted. Manual and scheduled runs share a per-pair lock.
 
 ### Viewers, editors, printing
-- **Photos**: full-screen viewer with swipe paging. Opened from the Photos screen it pages through
-  that list across folders in the shown sort/album order; opened from a browser folder it pages
-  that folder's images. Pinch/double-tap zoom and pan, EXIF rotation, downsampling for large files.
+- **Photos**: full-screen viewer with swipe paging, **Share** and **Delete** (local files go to
+  Trash; it then moves to the next photo) in its top bar. Opened from the Photos screen it pages
+  through that list across folders in the shown sort/album order; opened from a browser folder it
+  pages that folder's images. Pinch/double-tap zoom and pan, EXIF rotation, downsampling for large
+  files. The audio player can share the current track too.
 - **Video & audio** (media3/ExoPlayer, background playback via `MediaSessionService`): fullscreen
   controls, subtitles, gestures, and an arm64 FFmpeg audio extension so AC-3/E-AC3/DTS/TrueHD tracks
   the platform cannot decode still play.
@@ -75,16 +81,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - Workspace tabs: rename the open tabs.
 - Files: show hidden files, move deleted local items to Trash.
 - Home menu (⋮): Settings, About. About shows the version, links to the GitHub repository and
-  checks GitHub releases for a newer version (Download APK / Release page when one exists).
+  checks GitHub releases for a newer version (Download APK / Release page when one exists). The
+  check also runs silently at most once a day, and its last answer is cached so About opens with
+  it already filled in.
 
 ## Known limits
 - Android 11+ (minSdk 30), arm64 only, English only.
-- A pair's local side is a folder under the app's own external files dir
-  (`Android/data/<package>/files/...`) — the picker offers only those, not arbitrary device folders
-  like DCIM or Download.
 - Remote storages have no Trash; "Replace existing" on a folder merges into it.
-- Scheduled runs that leave conflicts waiting show up in the pair screen and on Home; they do not
-  post a notification yet.
 - No FTP, no cloud providers, no root, no app lock — deliberate.
 
 ## Layout
@@ -101,7 +104,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (72 tests, core + app).
+settled runs under JUnit with no device, network or Android runtime (76 tests, core + app).
 
 ## Build
 

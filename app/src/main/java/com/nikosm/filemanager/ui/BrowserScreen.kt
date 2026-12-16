@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -179,7 +180,9 @@ fun BrowserScreen(
     var newFileOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
-    var compressing by remember { mutableStateOf<String?>(null) }
+    // One long archive operation at a time: its banner text ("Compressing x…" / "Extracting x…").
+    var busy by remember { mutableStateOf<String?>(null) }
+    var compressAsk by remember { mutableStateOf<List<FsPath>?>(null) }
     var bookmarksTick by remember { mutableIntStateOf(0) }
     var renameTarget by remember { mutableStateOf<FsPath?>(null) }
     var detailsTarget by remember { mutableStateOf<FsPath?>(null) }
@@ -188,22 +191,45 @@ fun BrowserScreen(
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clip = FileClipboard.items
-    // Long operation on the screen's scope: leaving the browser cancels it and the .part is removed.
-    fun compressEntry(target: FsPath) {
-        if (compressing != null) return
-        compressing = target.name
+    // Long operations on the screen's scope: leaving the browser cancels them and a .part is removed.
+    fun compressEntries(sources: List<FsPath>, wantedName: String?) {
+        if (busy != null || sources.isEmpty()) return
+        val label = if (sources.size == 1) sources[0].name else "${sources.size} items"
+        busy = "Compressing $label…"
         scope.launch {
-            val outcome = runCatching { Compressor.zip(context, storageId, target) }
+            val outcome = runCatching { Compressor.zip(context, storageId, sources, wantedName) }
             outcome.onSuccess { r ->
                 reload++
-                compressing = null
+                busy = null
                 snack.showSnackbar(
-                    "Compressed ${target.name} → ${r.archive.name} (${r.files} file${if (r.files == 1) "" else "s"}, ${formatBytes(r.bytes)})",
+                    "Compressed $label → ${r.archive.name} (${r.files} file${if (r.files == 1) "" else "s"}, ${formatBytes(r.bytes)})",
                 )
             }.onFailure { e ->
-                compressing = null
+                busy = null
                 if (e is CancellationException) throw e
                 snack.showSnackbar("Compress failed: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    fun extractEntry(target: FsPath) {
+        if (busy != null) return
+        val f = fs
+        if (f == null) {
+            scope.launch { snack.showSnackbar("Storage not available") }
+            return
+        }
+        busy = "Extracting ${target.name}…"
+        scope.launch {
+            val outcome = runCatching { extractArchive(f, target) { } }
+            outcome.onSuccess { msg ->
+                reload++
+                busy = null
+                snack.showSnackbar(msg)
+            }.onFailure { e ->
+                busy = null
+                if (e is CancellationException) throw e
+                snack.showSnackbar("Extract failed: ${e.message ?: e::class.simpleName}")
             }
         }
     }
@@ -450,6 +476,7 @@ fun BrowserScreen(
                         IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, "Share") }
                         IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
                         IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
+                        IconButton({ compressAsk = chosen.map { it.path } }) { Icon(Icons.Filled.Archive, "Compress") }
                         IconButton({ pendingDelete = selected.toList() }) { Icon(Icons.Filled.Delete, "Delete") }
                         if (single) {
                             var more by remember { mutableStateOf(false) }
@@ -601,13 +628,13 @@ fun BrowserScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Breadcrumbs(path, rootLabel, onNavigate)
-            compressing?.let { name ->
+            busy?.let { label ->
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        "Compressing $name…",
+                        label,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -756,7 +783,8 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
-                                    onCompress = { menuPath = null; compressEntry(entry.path) },
+                                    onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
+                                    onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
                                     onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
@@ -797,7 +825,8 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
-                                    onCompress = { menuPath = null; compressEntry(entry.path) },
+                                    onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
+                                    onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
                                     onDetails = { menuPath = null; detailsTarget = entry.path },
                                     onDelete = { menuPath = null; pendingDelete = listOf(entry.path) },
@@ -1009,6 +1038,51 @@ fun BrowserScreen(
         )
     }
 
+    compressAsk?.let { paths ->
+        val first = entries.firstOrNull { it.path == paths.firstOrNull() }
+        val defaultName = remember(paths) {
+            if (paths.size == 1) {
+                val n = paths.first().name
+                val isDir = first?.isDirectory ?: false
+                if (isDir) n else n.substringBeforeLast('.', n).ifEmpty { n }
+            } else "archive"
+        }
+        var zipName by remember(paths) { mutableStateOf(defaultName) }
+        AlertDialog(
+            onDismissRequest = { compressAsk = null },
+            title = { Text(if (paths.size == 1) "Compress to zip" else "Compress ${paths.size} items to zip") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        zipName, { zipName = it },
+                        label = { Text("Archive name (.zip is added)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Saved in this folder; the originals stay.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = zipName.isNotBlank() && busy == null,
+                    onClick = {
+                        val n = zipName.trim()
+                        val toZip = paths
+                        compressAsk = null
+                        selected = emptySet()
+                        compressEntries(toZip, n)
+                    },
+                ) { Text("Compress") }
+            },
+            dismissButton = { TextButton(onClick = { compressAsk = null }) { Text("Cancel") } },
+        )
+    }
+
     detailsTarget?.let { target ->
         PropertiesDialog(context, storageId, target) { detailsTarget = null }
     }
@@ -1212,6 +1286,7 @@ private fun EntryActionMenu(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onCompress: () -> Unit,
+    onExtract: () -> Unit,
     onRename: () -> Unit,
     onDetails: () -> Unit,
     onDelete: () -> Unit,
@@ -1254,6 +1329,13 @@ private fun EntryActionMenu(
             leadingIcon = { Icon(Icons.Filled.Archive, null) },
             onClick = onCompress,
         )
+        if (!entry.isDirectory && isArchive(entry.path.name)) {
+            DropdownMenuItem(
+                text = { Text("Extract here") },
+                leadingIcon = { Icon(Icons.Filled.Unarchive, null) },
+                onClick = onExtract,
+            )
+        }
         DropdownMenuItem(
             text = { Text("Rename") },
             leadingIcon = { Icon(Icons.Filled.Edit, null) },

@@ -125,6 +125,8 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // Silent update check at most once a day; About then shows the cached answer at once.
+    LaunchedEffect(resumeTick) { UpdateChecker.checkIfDue(context) }
     val volumes = remember(refresh, resumeTick) { FsFactory.removableVolumes(context) }
     val pairs = remember(refresh) { store.pairs() }
     // Pending-conflict counts per pair, queried off the main thread (never inside composition).
@@ -402,8 +404,9 @@ fun HomeScreen(
                         Column(Modifier.weight(1f)) {
                             Text(pair.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             val waiting = waitingByPair[pair.id] ?: 0
+                            val localLabel = if (pair.localFolder.startsWith("/")) "Phone${pair.localFolder}" else pair.localFolder
                             Text(
-                                "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
+                                "$localLabel ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
                                     if (waiting > 0) " · $waiting waiting" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -463,8 +466,8 @@ fun HomeScreen(
 
     if (aboutOpen) {
         val version = remember { UpdateChecker.currentVersion(context) }
-        var update by remember { mutableStateOf<UpdateCheck?>(null) }
-        LaunchedEffect(Unit) { update = UpdateChecker.check(context) }
+        var update by remember { mutableStateOf<UpdateCheck?>(UpdateChecker.cached(context)) }
+        LaunchedEffect(Unit) { update = UpdateChecker.checkIfDue(context) }
         val openUri = LocalUriHandler.current
         AlertDialog(
             onDismissRequest = { aboutOpen = false },

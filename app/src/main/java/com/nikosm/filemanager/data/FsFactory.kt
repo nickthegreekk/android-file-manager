@@ -31,8 +31,16 @@ object FsFactory {
         )
     }
 
-    fun localFolder(context: Context, name: String): LocalFs =
-        LocalFs(File(context.getExternalFilesDir(null), name).apply { mkdirs() }.toPath())
+    fun localFolder(context: Context, name: String): LocalFs {
+        // A name starting with "/" is a folder in shared phone storage (e.g. "/Download/Sync");
+        // anything else is a folder under the app's own external files dir, as before.
+        val root = if (name.startsWith("/")) Environment.getExternalStorageDirectory() else context.getExternalFilesDir(null)
+        return LocalFs(File(root, name.trimStart('/')).apply { mkdirs() }.toPath())
+    }
+
+    /** Shared phone storage as an Fs, when "All files access" has been granted. */
+    fun sharedRoot(context: Context): LocalFs? =
+        if (hasSharedAccess()) LocalFs(Environment.getExternalStorageDirectory().toPath()) else null
 
     fun localRoot(context: Context): LocalFs =
         LocalFs(context.getExternalFilesDir(null)!!.toPath())

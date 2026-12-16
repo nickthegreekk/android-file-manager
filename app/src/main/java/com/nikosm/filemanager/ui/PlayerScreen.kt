@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Pause
@@ -341,7 +342,12 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     navigationIcon = {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     },
-                    actions = { SubtitleAction(textTracks, controller) },
+                    actions = {
+                        SubtitleAction(textTracks, controller)
+                        IconButton(onClick = {
+                            scope.launch { launchShare(context, storageId, listOf(path)) }
+                        }) { Icon(Icons.Filled.Share, "Share") }
+                    },
                 )
             }
         },

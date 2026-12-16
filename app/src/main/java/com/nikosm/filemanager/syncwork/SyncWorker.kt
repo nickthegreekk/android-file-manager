@@ -8,6 +8,7 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.SqliteSyncIndex
 import com.nikosm.filemanager.data.SyncGate
+import com.nikosm.filemanager.data.SyncNotify
 import com.nikosm.filemanager.data.SyncStatus
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
@@ -52,7 +53,10 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
             }
             // Paths the ASK policy left alone are remembered so the pair screen can offer the choice.
             // An aborted run says nothing about conflicts, so it must not wipe the pending list.
-            if (report.aborted == null) store.replaceConflicts(pair.id, report.unresolved)
+            if (report.aborted == null) {
+                store.replaceConflicts(pair.id, report.unresolvedInfo)
+                SyncNotify.notify(applicationContext, pair.id, pair.name, report.unresolved.size)
+            }
             val summary = "Scheduled run ${stamp()}: " +
                 if (report.isComplete) {
                     "ok — ${report.transferredFiles} file(s), ${report.transferredBytes} bytes" +

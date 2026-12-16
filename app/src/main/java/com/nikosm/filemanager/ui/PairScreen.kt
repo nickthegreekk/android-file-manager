@@ -52,6 +52,7 @@ import com.nikosm.filemanager.data.SqliteSyncIndex
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.data.SyncGate
 import com.nikosm.filemanager.data.SyncStatus
+import com.nikosm.filemanager.data.SyncNotify
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.sync.ConflictResolution
 import com.nikosm.filemanager.sync.SyncAction
@@ -70,6 +71,9 @@ import java.util.Locale
 private val syncScope = kotlinx.coroutines.CoroutineScope(
     kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate,
 )
+
+private fun conflictTime(ms: Long): String =
+    if (ms <= 0L) "—" else SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(ms))
 
 /** One sync pair: its settings, scheduling, a "Sync now" button, live progress and the last report. */
 @Composable
@@ -161,7 +165,9 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                     }
                 }
                 notes = notes + message
-                conflicts = withContext(Dispatchers.IO) { store.conflicts(pairId) }
+                val remaining = withContext(Dispatchers.IO) { store.conflicts(pairId) }
+                conflicts = remaining
+                if (remaining.isEmpty()) SyncNotify.clear(context, pairId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -196,7 +202,10 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 Text("Pair or storage not found.")
                 return@Column
             }
-            Text("Local folder: ${current.localFolder}", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Local folder: " + if (current.localFolder.startsWith("/")) "Phone storage${current.localFolder}" else current.localFolder,
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Text("Server: ${storage.name} (${storage.url})", style = MaterialTheme.typography.bodyMedium)
             Text("Server folder: ${current.remotePath.ifEmpty { "/" }}", style = MaterialTheme.typography.bodyMedium)
             Text(
@@ -243,6 +252,18 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 conflicts.forEach { c ->
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Text(c.path.removePrefix("/"), style = MaterialTheme.typography.bodyMedium)
+                        if (c.localMtimeMillis > 0L || c.remoteMtimeMillis > 0L) {
+                            Text(
+                                "Local: ${formatBytes(c.localSize)} · ${conflictTime(c.localMtimeMillis)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "Server: ${formatBytes(c.remoteSize)} · ${conflictTime(c.remoteMtimeMillis)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_LOCAL) }) { Text("Keep local") }
                             TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_REMOTE) }) { Text("Keep remote") }
@@ -314,7 +335,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                     }
                                     // An aborted run (listing failed) says nothing about conflicts:
                                     // keep the existing pending list instead of wiping it.
-                                    if (result.aborted == null) store.replaceConflicts(current.id, result.unresolved)
+                                    if (result.aborted == null) store.replaceConflicts(current.id, result.unresolvedInfo)
                                     buildString {
                                         append("Planned ${result.actions.size} action(s), transferred ${result.transferredFiles} file(s), ${formatBytes(result.transferredBytes)}")
                                         append("\nConflicts ${result.conflicts.size} · waiting ${result.unresolved.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
@@ -327,7 +348,9 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                 }
                             }
                             report = summary
-                            conflicts = withContext(Dispatchers.IO) { store.conflicts(pairId) }
+                            val remaining = withContext(Dispatchers.IO) { store.conflicts(pairId) }
+                            conflicts = remaining
+                            if (remaining.isEmpty()) SyncNotify.clear(context, pairId)
                             Log.i("SyncUI", summary)
                             val stamp = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
                             val line = "Manual run $stamp: " + summary.lineSequence().first()

@@ -40,6 +40,11 @@ data class PairConfig(
 data class PendingConflict(
     val path: String,
     val detectedAt: Long,
+    /** What each side reported when the conflict was found (0 for rows stored before v6). */
+    val localSize: Long = 0L,
+    val localMtimeMillis: Long = 0L,
+    val remoteSize: Long = 0L,
+    val remoteMtimeMillis: Long = 0L,
 )
 
 /** A bookmarked folder (local or on a storage), shown on Home. */

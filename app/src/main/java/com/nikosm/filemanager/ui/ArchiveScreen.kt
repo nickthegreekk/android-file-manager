@@ -234,7 +234,7 @@ private suspend fun copyStream(input: InputStream, out: java.io.OutputStream): L
     return total
 }
 
-private suspend fun extractArchive(fs: Fs, path: FsPath, onProgress: (String) -> Unit): String {
+internal suspend fun extractArchive(fs: Fs, path: FsPath, onProgress: (String) -> Unit): String {
     val name = path.name
     val lower = name.lowercase()
     val parent = path.parent ?: FsPath.Root
