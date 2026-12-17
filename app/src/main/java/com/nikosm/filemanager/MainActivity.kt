@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +26,7 @@ private data class LaunchRequest(
     val incoming: Incoming? = null,
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -81,6 +81,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+override fun onStop() {
+        super.onStop()
+        com.nikosm.filemanager.vault.VaultManager.lock()
     }
 
     override fun onNewIntent(intent: Intent) {

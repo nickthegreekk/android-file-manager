@@ -22,6 +22,7 @@ import com.nikosm.filemanager.data.ClipEntry
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.SessionStore
+import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
 import kotlinx.coroutines.launch
@@ -84,6 +85,13 @@ fun FileManagerApp(
     }
     val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
 
+    val activeTabStorage = tabs.active?.storageId
+    // Lock the vault as soon as the active tab is not the vault (tab switch, back to Home, close).
+    LaunchedEffect(activeTabStorage, tabs.tabs.size) {
+        if (activeTabStorage != FsFactory.STORAGE_VAULT && com.nikosm.filemanager.vault.VaultManager.isUnlocked()) {
+            com.nikosm.filemanager.vault.VaultManager.lock()
+        }
+    }
     // Persist tabs + clipboard on every change.
     val tabSnapshot = tabs.tabs.toList()
     val activeIndex = tabSnapshot.indexOfFirst { it.id == tabs.activeId }
@@ -178,6 +186,7 @@ fun FileManagerApp(
         NavHost(navController = nav, startDestination = startDestination) {
             composable("home") {
                 HomeScreen(
+                    onOpenVault = { nav.navigate("vault") },
                     onOpenStorage = { id ->
                         tabs.open(id)
                         nav.navigate("browse")
@@ -250,6 +259,15 @@ fun FileManagerApp(
             composable("trash") {
                 TrashScreen(onBack = { nav.popBackStack() })
             }
+            composable("vault") {
+                VaultScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpen = {
+                        tabs.open(FsFactory.STORAGE_VAULT, FsPath.Root)
+                        nav.navigate("browse") { launchSingleTop = true }
+                    },
+                )
+            }
             composable("browse") {
                 val tab = tabs.active
                 if (tab == null) {
@@ -259,8 +277,19 @@ fun FileManagerApp(
                     BrowserScreen(
                         storageId = tab.storageId,
                         path = tab.path,
-                        onNavigate = { next -> tabs.navigate(tab.id, next) },
-                        onExit = leaveBrowser,
+                        onNavigate = { next ->
+                            if (tab.storageId == FsFactory.STORAGE_LOCAL && next.segments == listOf(com.nikosm.filemanager.vault.VaultManager.DIR_NAME) &&
+                                com.nikosm.filemanager.vault.VaultManager.exists(context)
+                            ) {
+                                nav.navigate("vault")
+                            } else {
+                                tabs.navigate(tab.id, next)
+                            }
+                        },
+                        onExit = {
+                            if (tab.storageId == FsFactory.STORAGE_VAULT) com.nikosm.filemanager.vault.VaultManager.lock()
+                            leaveBrowser()
+                        },
                         onPlay = { file -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenImage = { file -> nav.navigate("image?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenText = { file -> nav.navigate("text?storage=${tab.storageId}&path=${encodePath(file)}") },

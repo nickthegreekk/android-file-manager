@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
@@ -100,6 +101,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
+    onOpenVault: () -> Unit,
     onOpenStorage: (String) -> Unit,
     onOpenMedia: (MediaKind) -> Unit,
     onAddStorage: () -> Unit,
@@ -252,6 +254,21 @@ fun HomeScreen(
                         Column {
                             Text(Tr.t("Internal storage"), style = MaterialTheme.typography.titleMedium)
                             Text(Tr.t("Photos, downloads, documents — needs All files access"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item {
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clickable { onOpenVault() },
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(Tr.t("Vault"), style = MaterialTheme.typography.titleMedium)
+                            Text(Tr.t("Encrypted folder — open with password or fingerprint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

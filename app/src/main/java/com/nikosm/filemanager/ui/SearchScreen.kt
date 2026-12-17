@@ -260,12 +260,13 @@ private suspend fun searchWalk(
             continue
         }
         for (c in children) {
-            if (c.path.name.contains(query, ignoreCase = true)) {
+            val isVaultDir = depth == 0 && c.isDirectory && c.path.segments.size == 1 && c.path.name == com.nikosm.filemanager.vault.VaultManager.DIR_NAME && fs.scheme == "file"
+            if (!isVaultDir && c.path.name.contains(query, ignoreCase = true)) {
                 onHit(c.path, c.isDirectory)
                 found++
                 if (found >= limit) return
             }
-            if (c.isDirectory && depth < maxDepth && !(c.path.name.startsWith(".") && !query.startsWith("."))) {
+            if (!isVaultDir && c.isDirectory && depth < maxDepth && !(c.path.name.startsWith(".") && !query.startsWith("."))) {
                 queue.add(c.path to depth + 1)
             }
         }

@@ -55,6 +55,7 @@ object Thumbs {
 
     suspend fun load(context: Context, storageId: String, path: FsPath, size: Long, mtimeMillis: Long): ImageBitmap? {
         val name = path.name
+        if (storageId == com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT) return null
         if (!isImage(name) && !isVideo(name)) return null
         val app = context.applicationContext
         prune(app)

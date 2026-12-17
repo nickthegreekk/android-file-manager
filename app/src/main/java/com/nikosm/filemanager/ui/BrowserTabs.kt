@@ -135,6 +135,7 @@ fun BrowserTabStrip(
         return when {
             id == FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
             id == FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
+            id == FsFactory.STORAGE_VAULT -> Tr.t("Vault")
             id.startsWith("volume:") -> volumes.firstOrNull { it.id == id }?.label ?: Tr.t("Removable")
             else -> store.storage(id)?.name ?: id
         }
