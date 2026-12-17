@@ -14,6 +14,7 @@ object Prefs {
     private const val KEY_DYNAMIC_COLOR = "dynamic_color"
     private const val KEY_ACCENT_COLOR = "accent_color"
     private const val KEY_SYNC_WIFI_ONLY = "sync_wifi_only"
+    private const val KEY_VIEW_MODE = "view_mode"
 
     private val _showHidden = MutableStateFlow(false)
 
@@ -45,6 +46,11 @@ object Prefs {
     /** Scheduled syncs run only on unmetered (Wi-Fi) networks; off = any connection. */
     val syncWifiOnly: StateFlow<Boolean> = _syncWifiOnly
 
+    private val _viewMode = MutableStateFlow(ViewMode.DETAIL)
+
+    /** How folder and media lists are drawn: Detail list (rows with size/date) by default. */
+    val viewMode: StateFlow<ViewMode> = _viewMode
+
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         _showHidden.value = prefs.getBoolean(KEY_SHOW_HIDDEN, false)
@@ -53,6 +59,8 @@ object Prefs {
         _dynamicColor.value = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
         _accentColor.value = prefs.getString(KEY_ACCENT_COLOR, "#6750A4") ?: "#6750A4"
         _syncWifiOnly.value = prefs.getBoolean(KEY_SYNC_WIFI_ONLY, true)
+        val savedView = prefs.getString(KEY_VIEW_MODE, ViewMode.DETAIL.name) ?: ViewMode.DETAIL.name
+        _viewMode.value = ViewMode.entries.firstOrNull { it.name == savedView } ?: ViewMode.DETAIL
     }
 
     fun setThemeMode(context: Context, value: String) {
@@ -90,4 +98,18 @@ object Prefs {
             .edit().putBoolean(KEY_SHOW_HIDDEN, value).apply()
         _showHidden.value = value
     }
+
+    fun setViewMode(context: Context, value: ViewMode) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_VIEW_MODE, value.name).apply()
+        _viewMode.value = value
+    }
+}
+
+/** How folder and media lists are drawn; Detail list (rows with size/date) is the default. */
+enum class ViewMode(val label: String) {
+    LIST("List"),
+    DETAIL("Detail list"),
+    GRID3("Three icons"),
+    GRID4("Four icons"),
 }

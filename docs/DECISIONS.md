@@ -1679,3 +1679,30 @@ Three items were real or worth hardening; the rest were checked and found not to
 - Verified Redmi b107: tap FAB → menu appears above it (New folder / New file / New text file
   at y≈1721/1853/1985); New text file → dialog prefilled "New text file.txt" (Create/Cancel);
   ⋮ menu shows Name/Size/.../Show hidden files only.
+
+## Unreleased (debug b108) — FAB loses New file; 4 view modes; top-bar order
+- FAB create menu is now **New folder** + **New text file** only; "New file" entry, its state and
+  its dialog were removed.
+- Top bar (browser, not selecting): order left→right = [Paste] · Search · **View** · **Refresh** ·
+  **⋮ More** — i.e. counting from the right the three-dots menu is first, then Refresh, then View.
+  The MoreVert menu's contentDescription changed "Sort" → "More" (it also holds hidden/bookmark/
+  trash toggles). It is now wrapped in a Box so the popup anchors to the button.
+- View modes: `ViewMode { LIST, DETAIL, GRID3, GRID4 }` in data/Prefs.kt, labels "List",
+  "Detail list", "Three icons", "Four icons". Persisted in SharedPreferences `settings` key
+  `view_mode` (Prefs.viewMode StateFlow, Prefs.setViewMode), default DETAIL, shared by the browser
+  and the Photos/Videos/Music screens. `ui/ViewModes.kt` has `viewModeIcon()` and the composable
+  `ViewModeButton(current, onPick)` (top-bar icon = current mode's icon, desc "View"; dropdown
+  with ✓ on the current mode).
+  - Browser: LIST = CompactListEntry (30dp glyph + single-line name, no size/date);
+    DETAIL = ListEntry (unchanged); GRID3/GRID4 = LazyVerticalGrid GridCells.Fixed(3/4) of
+    GridEntry (was Adaptive 104dp).
+  - MediaScreen: LIST = MediaCompactRow; DETAIL = MediaRow; GRID3/GRID4 = LazyVerticalGrid
+    Fixed(3/4) of MediaTile (square thumbnail via rememberThumb with kind icon fallback + name
+    labelSmall below). The item dropdown was extracted to MediaItemMenu and invoked via a local
+    `showMenu` composable lambda; ViewModeButton added after Sort and Album in the top bar.
+- Verified Redmi b108: top bar Search/View/Refresh/More at x 574/706/838/970; FAB menu has only
+  New folder + New text file; browser List rows are compact full-width rows with no "Folder · date"
+  line; Three icons gives 3 columns (x≈61/407/752), Four icons 4 columns (x≈61/320/579/838);
+  Photos top bar shows Sort, Album, View and followed the shared pref (Three icons immediately);
+  Photos Four icons x≈50/309/568/827, List rows single-line, Detail list back to meta lines;
+  left on Detail list, settings.xml holds view_mode.

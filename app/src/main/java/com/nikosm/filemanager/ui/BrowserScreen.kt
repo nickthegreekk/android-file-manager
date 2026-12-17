@@ -113,6 +113,7 @@ import com.nikosm.filemanager.data.PinnedHostKeys
 import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.Prefs
+import com.nikosm.filemanager.data.ViewMode
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
@@ -173,12 +174,11 @@ fun BrowserScreen(
     var reload by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
-    var grid by remember { mutableStateOf(false) }
+    val viewMode by Prefs.viewMode.collectAsState()
     var sort by remember { mutableStateOf(SortBy.NAME) }
     var ascending by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(setOf<FsPath>()) }
     var newFolderOpen by remember { mutableStateOf(false) }
-    var newFileOpen by remember { mutableStateOf(false) }
     var newTextOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
@@ -549,11 +549,11 @@ fun BrowserScreen(
                             searchOpen = !searchOpen
                             if (!searchOpen) query = ""
                         }) { Icon(Icons.Filled.Search, "Search") }
-                        IconButton({ grid = !grid }) {
-                            Icon(if (grid) Icons.Filled.ViewList else Icons.Filled.GridView, "Toggle layout")
-                        }
+                        ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
+                        IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
                         var menu by remember { mutableStateOf(false) }
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Sort") }
+                        Box {
+                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -597,7 +597,7 @@ fun BrowserScreen(
                                 onClick = { Prefs.setUseTrash(context, !useTrash) },
                             )
                         }
-                        IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
+                        }
                     }
                 },
             )
@@ -617,14 +617,6 @@ fun BrowserScreen(
                             onClick = {
                                 fabMenu = false
                                 newFolderOpen = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("New file") },
-                            leadingIcon = { Icon(Icons.Filled.InsertDriveFile, null) },
-                            onClick = {
-                                fabMenu = false
-                                newFileOpen = true
                             },
                         )
                         DropdownMenuItem(
@@ -763,8 +755,8 @@ fun BrowserScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    grid -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 104.dp),
+                    viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),
                         contentPadding = PaddingValues(8.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -812,6 +804,19 @@ fun BrowserScreen(
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(shown, key = { it.path.toString() }) { entry ->
                             Box {
+                                if (viewMode == ViewMode.LIST) {
+                                    CompactListEntry(
+                                        storageId = storageId,
+                                        entry = entry,
+                                        selected = entry.path in selected,
+                                        dimmed = entry.path in cutHere,
+                                        onClick = { openEntry(entry) },
+                                        onLongSelect = {
+                                            if (selected.isEmpty()) selected = setOf(entry.path) else toggle(entry)
+                                        },
+                                        onLongMenu = { menuPath = entry.path },
+                                    )
+                                } else {
                                 ListEntry(
                                     storageId = storageId,
                                     entry = entry,
@@ -823,6 +828,7 @@ fun BrowserScreen(
                                 },
                                 onLongMenu = { menuPath = entry.path },
                                 )
+                                }
                                 EntryActionMenu(
                                     entry = entry,
                                     expanded = menuPath == entry.path,
@@ -853,67 +859,6 @@ fun BrowserScreen(
                 }
             }
         }
-    }
-
-    if (newFileOpen) {
-        var fileName by remember { mutableStateOf("New file") }
-        AlertDialog(
-            onDismissRequest = { newFileOpen = false },
-            title = { Text("New file") },
-            text = {
-                OutlinedTextField(
-                    fileName,
-                    { fileName = it },
-                    label = { Text("Name") },
-                    supportingText = { Text("An empty text file — no extension is added") },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = isValidEntryName(fileName),
-                    onClick = {
-                        val target = fileName.trim()
-                        newFileOpen = false
-                        scope.launch {
-                            val failure = try {
-                                withContext(Dispatchers.IO) {
-                                    val f = fs
-                                    if (f == null) {
-                                        "Storage not available"
-                                    } else {
-                                        val dst = path.child(target)
-                                        val exists = try {
-                                            f.stat(dst)
-                                            true
-                                        } catch (e: FsException.NotFound) {
-                                            false
-                                        }
-                                        if (exists) {
-                                            "A file or folder named $target already exists"
-                                        } else {
-                                            f.openWrite(dst, WriteMode.Truncate).use { }
-                                            null
-                                        }
-                                    }
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                e.message ?: e::class.simpleName
-                            }
-                            if (failure != null) {
-                                snack.showSnackbar("Could not create file: $failure")
-                            } else {
-                                reload++
-                                snack.showSnackbar("Created $target")
-                            }
-                        }
-                    },
-                ) { Text("Create") }
-            },
-            dismissButton = { TextButton({ newFileOpen = false }) { Text("Cancel") } },
-        )
     }
 
     if (newTextOpen) {
@@ -1267,6 +1212,49 @@ private fun ListEntry(
                 maxLines = 1,
             )
         }
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Compact single-line list row (view mode "List"): glyph + name, no size/date line. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactListEntry(
+    storageId: String,
+    entry: FsStat,
+    selected: Boolean,
+    dimmed: Boolean = false,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (dimmed) 0.4f else 1f)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
+            contentAlignment = Alignment.Center,
+        ) {
+            EntryGlyph(storageId, entry, iconSize = 22.dp, thumbSize = 28.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            entry.path.name,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .combinedClickable(onClick = onClick, onLongClick = onLongMenu),
+        )
         if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
     }
 }

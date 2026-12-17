@@ -19,7 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddToHomeScreen
@@ -72,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -86,6 +93,7 @@ import com.nikosm.filemanager.data.MediaItem
 import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.data.Prefs
+import com.nikosm.filemanager.data.ViewMode
 import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
@@ -150,6 +158,7 @@ fun MediaScreen(
     var pendingDelete by remember { mutableStateOf<List<MediaItem>?>(null) }
     val useTrash by Prefs.useTrash.collectAsState()
     var sortBy by remember { mutableStateOf(MediaSort.DATE_DESC) }
+    val viewMode by Prefs.viewMode.collectAsState()
     var album by remember { mutableStateOf<String?>(null) }
     var renameItem by remember { mutableStateOf<MediaItem?>(null) }
     var detailsItem by remember { mutableStateOf<MediaItem?>(null) }
@@ -282,6 +291,31 @@ fun MediaScreen(
             PhotoGallery.items = shown.map { PhotoRef(it.storageId, it.path) }
         }
     }
+    val showMenu: @Composable (MediaItem, String) -> Unit = { item, key ->
+        MediaItemMenu(
+            expanded = menuKey == key,
+            item = item,
+            onDismiss = { menuKey = null },
+            onOpenWith = { menuKey = null; openWithItem(item) },
+            onShare = { menuKey = null; shareItems(listOf(item)) },
+            onPrint = {
+                menuKey = null
+                scope.launch {
+                    launchPrint(context, item.storageId, item.path).onFailure { e ->
+                        snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            },
+            onCopy = { menuKey = null; copyItems(listOf(item), cut = false) },
+            onCut = { menuKey = null; copyItems(listOf(item), cut = true) },
+            onRename = { menuKey = null; renameItem = item },
+            onDetails = { menuKey = null; detailsItem = item },
+            onDelete = { menuKey = null; pendingDelete = listOf(item) },
+            onSelect = { menuKey = null; selected = setOf(key) },
+            onAddHome = { menuKey = null; addHomeItem(item) },
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
@@ -338,6 +372,7 @@ fun MediaScreen(
                                 )
                             }
                         }
+                        ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
                     }
                 },
             )
@@ -353,16 +388,18 @@ fun MediaScreen(
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
+                viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),
+                    contentPadding = PaddingValues(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                     items(shown, key = { mediaKey(it) }) { item ->
                         val key = mediaKey(item)
-                        val isSelected = key in selected
                         Box {
-                            MediaRow(
+                            MediaTile(
                                 item = item,
                                 kind = kind,
-                                resumeTick = resumeTick,
-                                selected = isSelected,
+                                selected = key in selected,
                                 onClick = { openItem(item) },
                                 onLongSelect = {
                                     selected = if (selected.isEmpty()) setOf(key)
@@ -370,70 +407,43 @@ fun MediaScreen(
                                 },
                                 onLongMenu = { menuKey = key },
                             )
-                            DropdownMenu(expanded = menuKey == key, onDismissRequest = { menuKey = null }) {
-                                DropdownMenuItem(
-                                    text = { Text("Open with") },
-                                    leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
-                                    onClick = { menuKey = null; openWithItem(item) },
+                            showMenu(item, key)
+                        }
+                    }
+                }
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    items(shown, key = { mediaKey(it) }) { item ->
+                        val key = mediaKey(item)
+                        Box {
+                            if (viewMode == ViewMode.LIST) {
+                                MediaCompactRow(
+                                    item = item,
+                                    kind = kind,
+                                    selected = key in selected,
+                                    onClick = { openItem(item) },
+                                    onLongSelect = {
+                                        selected = if (selected.isEmpty()) setOf(key)
+                                        else if (key in selected) selected - key else selected + key
+                                    },
+                                    onLongMenu = { menuKey = key },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Share") },
-                                    leadingIcon = { Icon(Icons.Filled.Share, null) },
-                                    onClick = { menuKey = null; shareItems(listOf(item)) },
-                                )
-                                if (isPrintable(item.name)) {
-                                    DropdownMenuItem(
-                                        text = { Text("Print") },
-                                        leadingIcon = { Icon(Icons.Filled.Print, null) },
-                                        onClick = {
-                                            menuKey = null
-                                            scope.launch {
-                                                launchPrint(context, item.storageId, item.path).onFailure { e ->
-                                                    snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Copy") },
-                                    leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
-                                    onClick = { menuKey = null; copyItems(listOf(item), cut = false) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Cut") },
-                                    leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
-                                    onClick = { menuKey = null; copyItems(listOf(item), cut = true) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Rename") },
-                                    leadingIcon = { Icon(Icons.Filled.Edit, null) },
-                                    onClick = { menuKey = null; renameItem = item },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Details") },
-                                    leadingIcon = { Icon(Icons.Filled.Info, null) },
-                                    onClick = { menuKey = null; detailsItem = item },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Delete") },
-                                    leadingIcon = { Icon(Icons.Filled.Delete, null) },
-                                    onClick = { menuKey = null; pendingDelete = listOf(item) },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("Select") },
-                                    leadingIcon = { Icon(Icons.Filled.Check, null) },
-                                    onClick = { menuKey = null; selected = setOf(key) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Add to home screen") },
-                                    leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
-                                    onClick = { menuKey = null; addHomeItem(item) },
+                            } else {
+                                MediaRow(
+                                    item = item,
+                                    kind = kind,
+                                    resumeTick = resumeTick,
+                                    selected = key in selected,
+                                    onClick = { openItem(item) },
+                                    onLongSelect = {
+                                        selected = if (selected.isEmpty()) setOf(key)
+                                        else if (key in selected) selected - key else selected + key
+                                    },
+                                    onLongMenu = { menuKey = key },
                                 )
                             }
+                            showMenu(item, key)
                         }
-                        HorizontalDivider()
+                        if (viewMode != ViewMode.LIST) HorizontalDivider()
                     }
                 }
             }
@@ -579,5 +589,194 @@ private fun MediaRow(
             Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun MediaItemMenu(
+    expanded: Boolean,
+    item: MediaItem,
+    onDismiss: () -> Unit,
+    onOpenWith: () -> Unit,
+    onShare: () -> Unit,
+    onPrint: () -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onRename: () -> Unit,
+    onDetails: () -> Unit,
+    onDelete: () -> Unit,
+    onSelect: () -> Unit,
+    onAddHome: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text("Open with") },
+            leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
+            onClick = onOpenWith,
+        )
+        DropdownMenuItem(
+            text = { Text("Share") },
+            leadingIcon = { Icon(Icons.Filled.Share, null) },
+            onClick = onShare,
+        )
+        if (isPrintable(item.name)) {
+            DropdownMenuItem(
+                text = { Text("Print") },
+                leadingIcon = { Icon(Icons.Filled.Print, null) },
+                onClick = onPrint,
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("Copy") },
+            leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+            onClick = onCopy,
+        )
+        DropdownMenuItem(
+            text = { Text("Cut") },
+            leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
+            onClick = onCut,
+        )
+        DropdownMenuItem(
+            text = { Text("Rename") },
+            leadingIcon = { Icon(Icons.Filled.Edit, null) },
+            onClick = onRename,
+        )
+        DropdownMenuItem(
+            text = { Text("Details") },
+            leadingIcon = { Icon(Icons.Filled.Info, null) },
+            onClick = onDetails,
+        )
+        DropdownMenuItem(
+            text = { Text("Delete") },
+            leadingIcon = { Icon(Icons.Filled.Delete, null) },
+            onClick = onDelete,
+        )
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text("Select") },
+            leadingIcon = { Icon(Icons.Filled.Check, null) },
+            onClick = onSelect,
+        )
+        DropdownMenuItem(
+            text = { Text("Add to home screen") },
+            leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
+            onClick = onAddHome,
+        )
+    }
+}
+
+/** Compact single-line row (view mode "List"): glyph/thumb + name, no meta line. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MediaCompactRow(
+    item: MediaItem,
+    kind: MediaKind,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect),
+            contentAlignment = Alignment.Center,
+        ) {
+            val thumb = if (kind == MediaKind.IMAGE || kind == MediaKind.VIDEO) {
+                rememberThumb(context, item.storageId, item.path, item.size, item.dateMillis)
+            } else null
+            if (thumb != null) {
+                Image(
+                    bitmap = thumb,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(30.dp).clip(MaterialTheme.shapes.small),
+                )
+            } else {
+                Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            item.name,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .combinedClickable(onClick = onClick, onLongClick = onLongMenu),
+        )
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Grid tile (view modes "Three icons" / "Four icons"): square thumbnail + name underneath. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MediaTile(
+    item: MediaItem,
+    kind: MediaKind,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongSelect: () -> Unit,
+    onLongMenu: () -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .padding(4.dp)
+            .fillMaxWidth()
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                MaterialTheme.shapes.medium,
+            )
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .combinedClickable(onClick = onClick, onLongClick = onLongSelect)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            val thumb = if (kind == MediaKind.IMAGE || kind == MediaKind.VIDEO) {
+                rememberThumb(context, item.storageId, item.path, item.size, item.dateMillis)
+            } else null
+            if (thumb != null) {
+                Image(
+                    bitmap = thumb,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(mediaIcon(kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            item.name,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongMenu)
+                .padding(vertical = 3.dp),
+        )
     }
 }
