@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import androidx.compose.material.icons.filled.Lock
 import com.nikosm.filemanager.i18n.Tr
 
 import androidx.activity.compose.BackHandler
@@ -545,6 +546,9 @@ fun BrowserScreen(
                                     }
                                 },
                             ) { Icon(Icons.Filled.ContentPaste, "Paste ${clip.size}") }
+                        }
+                        if (storageId == FsFactory.STORAGE_VAULT) {
+                            IconButton(onClick = onExit) { Icon(Icons.Filled.Lock, Tr.t("Lock vault now")) }
                         }
                         IconButton({
                             searchOpen = !searchOpen

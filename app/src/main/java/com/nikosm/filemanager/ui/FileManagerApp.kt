@@ -128,12 +128,17 @@ fun FileManagerApp(
             nav.navigate("home") { launchSingleTop = true }
         }
     }
-    // The "Main" tab chip: back to the Home screen (pops to it when it is on the stack).
-    val openMain: () -> Unit = {
+    // Back to the Home (main) screen: pop to it if it is on the stack, else start it with a clean stack.
+    val goHome: () -> Unit = {
         if (!nav.popBackStack("home", inclusive = false)) {
-            nav.navigate("home") { launchSingleTop = true }
+            nav.navigate("home") {
+                popUpTo(nav.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
         }
     }
+    // The "Main" tab chip: back to the Home screen.
+    val openMain: () -> Unit = { goHome() }
     // A launcher shortcut carries the file to open in the launch intent. Each launch intent has
     // its own token, so a later shortcut / share arriving through onNewIntent is handled again.
     var shortcutHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
@@ -280,10 +285,13 @@ fun FileManagerApp(
             }
             composable("vault") {
                 VaultScreen(
-                    onBack = { nav.popBackStack() },
+                    onBack = { goHome() },
                     onOpen = {
                         tabs.open(FsFactory.STORAGE_VAULT, FsPath.Root)
-                        nav.navigate("browse") { launchSingleTop = true }
+                        nav.navigate("browse") {
+                            popUpTo("vault") { inclusive = true }
+                            launchSingleTop = true
+                        }
                     },
                 )
             }
@@ -309,8 +317,12 @@ fun FileManagerApp(
                             }
                         },
                         onExit = {
-                            if (tab.storageId == FsFactory.STORAGE_VAULT) com.nikosm.filemanager.vault.VaultManager.lock()
-                            leaveBrowser()
+                            if (tab.storageId == FsFactory.STORAGE_VAULT) {
+                                com.nikosm.filemanager.vault.VaultManager.lock()
+                                goHome()
+                            } else {
+                                leaveBrowser()
+                            }
                         },
                         onPlay = { file -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenImage = { file -> nav.navigate("image?storage=${tab.storageId}&path=${encodePath(file)}") },

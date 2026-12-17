@@ -2,6 +2,7 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +64,9 @@ fun VaultScreen(onBack: () -> Unit, onOpen: () -> Unit) {
 
     LaunchedEffect(stage) { if (stage == "open") onOpen() }
 
+    // System Back from the vault screens goes to the main (Home) screen, never straight out of the app.
+    BackHandler { onBack() }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -89,6 +93,11 @@ fun VaultScreen(onBack: () -> Unit, onOpen: () -> Unit) {
                 "create" -> CreateSection(onCreated = { stage = "fingerprint" })
                 "fingerprint" -> FingerprintSection(activity = activity, onDone = { stage = "open" })
                 else -> UnlockSection(activity = activity, onUnlocked = { stage = "open" })
+            }
+            if (stage != "open") {
+                OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text(Tr.t("Cancel"))
+                }
             }
         }
     }
