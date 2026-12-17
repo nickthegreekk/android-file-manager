@@ -1,6 +1,12 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import android.content.Context
+import com.nikosm.filemanager.sftp.SftpKey
+import android.content.ClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.text.selection.SelectionContainer
 import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.clickable
@@ -80,10 +86,14 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
     var result by remember { mutableStateOf<String?>(null) }
     var finding by remember { mutableStateOf(false) }
     var shares by remember { mutableStateOf<List<SmbShare>?>(null) }
+    var useKey by remember { mutableStateOf(existing?.let { store.sftpKey(it.id) != null } ?: false) }
+    var keyPem by remember { mutableStateOf(existing?.let { store.sftpKey(it.id) } ?: "") }
 
     val portInt = port.toIntOrNull()
+    val keyParsed = remember(keyPem) { runCatching { SftpKey.parsePrivate(keyPem) }.getOrNull() }
     val valid = host.isNotBlank() && user.isNotBlank() && portInt != null &&
-        (kind != StorageKind.SMB || share.isNotBlank())
+        (kind != StorageKind.SMB || share.isNotBlank()) &&
+        (kind != StorageKind.SFTP || !useKey || keyParsed != null)
 
     fun probeStorage() = Storage(
         id = "probe",
@@ -165,14 +175,59 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                 }
             }
             OutlinedTextField(user, { user = it }, label = { Text(Tr.t("Username")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            OutlinedTextField(
-                pass, { pass = it }, label = { Text(Tr.t("Password")) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                placeholder = if (existing != null) {
-                    { Text(Tr.t("Leave empty to keep the saved password")) }
-                } else null,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
+            if (kind == StorageKind.SFTP) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !useKey, onClick = { useKey = false }, label = { Text(Tr.t("Password")) })
+                    FilterChip(selected = useKey, onClick = { useKey = true }, label = { Text(Tr.t("Private key")) })
+                }
+            }
+            if (kind != StorageKind.SFTP || !useKey) {
+                OutlinedTextField(
+                    pass, { pass = it }, label = { Text(Tr.t("Password")) }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = if (existing != null) {
+                        { Text(Tr.t("Leave empty to keep the saved password")) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
+            if (kind == StorageKind.SFTP && useKey) {
+                Text(
+                    Tr.t("Private key (OpenSSH ed25519, no passphrase). It is stored encrypted on this phone."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                OutlinedTextField(
+                    value = keyPem, onValueChange = { keyPem = it },
+                    label = { Text(Tr.t("Private key")) },
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    minLines = 4, maxLines = 8,
+                )
+                TextButton(onClick = {
+                    val g = SftpKey.generateEd25519(user.trim() + "@" + host.trim())
+                    keyPem = g.privatePem
+                }) { Text(Tr.t("Generate new key")) }
+                if (keyPem.isNotBlank()) {
+                    if (keyParsed == null) {
+                        Text(
+                            Tr.t("Not a valid OpenSSH ed25519 private key (or it has a passphrase)"),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        Text(Tr.t("Public key — add this line to ~/.ssh/authorized_keys on the server:"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                        SelectionContainer {
+                            Text(SftpKey.publicLine(keyParsed.publicKey, keyParsed.comment), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                        }
+                        TextButton(onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("public key", SftpKey.publicLine(keyParsed.publicKey, keyParsed.comment)))
+                        }) { Text(Tr.t("Copy public key")) }
+                    }
+                }
+            }
 
             Row(Modifier.padding(top = 16.dp)) {
                 OutlinedButton(
@@ -184,7 +239,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                             val message = withContext(Dispatchers.IO) {
                                 var fs: Fs? = null
                                 try {
-                                    fs = FsFactory.open(context, probeStorage(), pass.ifEmpty { savedSecret })
+                                    fs = FsFactory.open(context, probeStorage(), pass.ifEmpty { savedSecret }, keyPem = if (kind == StorageKind.SFTP && useKey) keyPem else null)
                                     "Connected — root lists ${fs.list(FsPath.Root).size} entries"
                                 } catch (e: Exception) {
                                     "ERROR ${e::class.simpleName}: ${e.message}"
@@ -218,6 +273,9 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                             username = user.trim(),
                         )
                         store.saveStorage(storage, pass.ifEmpty { savedSecret })
+                        if (kind == StorageKind.SFTP) {
+                            store.setSftpKey(storage.id, if (useKey) keyPem.trim() + "\n" else null)
+                        }
                         if (old != null) {
                             // Cached connections used the old host/port/password (or kind): drop them.
                             FsSessions.evict(old.id)

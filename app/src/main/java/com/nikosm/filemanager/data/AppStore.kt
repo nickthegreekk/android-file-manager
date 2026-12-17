@@ -86,6 +86,34 @@ class AppStore(context: Context) {
 
     fun String(storageId: String): String = prefs.getString("pw_$storageId", "") ?: ""
 
+    /** The saved ed25519 private key (OpenSSH PEM) for an SFTP storage, or null for password auth. */
+    fun sftpKey(storageId: String): String? = prefs.getString("key_$storageId", null)
+
+    fun setSftpKey(storageId: String, pem: String?) {
+        val ed = prefs.edit()
+        if (pem == null) ed.remove("key_$storageId") else ed.putString("key_$storageId", pem)
+        ed.apply()
+    }
+
+    /** All secret entries (storage passwords, SFTP keys) — used only by the encrypted backup. */
+    fun secretsSnapshot(): Map<String?, String> =
+        prefs.all.mapNotNull { (k, v) -> (v as? String?)?.let { k to it } }.toMap()
+
+    fun putSecret(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+
+    /** Inserts a bookmark keeping its id (restore path; [addBookmark] always mints a new id). */
+    fun saveBookmark(bookmark: Bookmark) {
+        val values = ContentValues().apply {
+            put("id", bookmark.id)
+            put("name", bookmark.name)
+            put("storage_id", bookmark.storageId)
+            put("path", bookmark.path.toString())
+        }
+        helper.writableDatabase.insertWithOnConflict("bookmark", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     fun deleteStorage(id: String) {
         // Sync pairs belong to the storage: remove them and their scheduled WorkManager jobs too,
         // or the worker would keep waking up for a storage that no longer exists.
@@ -95,7 +123,7 @@ class AppStore(context: Context) {
         }
         helper.writableDatabase.delete("storage", "id = ?", arrayOf(id))
         helper.writableDatabase.delete("bookmark", "storage_id = ?", arrayOf(id))
-        prefs.edit().remove("pw_$id").apply()
+        prefs.edit().remove("pw_$id").remove("key_$id").apply()
     }
 
     fun bookmarks(): List<Bookmark> =

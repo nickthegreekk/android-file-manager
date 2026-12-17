@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -86,7 +87,7 @@ private val ACCENTS: List<Pair<String, String>>
  * the list of sync pairs), workspace tab names and file behaviour.
  */
 @Composable
-fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit, onOpenVaultSettings: () -> Unit = {}) {
+fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit, onOpenVaultSettings: () -> Unit = {}, onOpenBackup: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val themeMode by Prefs.themeMode.collectAsState()
@@ -322,6 +323,19 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                         Text(Tr.t("Change password, fingerprint unlock, vault trash"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable { onOpenBackup() },
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Share, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(Tr.t("Backup & restore"), style = MaterialTheme.typography.bodyMedium)
+                        Text(Tr.t("Encrypted copy of settings, servers, passwords, sync pairs and keys"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             }
         }
     }

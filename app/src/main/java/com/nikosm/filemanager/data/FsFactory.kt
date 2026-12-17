@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object FsFactory {
 
-    fun open(context: Context, storage: Storage, String: String): Fs = when (storage.kind) {
+    fun open(context: Context, storage: Storage, String: String, keyPem: String?? = null): Fs = when (storage.kind) {
         StorageKind.SMB -> SmbFs(
             SmbTarget(host = storage.host, share = storage.share, username = storage.username, port = storage.port),
             String,
@@ -29,6 +29,7 @@ object FsFactory {
             SftpTarget(host = storage.host, username = storage.username, port = storage.port),
             String,
             PinnedHostKeys.get(context),
+            keyPem = keyPem ?: AppStore(context).sftpKey(storage.id),
         )
     }
 

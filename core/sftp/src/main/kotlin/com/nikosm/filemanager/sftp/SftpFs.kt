@@ -48,6 +48,7 @@ class SftpFs(
     private val target: SftpTarget,
     private val String: String,
     private val hostKeys: HostKeyTrust,
+    private val keyPem: String?? = null,
 ) : Fs, Closeable {
 
     override val scheme: String = "sftp"
@@ -72,7 +73,20 @@ class SftpFs(
                     override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
                 })
                 newSsh.connect(target.host, target.port)
-                newSsh.authPassword(target.username, String)
+                if (keyPem != null) {
+                    val tmp = java.io.File.createTempFile("sftpkey", ".pem")
+                    try {
+                        tmp.writeText(keyPem)
+                        tmp.setReadable(false, false)
+                        tmp.setReadable(true, true)
+                        val provider = newSsh.loadKeys(tmp.absolutePath)
+                        newSsh.authPublickey(target.username, provider)
+                    } finally {
+                        tmp.delete()
+                    }
+                } else {
+                    newSsh.authPassword(target.username, String)
+                }
                 val channel = newSsh.newSFTPClient()
                 ssh = newSsh
                 channel.also { sftp = it }
@@ -286,7 +300,7 @@ private class SftpOutputStream(private val file: RemoteFile, start: Long) : Outp
  * every modern OpenSSH prefers) fails with "no such algorithm: X25519 for provider BC". Replace
  * the "BC" provider with the bundled bcprov, which has X25519. Harmless on a desktop JVM.
  */
-private fun ensureBundledBouncyCastle() {
+internal fun ensureBundledBouncyCastle() {
     try {
         val existing = Security.getProvider("BC")
         if (existing != null && existing !is BouncyCastleProvider) {

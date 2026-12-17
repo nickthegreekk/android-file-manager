@@ -257,8 +257,10 @@ fun FileManagerApp(
                     onBack = { nav.popBackStack() },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onOpenVaultSettings = { nav.navigate("vaultSettings") },
+                    onOpenBackup = { nav.navigate("backup") },
                 )
             }
+            composable("backup") { BackupScreen(onBack = { nav.popBackStack() }) }
             composable("vaultSettings") {
                 VaultSettingsScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
             }
