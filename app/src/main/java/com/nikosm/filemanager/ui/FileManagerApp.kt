@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +86,16 @@ fun FileManagerApp(
     }
     val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
 
+    val navRoute = nav.currentBackStackEntryAsState().value?.destination?.route
+    // Leaving the vault (any route except the browser/viewers/vault screens) locks it.
+    LaunchedEffect(navRoute) {
+        val r = navRoute ?: return@LaunchedEffect
+        val keepsVault = r.startsWith("browse") || r.startsWith("image") || r.startsWith("text") || r.startsWith("pdf") ||
+            r.startsWith("play") || r.startsWith("archive") || r.startsWith("vault")
+        if (!keepsVault && com.nikosm.filemanager.vault.VaultManager.isUnlocked()) {
+            com.nikosm.filemanager.vault.VaultManager.lock()
+        }
+    }
     val activeTabStorage = tabs.active?.storageId
     // Lock the vault as soon as the active tab is not the vault (tab switch, back to Home, close).
     LaunchedEffect(activeTabStorage, tabs.tabs.size) {
@@ -245,7 +256,11 @@ fun FileManagerApp(
                     tabs = tabs,
                     onBack = { nav.popBackStack() },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
+                    onOpenVaultSettings = { nav.navigate("vaultSettings") },
                 )
+            }
+            composable("vaultSettings") {
+                VaultSettingsScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
             }
             composable("search") {
                 SearchScreen(

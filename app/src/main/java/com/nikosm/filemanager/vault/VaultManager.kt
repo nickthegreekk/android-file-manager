@@ -3,6 +3,7 @@ package com.nikosm.filemanager.vault
 import android.content.Context
 import android.os.Environment
 import com.nikosm.filemanager.fs.Fs
+import com.nikosm.filemanager.vault.VaultEntry
 import com.nikosm.filemanager.vault.VaultMeta
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,6 +136,20 @@ object VaultManager {
         val meta = readMeta(context) ?: throw IOException("no vault")
         val k = meta.unwrapVaultKey(oldPassword)
         writeMeta(context, meta.rewrapPassword(k, newPassword))
+    }
+
+    /** Permanently removes one trashed entry (and its subtree, blobs, thumbs). */
+    fun deleteForever(context: Context, id: String) {
+        val idx = index()
+        val e = idx.get(id) ?: return
+        fun removeRec(x: VaultEntry) {
+            for (c in idx.children(x.id, includeTrash = true)) removeRec(c)
+            if (!x.isDir) blobFile(context, x.id).delete()
+            if (x.thumb != null) File(thumbsDir(context), x.thumb).delete()
+            idx.remove(x.id)
+        }
+        removeRec(e)
+        saveIndex(context)
     }
 
     /** Removes trashed entries and their blobs for good. */

@@ -30,6 +30,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -84,7 +86,7 @@ private val ACCENTS: List<Pair<String, String>>
  * the list of sync pairs), workspace tab names and file behaviour.
  */
 @Composable
-fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit) {
+fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit, onOpenVaultSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val themeMode by Prefs.themeMode.collectAsState()
@@ -306,6 +308,21 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                 checked = useTrash,
                 onChange = { Prefs.setUseTrash(context, it) },
             )
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            SettingsHeader(Tr.t("Security"))
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable { onOpenVaultSettings() },
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(Tr.t("Vault settings"), style = MaterialTheme.typography.bodyMedium)
+                        Text(Tr.t("Change password, fingerprint unlock, vault trash"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 
