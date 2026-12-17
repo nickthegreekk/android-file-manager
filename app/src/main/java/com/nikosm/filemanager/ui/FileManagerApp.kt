@@ -331,6 +331,7 @@ fun FileManagerApp(
                         onOpenArchive = { file -> nav.navigate("archive?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onInstall = { file -> nav.navigate("install?storage=${tab.storageId}&path=${encodePath(file)}") },
                         tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
+                        onVaultTrash = { nav.navigate("vaultSettings") },
                     )
                 }
             }

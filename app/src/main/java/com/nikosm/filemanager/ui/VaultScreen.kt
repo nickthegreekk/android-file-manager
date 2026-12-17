@@ -2,6 +2,8 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,18 +88,31 @@ fun VaultScreen(onBack: () -> Unit, onOpen: () -> Unit) {
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(padding).fillMaxSize().padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            when (stage) {
-                "create" -> CreateSection(onCreated = { stage = "fingerprint" })
-                "fingerprint" -> FingerprintSection(activity = activity, onDone = { stage = "open" })
-                else -> UnlockSection(activity = activity, onUnlocked = { stage = "open" })
-            }
-            if (stage != "open") {
-                OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                    Text(Tr.t("Cancel"))
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (stage) {
+                    "create" -> CreateSection(onCreated = { stage = "fingerprint" })
+                    "fingerprint" -> FingerprintSection(activity = activity, onDone = { stage = "open" })
+                    else -> UnlockSection(activity = activity, onUnlocked = { stage = "open" })
                 }
+                if (stage != "open") {
+                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                        Text(Tr.t("Cancel"))
+                    }
+                }
+            }
+            if (stage == "unlock") {
+                Text(
+                    Tr.t("There is no password recovery."),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                )
             }
         }
     }
@@ -226,5 +241,4 @@ private fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onU
             modifier = Modifier.fillMaxWidth(),
         ) { Text(Tr.t("Unlock with fingerprint")) }
     }
-    Text(Tr.t("There is no password recovery."), style = MaterialTheme.typography.bodySmall)
 }

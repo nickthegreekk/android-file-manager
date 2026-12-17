@@ -150,6 +150,7 @@ fun BrowserScreen(
     onOpenArchive: (FsPath) -> Unit,
     onInstall: (FsPath) -> Unit,
     tabStrip: @Composable () -> Unit = {},
+    onVaultTrash: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -560,6 +561,17 @@ fun BrowserScreen(
                         Box {
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, Tr.t("More")) }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            if (storageId == FsFactory.STORAGE_VAULT && onVaultTrash != null) {
+                                DropdownMenuItem(
+                                    text = { Text(Tr.t("Vault trash")) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                                    onClick = {
+                                        menu = false
+                                        onVaultTrash()
+                                    },
+                                )
+                                HorizontalDivider()
+                            }
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.label + if (option == sort) (if (ascending) "  ↑" else "  ↓") else "") },
