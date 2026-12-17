@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,13 +68,13 @@ fun TrashScreen(onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text("Trash") },
+                title = { Text(Tr.t("Trash")) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 actions = {
                     if (!entries.isNullOrEmpty()) {
-                        IconButton(onClick = { confirmEmpty = true }) { Icon(Icons.Filled.DeleteSweep, "Empty trash") }
+                        IconButton(onClick = { confirmEmpty = true }) { Icon(Icons.Filled.DeleteSweep, Tr.t("Empty trash")) }
                     }
                 },
             )
@@ -84,7 +85,7 @@ fun TrashScreen(onBack: () -> Unit) {
             when {
                 list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 list.isEmpty() -> Text(
-                    "Trash is empty",
+                    Tr.t("Trash is empty"),
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -121,19 +122,19 @@ fun TrashScreen(onBack: () -> Unit) {
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            title = { Text("Empty Trash?") },
+            title = { Text(Tr.t("Empty Trash?")) },
             text = { Text("${entries.orEmpty().size} item(s) are deleted permanently. This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
                     scope.launch {
                         Trash.empty(context)
-                        snack.showSnackbar("Trash emptied")
+                        snack.showSnackbar(Tr.t("Trash emptied"))
                         tick++
                     }
-                }) { Text("Empty") }
+                }) { Text(Tr.t("Empty")) }
             },
-            dismissButton = { TextButton({ confirmEmpty = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ confirmEmpty = false }) { Text(Tr.t("Cancel")) } },
         )
     }
 }
@@ -155,8 +156,8 @@ private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> U
                     maxLines = 2,
                 )
             }
-            IconButton(onClick = onRestore) { Icon(Icons.Filled.Restore, "Restore") }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.DeleteForever, "Delete forever") }
+            IconButton(onClick = onRestore) { Icon(Icons.Filled.Restore, Tr.t("Restore")) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.DeleteForever, Tr.t("Delete forever")) }
         }
         HorizontalDivider()
     }

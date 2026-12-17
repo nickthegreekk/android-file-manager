@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -94,7 +95,7 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 
     LaunchedEffect(fs, path) {
         if (fs == null) {
-            error = "Storage not available"
+            error = Tr.t("Storage not available")
             loading = false
             return@LaunchedEffect
         }
@@ -113,7 +114,7 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "cannot read the PDF"
+            error = e.message ?: Tr.t("cannot read the PDF")
         } finally {
             loading = false
         }
@@ -170,7 +171,7 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) } },
                 actions = {
                     IconButton(onClick = {
                         scope.launch {
@@ -178,7 +179,7 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                 Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
                             }
                         }
-                    }) { Icon(Icons.Filled.Print, "Print") }
+                    }) { Icon(Icons.Filled.Print, Tr.t("Print")) }
                 },
             )
         },
@@ -194,7 +195,7 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-                pageCount == 0 -> Text("Empty PDF", color = Color.White, modifier = Modifier.align(Alignment.Center))
+                pageCount == 0 -> Text(Tr.t("Empty PDF"), color = Color.White, modifier = Modifier.align(Alignment.Center))
                 else -> HorizontalPager(
                     state = pagerState,
                     userScrollEnabled = !zoomed,

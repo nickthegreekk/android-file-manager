@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.transfer
+import com.nikosm.filemanager.i18n.Tr
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -95,8 +96,8 @@ class TransferService : Service() {
             val nm = context.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "File transfers", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Progress of file copies and moves"
+                    NotificationChannel(CHANNEL_ID, Tr.t("File transfers"), NotificationManager.IMPORTANCE_LOW).apply {
+                        description = Tr.t("Progress of file copies and moves")
                         setShowBadge(false)
                     },
                 )
@@ -132,7 +133,7 @@ class TransferService : Service() {
             val title = if (running) {
                 "${if (move) "Moving" else "Copying"} ${state.currentName.ifEmpty { "…" }}"
             } else {
-                state.finished ?: (if (move) "Move finished" else "Copy finished")
+                state.finished ?: (if (move) Tr.t("Move finished") else Tr.t("Copy finished"))
             }
             val text = if (running) {
                 val speed = formatSpeed(state.speedBytesPerSec).let { if (it.isEmpty()) "" else " · $it" }
@@ -158,7 +159,7 @@ class TransferService : Service() {
                 builder.setProgress(100, pct, state.totalBytes <= 0)
                 builder.addAction(
                     R.drawable.ic_transfer,
-                    "Cancel",
+                    Tr.t("Cancel"),
                     PendingIntent.getService(
                         context, 2,
                         Intent(context, TransferService::class.java).setAction(ACTION_CANCEL),

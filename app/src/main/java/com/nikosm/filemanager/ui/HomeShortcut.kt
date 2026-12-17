@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.content.Intent
@@ -22,7 +23,7 @@ fun pinFileShortcut(context: Context, storageId: String, path: FsPath): Boolean 
         putExtra("shortcut_path", path.toString())
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
-    val shortcut = ShortcutInfoCompat.Builder(context, "file:" + storageId + ":" + path.toString())
+    val shortcut = ShortcutInfoCompat.Builder(context, Tr.t("file:") + storageId + ":" + path.toString())
         .setShortLabel(path.name.take(30))
         .setLongLabel(path.name)
         .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
@@ -49,9 +50,9 @@ fun updateBookmarkShortcuts(context: Context, bookmarks: List<Bookmark>) {
                 putExtra("shortcut_dir", true)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-            ShortcutInfoCompat.Builder(context, "bookmark:" + b.id)
+            ShortcutInfoCompat.Builder(context, Tr.t("bookmark:") + b.id)
                 .setShortLabel(b.name.take(25))
-                .setLongLabel(("Bookmark · " + b.name).take(60))
+                .setLongLabel((Tr.t("Bookmark · ") + b.name).take(60))
                 .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
                 .setIntent(intent)
                 .build()

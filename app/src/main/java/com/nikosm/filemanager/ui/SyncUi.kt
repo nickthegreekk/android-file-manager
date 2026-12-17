@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,9 @@ val INTERVAL_OPTIONS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720, 1080, 14
 
 fun intervalText(minutes: Int): String = when {
     minutes < 60 -> "every $minutes minutes"
-    minutes == 60 -> "every hour"
+    minutes == 60 -> Tr.t("every hour")
     minutes % 60 == 0 && minutes < 1440 -> "every ${minutes / 60} hours"
-    minutes == 1440 -> "every day"
+    minutes == 1440 -> Tr.t("every day")
     else -> "every $minutes minutes"
 }
 
@@ -64,26 +65,26 @@ fun IntervalSlider(minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = M
             steps = options.size - 2,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("15 min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("1 day", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Tr.t("15 min"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Tr.t("1 day"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 fun ConflictPolicy.label(): String = when (this) {
-    ConflictPolicy.NEWER -> "newer file wins"
-    ConflictPolicy.KEEP_BOTH -> "keep both (rename)"
-    ConflictPolicy.ASK -> "ask me"
+    ConflictPolicy.NEWER -> Tr.t("newer file wins")
+    ConflictPolicy.KEEP_BOTH -> Tr.t("keep both (rename)")
+    ConflictPolicy.ASK -> Tr.t("ask me")
 }
 
 fun ConflictPolicy.hint(): String = when (this) {
     ConflictPolicy.NEWER ->
-        "The version with the newer modified time is copied over the other side. " +
-            "If the times are equal, both are kept."
+        Tr.t("The version with the newer modified time is copied over the other side. ") +
+            Tr.t("If the times are equal, both are kept.")
     ConflictPolicy.KEEP_BOTH ->
-        "Nothing is lost: the server's copy is renamed to '<name> (conflict <time>)' " +
-            "and both sides end up with both files."
+        Tr.t("Nothing is lost: the server's copy is renamed to '<name> (conflict <time>)' ") +
+            Tr.t("and both sides end up with both files.")
     ConflictPolicy.ASK ->
-        "Nothing is changed automatically: the pair screen lists the file and you choose " +
-            "keep local, keep remote or keep both."
+        Tr.t("Nothing is changed automatically: the pair screen lists the file and you choose ") +
+            Tr.t("keep local, keep remote or keep both.")
 }

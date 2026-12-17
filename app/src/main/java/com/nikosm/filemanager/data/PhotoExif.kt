@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
@@ -20,7 +21,7 @@ object PhotoExif {
         try {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             fs.openRead(path).use { BitmapFactory.decodeStream(it, null, opts) }
-            if (opts.outWidth > 0 && opts.outHeight > 0) rows += "Dimensions" to "${opts.outWidth} × ${opts.outHeight}"
+            if (opts.outWidth > 0 && opts.outHeight > 0) rows += Tr.t("Dimensions") to "${opts.outWidth} × ${opts.outHeight}"
         } catch (e: Exception) {
             // not fatal: keep going for the EXIF part
         }
@@ -40,7 +41,7 @@ object PhotoExif {
         }
 
         attr(ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME)?.let { raw ->
-            rows += "Date taken" to formatDate(raw)
+            rows += Tr.t("Date taken") to formatDate(raw)
         }
         val make = exif.getAttribute(ExifInterface.TAG_MAKE)?.trim().orEmpty()
         val model = exif.getAttribute(ExifInterface.TAG_MODEL)?.trim().orEmpty()
@@ -49,19 +50,19 @@ object PhotoExif {
             model.isNotEmpty() -> model
             else -> make
         }
-        if (camera.isNotEmpty()) rows += "Camera" to camera
-        attr("LensModel")?.takeIf { it != model }?.let { rows += "Lens" to it }
+        if (camera.isNotEmpty()) rows += Tr.t("Camera") to camera
+        attr("LensModel")?.takeIf { it != model }?.let { rows += Tr.t("Lens") to it }
         attr(ExifInterface.TAG_EXPOSURE_TIME)?.let { v ->
             val seconds = v.split('/').let { p ->
                 if (p.size == 2) p[1].toDoubleOrNull()?.let { d -> if (d != 0.0) (p[0].toDoubleOrNull() ?: 0.0) / d else null } else v.toDoubleOrNull()
             }
-            rows += "Exposure" to when {
+            rows += Tr.t("Exposure") to when {
                 v.contains('/') -> "$v s"
                 seconds != null && seconds in 0.0..1.0 && seconds > 0.0 -> "1/${(1.0 / seconds).roundToInt()} s"
                 else -> "$v s"
             }
         }
-        attr(ExifInterface.TAG_F_NUMBER)?.let { rows += "Aperture" to "ƒ/$it" }
+        attr(ExifInterface.TAG_F_NUMBER)?.let { rows += Tr.t("Aperture") to "ƒ/$it" }
         attr("PhotographicSensitivity", ExifInterface.TAG_ISO_SPEED_RATINGS)?.let {
             rows += "ISO" to it
         }
@@ -70,26 +71,26 @@ object PhotoExif {
         if (focal != null || focal35 != null) {
             val mm = focal?.let { raw -> rational(raw)?.let { "${trimNumber(it)} mm" } ?: "$raw mm" }
             val eq = focal35?.let { raw -> rational(raw)?.let { "${trimNumber(it)} mm" } ?: "$raw mm" }
-            rows += "Focal length" to listOfNotNull(mm, eq?.let { "($it equivalent)" }).joinToString(" ")
+            rows += Tr.t("Focal length") to listOfNotNull(mm, eq?.let { "($it equivalent)" }).joinToString(" ")
         }
         attr(ExifInterface.TAG_FLASH)?.let { v ->
             val code = v.toIntOrNull()
-            rows += "Flash" to when {
+            rows += Tr.t("Flash") to when {
                 code == null -> v
-                code and 1 == 0 -> "Did not fire"
-                else -> "Fired"
+                code and 1 == 0 -> Tr.t("Did not fire")
+                else -> Tr.t("Fired")
             }
         }
         val latLong = FloatArray(2)
         if (exif.getLatLong(latLong)) {
-            rows += "Location" to String.format(Locale.US, "%.5f, %.5f", latLong[0], latLong[1])
+            rows += Tr.t("Location") to String.format(Locale.US, "%.5f, %.5f", latLong[0], latLong[1])
         }
         val alt = attr(ExifInterface.TAG_GPS_ALTITUDE)
         if (alt != null) {
             val meters = alt.split('/').let { p ->
                 if (p.size == 2) p[1].toDoubleOrNull()?.let { d -> if (d != 0.0) (p[0].toDoubleOrNull() ?: 0.0) / d else null } else alt.toDoubleOrNull()
             }
-            if (meters != null) rows += "Altitude" to String.format(Locale.US, "%.1f m", meters)
+            if (meters != null) rows += Tr.t("Altitude") to String.format(Locale.US, "%.1f m", meters)
         }
         return@withContext rows
     }

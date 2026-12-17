@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.os.Build
 import androidx.compose.foundation.background
@@ -66,15 +67,16 @@ import com.nikosm.filemanager.ui.theme.accentHexToColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ACCENTS = listOf(
-    "Violet" to "#6750A4",
-    "Blue" to "#0B57D0",
-    "Teal" to "#00696E",
-    "Green" to "#2E7D32",
-    "Amber" to "#8A5A00",
-    "Red" to "#B3261E",
-    "Pink" to "#B3005E",
-    "Indigo" to "#3F51B5",
+private val ACCENTS: List<Pair<String, String>>
+    get() = listOf(
+    Tr.t("Violet") to "#6750A4",
+    Tr.t("Blue") to "#0B57D0",
+    Tr.t("Teal") to "#00696E",
+    Tr.t("Green") to "#2E7D32",
+    Tr.t("Amber") to "#8A5A00",
+    Tr.t("Red") to "#B3261E",
+    Tr.t("Pink") to "#B3005E",
+    Tr.t("Indigo") to "#3F51B5",
 )
 
 /**
@@ -91,6 +93,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
     val wifiOnly by Prefs.syncWifiOnly.collectAsState()
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
+    val language by Prefs.language.collectAsState()
     // Reload on every ON_RESUME (coming back from a pair screen after editing it) and off the
     // main thread. Nothing here is a Compose state write from IO: produceState assigns the result.
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -114,9 +117,9 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(Tr.t("Settings")) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
             )
         },
@@ -124,9 +127,38 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         ) {
-            SettingsHeader("Appearance")
+            SettingsHeader(Tr.t("Appearance"))
             Text(
-                "Theme",
+                Tr.t("Language"),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Row(
+                Modifier.padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "system" to Tr.t("System"),
+                    "en" to "English",
+                    "el" to "Ελληνικά",
+                    "es" to "Español",
+                    "pt" to "Português",
+                    "pt_BR" to "Português (BR)",
+                ).forEach { (value, label) ->
+                    FilterChip(
+                        selected = language == value,
+                        onClick = {
+                            Prefs.setLanguage(context, value)
+                            var c: android.content.Context? = context
+                            while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                            (c as? android.app.Activity)?.recreate()
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            Text(
+                Tr.t("Theme"),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
@@ -134,7 +166,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+                listOf("system" to Tr.t("System"), "light" to Tr.t("Light"), "dark" to Tr.t("Dark")).forEach { (value, label) ->
                     FilterChip(
                         selected = themeMode == value,
                         onClick = { Prefs.setThemeMode(context, value) },
@@ -144,16 +176,16 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             }
             val sdkOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             SettingsSwitch(
-                title = "Wallpaper colours (Material You)",
-                desc = if (sdkOk) "Use the colours from your wallpaper (Android 12+)."
-                else "Needs Android 12 or newer — the accent colour below is used instead.",
+                title = Tr.t("Wallpaper colours (Material You)"),
+                desc = if (sdkOk) Tr.t("Use the colours from your wallpaper (Android 12+).")
+                else Tr.t("Needs Android 12 or newer — the accent colour below is used instead."),
                 checked = dynamic && sdkOk,
                 onChange = { Prefs.setDynamicColor(context, it) },
                 enabled = sdkOk,
             )
             if (!dynamic || !sdkOk) {
                 Text(
-                    "Accent colour",
+                    Tr.t("Accent colour"),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
                 )
@@ -180,10 +212,10 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-            SettingsHeader("Sync")
+            SettingsHeader(Tr.t("Sync"))
             SettingsSwitch(
-                title = "Sync only on Wi-Fi",
-                desc = "Scheduled syncs wait for an unmetered (Wi-Fi) network. Off = any connection.",
+                title = Tr.t("Sync only on Wi-Fi"),
+                desc = Tr.t("Scheduled syncs wait for an unmetered (Wi-Fi) network. Off = any connection."),
                 checked = wifiOnly,
                 onChange = { value ->
                     Prefs.setSyncWifiOnly(context, value)
@@ -192,13 +224,13 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                 },
             )
             Text(
-                "Sync pairs",
+                Tr.t("Sync pairs"),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
             )
             if (pairs.isEmpty()) {
                 Text(
-                    "No sync pairs yet. Create one from the Home screen.",
+                    Tr.t("No sync pairs yet. Create one from the Home screen."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -214,7 +246,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                         Text(pair.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${pair.localFolder} ⇄ $storageName:/${pair.remotePath} · ${pair.mode.label()}" +
-                                if (pair.autoSync) " · scheduled" else "",
+                                if (pair.autoSync) Tr.t(" · scheduled") else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -224,16 +256,16 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-            SettingsHeader("Workspace tabs")
+            SettingsHeader(Tr.t("Workspace tabs"))
             Text(
-                "Long-press a tab chip to give a tab its own name (here or at the top of the browser).",
+                Tr.t("Long-press a tab chip to give a tab its own name (here or at the top of the browser)."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             if (tabList.isEmpty()) {
                 Text(
-                    "No tabs open.",
+                    Tr.t("No tabs open."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -256,21 +288,21 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                             )
                         }
                     }
-                    IconButton({ renaming = tab }) { Icon(Icons.Filled.Edit, "Rename tab") }
+                    IconButton({ renaming = tab }) { Icon(Icons.Filled.Edit, Tr.t("Rename tab")) }
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-            SettingsHeader("Files")
+            SettingsHeader(Tr.t("Files"))
             SettingsSwitch(
-                title = "Show hidden files",
-                desc = "List files and folders whose names start with a dot.",
+                title = Tr.t("Show hidden files"),
+                desc = Tr.t("List files and folders whose names start with a dot."),
                 checked = showHidden,
                 onChange = { Prefs.setShowHidden(context, it) },
             )
             SettingsSwitch(
-                title = "Move deleted items to Trash",
-                desc = "Local storage / volumes only — remote storages always delete permanently.",
+                title = Tr.t("Move deleted items to Trash"),
+                desc = Tr.t("Local storage / volumes only — remote storages always delete permanently."),
                 checked = useTrash,
                 onChange = { Prefs.setUseTrash(context, it) },
             )
@@ -283,21 +315,21 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
         }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Tab name") },
-            text = { OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(Tr.t("Tab name")) },
+            text = { OutlinedTextField(text, { text = it }, label = { Text(Tr.t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     tabs.rename(tab.id, text)
                     renaming = null
-                }) { Text("Save") }
+                }) { Text(Tr.t("Save")) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         tabs.rename(tab.id, null)
                         renaming = null
-                    }) { Text("Reset") }
-                    TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                    }) { Text(Tr.t("Reset")) }
+                    TextButton(onClick = { renaming = null }) { Text(Tr.t("Cancel")) }
                 }
             },
         )

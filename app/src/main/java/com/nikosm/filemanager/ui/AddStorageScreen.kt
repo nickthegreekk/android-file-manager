@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,9 +98,9 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (existing != null) "Edit storage" else "Add storage") },
+                title = { Text(if (existing != null) Tr.t("Edit storage") else Tr.t("Add storage")) },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
             )
         },
@@ -119,17 +120,17 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                     label = { Text("SFTP") },
                 )
             }
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            OutlinedTextField(host, { host = it }, label = { Text("Host") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            OutlinedTextField(name, { name = it }, label = { Text(Tr.t("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            OutlinedTextField(host, { host = it }, label = { Text(Tr.t("Host")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             OutlinedTextField(
-                port, { port = it }, label = { Text("Port") }, singleLine = true,
+                port, { port = it }, label = { Text(Tr.t("Port")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             if (kind == StorageKind.SMB) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     OutlinedTextField(
-                        share, { share = it }, label = { Text("Share") }, singleLine = true,
+                        share, { share = it }, label = { Text(Tr.t("Share")) }, singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -151,7 +152,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                                 outcome.onSuccess { all ->
                                     val disk = all.filter { it.isDisk }
                                         .sortedWith(compareBy({ it.isHidden }, { it.name.lowercase() }))
-                                    if (disk.isEmpty()) result = "The server listed no shares — type the share name above"
+                                    if (disk.isEmpty()) result = Tr.t("The server listed no shares — type the share name above")
                                     else shares = disk
                                 }.onFailure { e ->
                                     result = "Could not list shares: ${e.message ?: e::class.simpleName}"
@@ -159,16 +160,16 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                             }
                         },
                     ) {
-                        if (finding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Find shares")
+                        if (finding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(Tr.t("Find shares"))
                     }
                 }
             }
-            OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            OutlinedTextField(user, { user = it }, label = { Text(Tr.t("Username")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             OutlinedTextField(
-                pass, { pass = it }, label = { Text("Password") }, singleLine = true,
+                pass, { pass = it }, label = { Text(Tr.t("Password")) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 placeholder = if (existing != null) {
-                    { Text("Leave empty to keep the saved password") }
+                    { Text(Tr.t("Leave empty to keep the saved password")) }
                 } else null,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
@@ -199,7 +200,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                     if (testing) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Test connection")
+                        Text(Tr.t("Test connection"))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -226,7 +227,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                         }
                         onDone()
                     },
-                ) { Text("Save") }
+                ) { Text(Tr.t("Save")) }
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
         }
@@ -246,7 +247,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                                 result = null
                             }.padding(vertical = 8.dp),
                         ) {
-                            Text(s.name + if (s.isHidden) "  (hidden)" else "", style = MaterialTheme.typography.bodyLarge)
+                            Text(s.name + if (s.isHidden) Tr.t("  (hidden)") else "", style = MaterialTheme.typography.bodyLarge)
                             if (s.remark.isNotBlank()) {
                                 Text(
                                     s.remark,
@@ -258,7 +259,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { shares = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { shares = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 }

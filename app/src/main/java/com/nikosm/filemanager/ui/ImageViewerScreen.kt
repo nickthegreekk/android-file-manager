@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -188,16 +189,16 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
         topBar = {
             TopAppBar(
                 title = { Text(current.path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) } },
                 actions = {
                     // (i) picture info, then a menu with Share / Print / Delete.
-                    IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, "Info") }
+                    IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, Tr.t("Info")) }
                     Box {
-                        IconButton(onClick = { moreOpen = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
+                        IconButton(onClick = { moreOpen = true }) { Icon(Icons.Filled.MoreVert, Tr.t("Menu")) }
                         DropdownMenu(moreOpen, onDismissRequest = { moreOpen = false }) {
                             if (ordered.size > 1 || slideshow) {
                                 DropdownMenuItem(
-                                    text = { Text(if (slideshow) "Stop slideshow" else "Slideshow") },
+                                    text = { Text(if (slideshow) Tr.t("Stop slideshow") else Tr.t("Slideshow")) },
                                     leadingIcon = { Icon(Icons.Filled.Slideshow, null) },
                                     onClick = {
                                         moreOpen = false
@@ -206,7 +207,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Share") },
+                                text = { Text(Tr.t("Share")) },
                                 leadingIcon = { Icon(Icons.Filled.Share, null) },
                                 onClick = {
                                     moreOpen = false
@@ -218,7 +219,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Print") },
+                                text = { Text(Tr.t("Print")) },
                                 leadingIcon = { Icon(Icons.Filled.Print, null) },
                                 onClick = {
                                     moreOpen = false
@@ -230,7 +231,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text(Tr.t("Delete")) },
                                 leadingIcon = { Icon(Icons.Filled.Delete, null) },
                                 onClick = {
                                     moreOpen = false
@@ -252,7 +253,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
             val pageFs = remember(ref.storageId) { FsFactory.resolve(context, store, ref.storageId) }
             if (pageFs == null) {
                 Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                    Text("Storage not available", color = Color.White)
+                    Text(Tr.t("Storage not available"), color = Color.White)
                 }
             } else {
                 ZoomableImage(
@@ -273,8 +274,8 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
             title = { Text("Delete ${target.path.name}?") },
             text = {
                 Text(
-                    if (toTrash) "Move it to the Trash? You can restore it from Home."
-                    else "Delete it permanently? This cannot be undone.",
+                    if (toTrash) Tr.t("Move it to the Trash? You can restore it from Home.")
+                    else Tr.t("Delete it permanently? This cannot be undone."),
                 )
             },
             confirmButton = {
@@ -290,7 +291,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                                 } else {
                                     withContext(Dispatchers.IO) {
                                         val f = FsFactory.openPrivate(context, store, target.storageId)
-                                            ?: error("Storage not available")
+                                            ?: error(Tr.t("Storage not available"))
                                         try {
                                             f.delete(target.path)
                                         } finally {
@@ -314,9 +315,9 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                             }
                         }
                     },
-                ) { Text(if (toTrash) "Move to Trash" else "Delete") }
+                ) { Text(if (toTrash) Tr.t("Move to Trash") else Tr.t("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -328,7 +329,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
         LaunchedEffect(ref) {
             val f = infoFs
             if (f == null) {
-                infoError = "Storage not available"
+                infoError = Tr.t("Storage not available")
                 return@LaunchedEffect
             }
             try {
@@ -341,7 +342,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
         }
         AlertDialog(
             onDismissRequest = { showInfo = false },
-            title = { Text("Picture info") },
+            title = { Text(Tr.t("Picture info")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp)
@@ -352,9 +353,9 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                         list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Reading…", style = small)
+                            Text(Tr.t("Reading…"), style = small)
                         }
-                        list.isEmpty() -> Text("No information found for this picture.", style = small)
+                        list.isEmpty() -> Text(Tr.t("No information found for this picture."), style = small)
                         else -> list.forEach { (label, value) ->
                             Row(Modifier.padding(vertical = 2.dp)) {
                                 Text(
@@ -369,7 +370,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text(Tr.t("Close")) } },
         )
     }
 }
@@ -393,11 +394,11 @@ private fun ZoomableImage(
         error = null
         try {
             val decoded = withContext(Dispatchers.IO) { decodeSampled(fs, path) }
-            if (decoded == null) error = "Could not decode this image" else bitmap = decoded
+            if (decoded == null) error = Tr.t("Could not decode this image") else bitmap = decoded
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "could not read image"
+            error = e.message ?: Tr.t("could not read image")
         } finally {
             loading = false
         }
@@ -504,7 +505,7 @@ private fun ZoomableImage(
                     translationY = offset.y
                 },
             )
-            else -> Text(error ?: "Could not open image", color = Color.White, modifier = Modifier.padding(24.dp))
+            else -> Text(error ?: Tr.t("Could not open image"), color = Color.White, modifier = Modifier.padding(24.dp))
         }
     }
 }

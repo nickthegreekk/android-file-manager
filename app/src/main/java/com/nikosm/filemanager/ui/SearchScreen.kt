@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -79,8 +80,8 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
 
     val targets: List<Pair<String, String>> = remember {
         val out = ArrayList<Pair<String, String>>()
-        out += FsFactory.STORAGE_LOCAL to "Internal storage"
-        out += FsFactory.STORAGE_APP_FILES to "App files"
+        out += FsFactory.STORAGE_LOCAL to Tr.t("Internal storage")
+        out += FsFactory.STORAGE_APP_FILES to Tr.t("App files")
         FsFactory.removableVolumes(context).forEach { out += it.id to it.label }
         store.storages().forEach { out += it.id to it.name }
         out
@@ -90,18 +91,18 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
         activeJob?.cancel()
         hits = emptyList()
         statuses.clear()
-        targets.forEach { (sid, _) -> statuses[sid] = "searching…" }
+        targets.forEach { (sid, _) -> statuses[sid] = Tr.t("searching…") }
         searching = true
         activeJob = scope.launch {
             try {
                 coroutineScope {
                     targets.forEach { (sid, label) ->
                         launch(Dispatchers.IO) {
-                            var status = "no matches"
+                            var status = Tr.t("no matches")
                             try {
                                 val fs = FsFactory.resolve(context, store, sid)
                                 if (fs == null) {
-                                    status = "not available"
+                                    status = Tr.t("not available")
                                 } else {
                                     var count = 0
                                     val finished = withTimeoutOrNull(20_000) {
@@ -115,7 +116,7 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
                                     status = when {
                                         !finished -> "$count+ (timed out)"
                                         count > 0 -> "$count found"
-                                        else -> "no matches"
+                                        else -> Tr.t("no matches")
                                     }
                                 }
                             } catch (e: CancellationException) {
@@ -148,18 +149,18 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 title = {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Search all storages") },
+                        placeholder = { Text(Tr.t("Search all storages")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton({ query = "" }) { Icon(Icons.Filled.Close, "Clear") }
+                                IconButton({ query = "" }) { Icon(Icons.Filled.Close, Tr.t("Clear")) }
                             }
                         },
                     )
@@ -170,9 +171,9 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
                             activeJob?.cancel()
                             searching = false
                             statuses.keys.toList().forEach { k ->
-                                if (statuses[k] == "searching…") statuses[k] = "stopped"
+                                if (statuses[k] == Tr.t("searching…")) statuses[k] = "stopped"
                             }
-                        }) { Text("Stop") }
+                        }) { Text(Tr.t("Stop")) }
                     }
                 },
             )
@@ -191,13 +192,13 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
             }
             when {
                 query.isBlank() -> Text(
-                    "Type part of a file or folder name. It searches internal storage, app files, volumes and your SMB/SFTP storages at the same time.",
+                    Tr.t("Type part of a file or folder name. It searches internal storage, app files, volumes and your SMB/SFTP storages at the same time."),
                     modifier = Modifier.padding(24.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 hits.isEmpty() && !searching -> Text(
-                    "No matches",
+                    Tr.t("No matches"),
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

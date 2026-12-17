@@ -2,6 +2,7 @@
 @file:androidx.annotation.OptIn(UnstableApi::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.Manifest
 import android.app.Activity
@@ -241,7 +242,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 override fun onTracksChanged(tracks: Tracks) {
                     val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                     audioNotice = if (audio.isNotEmpty() && audio.none { it.isSupported }) {
-                        "This file's audio has no decoder on this device. Open it with VLC to hear it."
+                        Tr.t("This file's audio has no decoder on this device. Open it with VLC to hear it.")
                     } else {
                         null
                     }
@@ -259,7 +260,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             val h = totalSeconds / 3600
                             val m = (totalSeconds % 3600) / 60
                             val s = totalSeconds % 60
-                            resumedNotice = "Resumed at " + if (h > 0) {
+                            resumedNotice = Tr.t("Resumed at ") + if (h > 0) {
                                 String.format(Locale.US, "%d:%02d:%02d", h, m, s)
                             } else {
                                 String.format(Locale.US, "%d:%02d", m, s)
@@ -321,7 +322,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     try {
                         start(future.get())
                     } catch (e: Exception) {
-                        error = e.message ?: "playback service unavailable"
+                        error = e.message ?: Tr.t("playback service unavailable")
                     }
                 }, ContextCompat.getMainExecutor(context))
                 onDispose {
@@ -341,13 +342,13 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 TopAppBar(
                     title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                     },
                     actions = {
                         SubtitleAction(textTracks, controller)
                         IconButton(onClick = {
                             scope.launch { launchShare(context, storageId, listOf(path)) }
-                        }) { Icon(Icons.Filled.Share, "Share") }
+                        }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
                     },
                 )
             }
@@ -445,7 +446,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Tr.t("Back"), tint = Color.White)
                         }
                         Text(
                             path.name,
@@ -493,14 +494,14 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             }) {
                                 Icon(
                                     if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = if (playing) "Pause" else "Play",
+                                    contentDescription = if (playing) Tr.t("Pause") else Tr.t("Play"),
                                     tint = Color.White,
                                 )
                             }
                             IconButton(onClick = { fillScreen = !fillScreen }) {
                                 Icon(
                                     Icons.Filled.FitScreen,
-                                    contentDescription = if (fillScreen) "Fit to screen" else "Fill screen",
+                                    contentDescription = if (fillScreen) Tr.t("Fit to screen") else Tr.t("Fill screen"),
                                     tint = if (fillScreen) MaterialTheme.colorScheme.primary else Color.White,
                                 )
                             }
@@ -529,7 +530,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         if (audioNotice != null) {
                             TextButton(onClick = {
                                 scope.launch { launchOpenWith(context, storageId, path) }
-                            }) { Text("Open with") }
+                            }) { Text(Tr.t("Open with")) }
                         }
                     }
                 }
@@ -562,11 +563,11 @@ private fun SubtitleAction(
     var menu by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { menu = true }) {
-            Icon(Icons.Filled.Subtitles, contentDescription = "Subtitles", tint = tint)
+            Icon(Icons.Filled.Subtitles, contentDescription = Tr.t("Subtitles"), tint = tint)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
-                text = { Text("Off") },
+                text = { Text(Tr.t("Off")) },
                 onClick = {
                     menu = false
                     controller?.let { c ->

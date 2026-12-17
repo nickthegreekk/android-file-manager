@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.docs
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.database.Cursor
@@ -75,16 +76,16 @@ class RemoteDocumentsProvider : DocumentsProvider() {
             out.newRow()
                 .add(Root.COLUMN_ROOT_ID, "local")
                 .add(Root.COLUMN_DOCUMENT_ID, encode(FsFactory.STORAGE_LOCAL, FsPath.Root))
-                .add(Root.COLUMN_TITLE, "Internal storage")
-                .add(Root.COLUMN_SUMMARY, "This device")
+                .add(Root.COLUMN_TITLE, Tr.t("Internal storage"))
+                .add(Root.COLUMN_SUMMARY, Tr.t("This device"))
                 .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
                 .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_agenda)
         }
         out.newRow()
             .add(Root.COLUMN_ROOT_ID, FsFactory.STORAGE_APP_FILES)
             .add(Root.COLUMN_DOCUMENT_ID, encode(FsFactory.STORAGE_APP_FILES, FsPath.Root))
-            .add(Root.COLUMN_TITLE, "App files")
-            .add(Root.COLUMN_SUMMARY, "File Manager private folder")
+            .add(Root.COLUMN_TITLE, Tr.t("App files"))
+            .add(Root.COLUMN_SUMMARY, Tr.t("File Manager private folder"))
             .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
             .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_manage)
 
@@ -102,7 +103,7 @@ class RemoteDocumentsProvider : DocumentsProvider() {
                 .add(Root.COLUMN_ROOT_ID, volume.id)
                 .add(Root.COLUMN_DOCUMENT_ID, encode(volume.id, FsPath.Root))
                 .add(Root.COLUMN_TITLE, volume.label)
-                .add(Root.COLUMN_SUMMARY, "Removable storage")
+                .add(Root.COLUMN_SUMMARY, Tr.t("Removable storage"))
                 .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
                 .add(Root.COLUMN_ICON, android.R.drawable.ic_menu_save)
         }
@@ -177,11 +178,11 @@ class RemoteDocumentsProvider : DocumentsProvider() {
     }
 
     private fun rootTitle(storageId: String): String = when (storageId) {
-        FsFactory.STORAGE_LOCAL -> "Internal storage"
-        FsFactory.STORAGE_APP_FILES -> "App files"
+        FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
+        FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
         else -> store.storage(storageId)?.name
             ?: FsFactory.removableVolumes(context!!).firstOrNull { it.id == storageId }?.label
-            ?: "Storage"
+            ?: Tr.t("Storage")
     }
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {

@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -99,7 +100,7 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            prepareError = e.message ?: "could not read the file"
+            prepareError = e.message ?: Tr.t("could not read the file")
         } finally {
             preparing = false
         }
@@ -112,9 +113,9 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Install", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(Tr.t("Install"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
             )
         },
@@ -133,12 +134,12 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     if (fs == null && storageId == LOCAL_STORAGE_ID && !granted) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Reading files from shared storage needs All files access.",
+                            Tr.t("Reading files from shared storage needs All files access."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = { FsFactory.openAllFilesSettings(context) }) { Text("Grant all files access") }
+                        Button(onClick = { FsFactory.openAllFilesSettings(context) }) { Text(Tr.t("Grant all files access")) }
                     }
                 }
                 current != null -> {
@@ -165,18 +166,18 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(16.dp))
                     when (ev) {
-                        is InstallEvent.Confirm -> Text("Confirm the installation in the Android dialog…")
+                        is InstallEvent.Confirm -> Text(Tr.t("Confirm the installation in the Android dialog…"))
                         is InstallEvent.Finished -> if (ev.ok) {
                             Text(
-                                "Installed ✓",
+                                Tr.t("Installed ✓"),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = onBack) { Text("Done") }
+                            Button(onClick = onBack) { Text(Tr.t("Done")) }
                         } else {
                             Text(
-                                "Installation failed" + (if (ev.message.isNotEmpty()) ": ${ev.message}" else ""),
+                                Tr.t("Installation failed") + (if (ev.message.isNotEmpty()) ": ${ev.message}" else ""),
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -184,9 +185,9 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                     if (!allowed) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Android needs your permission before File Manager can install apps.")
+                        Text(Tr.t("Android needs your permission before File Manager can install apps."))
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = { openInstallPermissionSettings(context) }) { Text("Allow installs") }
+                        Button(onClick = { openInstallPermissionSettings(context) }) { Text(Tr.t("Allow installs")) }
                     }
                     if (ev !is InstallEvent.Finished || !ev.ok) {
                         Spacer(Modifier.height(12.dp))
@@ -201,12 +202,12 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                     } catch (e: Exception) {
                                         installing = false
                                         InstallBus.post(
-                                            InstallEvent.Finished(false, e.message ?: "could not start the install"),
+                                            InstallEvent.Finished(false, e.message ?: Tr.t("could not start the install")),
                                         )
                                     }
                                 }
                             },
-                        ) { Text(if (installing) "Installing…" else "Install") }
+                        ) { Text(if (installing) Tr.t("Installing…") else Tr.t("Install")) }
                         if (installing) {
                             Spacer(Modifier.height(8.dp))
                             LinearProgressIndicator(Modifier.fillMaxWidth())

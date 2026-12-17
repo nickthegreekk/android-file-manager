@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -125,10 +126,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class SortBy(val label: String) {
-    NAME("Name"),
-    SIZE("Size"),
-    DATE("Modified"),
-    TYPE("Type"),
+    NAME(Tr.t("Name")),
+    SIZE(Tr.t("Size")),
+    DATE(Tr.t("Modified")),
+    TYPE(Tr.t("Type")),
 }
 
 /**
@@ -218,7 +219,7 @@ fun BrowserScreen(
         if (busy != null) return
         val f = fs
         if (f == null) {
-            scope.launch { snack.showSnackbar("Storage not available") }
+            scope.launch { snack.showSnackbar(Tr.t("Storage not available")) }
             return
         }
         busy = "Extracting ${target.name}…"
@@ -253,7 +254,7 @@ fun BrowserScreen(
         if (cs != null && !cs.running) {
             reload++
             if (cs.clearClip) FileClipboard.clear()
-            val msg = cs.finished ?: "Copy finished"
+            val msg = cs.finished ?: Tr.t("Copy finished")
             snack.showSnackbar(msg)
             FileCopier.clear()
         }
@@ -268,7 +269,7 @@ fun BrowserScreen(
         }
         if (fs == null) {
             loading = false
-            error = "Storage not found"
+            error = Tr.t("Storage not found")
             return@LaunchedEffect
         }
         loading = true
@@ -333,7 +334,7 @@ fun BrowserScreen(
     fun renameEntry(from: FsPath, newName: String) {
         val trimmed = newName.trim()
         if (!isValidEntryName(trimmed)) {
-            scope.launch { snack.showSnackbar("Invalid name — cannot be empty, '.' or '..', or contain / or \\") }
+            scope.launch { snack.showSnackbar(Tr.t("Invalid name — cannot be empty, '.' or '..', or contain / or \\")) }
             return
         }
         val parent = from.parent ?: return
@@ -376,7 +377,7 @@ fun BrowserScreen(
         val files = chosen.filter { !it.isDirectory }.map { it.path }
         val skipped = chosen.size - files.size
         if (files.isEmpty()) {
-            scope.launch { snack.showSnackbar("Folders cannot be shared") }
+            scope.launch { snack.showSnackbar(Tr.t("Folders cannot be shared")) }
             return
         }
         if (skipped > 0) {
@@ -399,7 +400,7 @@ fun BrowserScreen(
 
     fun addHomeEntry(entry: FsStat) {
         if (!pinFileShortcut(context, storageId, entry.path)) {
-            scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+            scope.launch { snack.showSnackbar(Tr.t("Launcher does not support pinned shortcuts")) }
         }
     }
 
@@ -467,7 +468,7 @@ fun BrowserScreen(
                     }) {
                         Icon(
                             if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            "Back",
+                            Tr.t("Back"),
                         )
                     }
                 },
@@ -475,19 +476,19 @@ fun BrowserScreen(
                     if (selected.isNotEmpty()) {
                         val chosen = entries.filter { it.path in selected }
                         val single = selected.size == 1
-                        IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, "Share") }
-                        IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
-                        IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
-                        IconButton({ compressAsk = chosen.map { it.path } }) { Icon(Icons.Filled.Archive, "Compress") }
-                        IconButton({ pendingDelete = selected.toList() }) { Icon(Icons.Filled.Delete, "Delete") }
+                        IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
+                        IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
+                        IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
+                        IconButton({ compressAsk = chosen.map { it.path } }) { Icon(Icons.Filled.Archive, Tr.t("Compress")) }
+                        IconButton({ pendingDelete = selected.toList() }) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
                         if (single) {
                             var more by remember { mutableStateOf(false) }
                             Box {
-                                IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                                IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, Tr.t("More")) }
                                 DropdownMenu(more, onDismissRequest = { more = false }) {
                                     if (chosen.any { !it.isDirectory }) {
                                         DropdownMenuItem(
-                                            text = { Text("Open with") },
+                                            text = { Text(Tr.t("Open with")) },
                                             onClick = {
                                                 more = false
                                                 chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
@@ -495,7 +496,7 @@ fun BrowserScreen(
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("Add to home screen") },
+                                        text = { Text(Tr.t("Add to home screen")) },
                                         onClick = {
                                             more = false
                                             chosen.firstOrNull()?.let { addHomeEntry(it) }
@@ -548,12 +549,12 @@ fun BrowserScreen(
                         IconButton({
                             searchOpen = !searchOpen
                             if (!searchOpen) query = ""
-                        }) { Icon(Icons.Filled.Search, "Search") }
+                        }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
                         ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
-                        IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
+                        IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, Tr.t("Refresh")) }
                         var menu by remember { mutableStateOf(false) }
                         Box {
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, Tr.t("More")) }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -569,13 +570,13 @@ fun BrowserScreen(
                             }
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Show hidden files") },
-                                trailingIcon = { if (showHidden) Icon(Icons.Filled.Check, "On") },
+                                text = { Text(Tr.t("Show hidden files")) },
+                                trailingIcon = { if (showHidden) Icon(Icons.Filled.Check, Tr.t("On")) },
                                 onClick = { Prefs.setShowHidden(context, !showHidden) },
                             )
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text(if (bookmarkHere != null) "Remove bookmark" else "Bookmark this folder") },
+                                text = { Text(if (bookmarkHere != null) Tr.t("Remove bookmark") else Tr.t("Bookmark this folder")) },
                                 onClick = {
                                     menu = false
                                     val had = bookmarkHere
@@ -586,14 +587,14 @@ fun BrowserScreen(
                                     }
                                     bookmarksTick++
                                     scope.launch {
-                                        snack.showSnackbar(if (had != null) "Bookmark removed" else "Bookmarked this folder")
+                                        snack.showSnackbar(if (had != null) Tr.t("Bookmark removed") else Tr.t("Bookmarked this folder"))
                                     }
                                 },
                             )
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Move deleted items to Trash") },
-                                trailingIcon = { if (useTrash) Icon(Icons.Filled.Check, "On") },
+                                text = { Text(Tr.t("Move deleted items to Trash")) },
+                                trailingIcon = { if (useTrash) Icon(Icons.Filled.Check, Tr.t("On")) },
                                 onClick = { Prefs.setUseTrash(context, !useTrash) },
                             )
                         }
@@ -608,11 +609,11 @@ fun BrowserScreen(
                 var fabMenu by remember { mutableStateOf(false) }
                 Box {
                     FloatingActionButton(onClick = { fabMenu = true }) {
-                        Icon(Icons.Filled.CreateNewFolder, "New folder")
+                        Icon(Icons.Filled.CreateNewFolder, Tr.t("New folder"))
                     }
                     DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text("New folder") },
+                            text = { Text(Tr.t("New folder")) },
                             leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
                             onClick = {
                                 fabMenu = false
@@ -620,7 +621,7 @@ fun BrowserScreen(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("New text file") },
+                            text = { Text(Tr.t("New text file")) },
                             leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
                             onClick = {
                                 fabMenu = false
@@ -695,8 +696,8 @@ fun BrowserScreen(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { FileCopier.hide() }) { Text("Hide") }
-                                TextButton(onClick = { FileCopier.cancel() }) { Text("Cancel") }
+                                TextButton(onClick = { FileCopier.hide() }) { Text(Tr.t("Hide")) }
+                                TextButton(onClick = { FileCopier.cancel() }) { Text(Tr.t("Cancel")) }
                             }
                         }
                     }
@@ -706,7 +707,7 @@ fun BrowserScreen(
                 OutlinedTextField(
                     query,
                     { query = it },
-                    placeholder = { Text("Filter this folder") },
+                    placeholder = { Text(Tr.t("Filter this folder")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -720,12 +721,12 @@ fun BrowserScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (error.orEmpty().contains("HOST_KEY_CHANGED")) {
-                            Text("This server's host key changed", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text(Tr.t("This server's host key changed"), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 "The SSH key ${storage?.host ?: "this server"} presents now is different from the one saved when you first connected. " +
-                                    "That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. " +
-                                    "Only trust the new key if you expect this change.",
+                                    Tr.t("That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. ") +
+                                    Tr.t("Only trust the new key if you expect this change."),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                             )
@@ -737,19 +738,19 @@ fun BrowserScreen(
                                     FsSessions.evict(storageId)
                                     reload++
                                 }
-                            }) { Text("Trust the new key") }
-                            TextButton({ reload++ }) { Text("Retry") }
+                            }) { Text(Tr.t("Trust the new key")) }
+                            TextButton({ reload++ }) { Text(Tr.t("Retry")) }
                         } else {
-                            Text("Could not read this folder", style = MaterialTheme.typography.titleMedium)
+                            Text(Tr.t("Could not read this folder"), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(error ?: "", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(12.dp))
-                            Button({ reload++ }) { Text("Retry") }
+                            Button({ reload++ }) { Text(Tr.t("Retry")) }
                         }
                     }
 
                     shown.isEmpty() -> Text(
-                        if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else "This folder is empty",
+                        if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else Tr.t("This folder is empty"),
                         modifier = Modifier.align(Alignment.Center),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -862,16 +863,16 @@ fun BrowserScreen(
     }
 
     if (newTextOpen) {
-        var textName by remember { mutableStateOf("New text file.txt") }
+        var textName by remember { mutableStateOf(Tr.t("New text file.txt")) }
         AlertDialog(
             onDismissRequest = { newTextOpen = false },
-            title = { Text("New text file") },
+            title = { Text(Tr.t("New text file")) },
             text = {
                 OutlinedTextField(
                     textName,
                     { textName = it },
-                    label = { Text("Name") },
-                    supportingText = { Text("A .txt file, opened in the editor right away") },
+                    label = { Text(Tr.t("Name")) },
+                    supportingText = { Text(Tr.t("A .txt file, opened in the editor right away")) },
                     singleLine = true,
                 )
             },
@@ -887,7 +888,7 @@ fun BrowserScreen(
                                 withContext(Dispatchers.IO) {
                                     val f = fs
                                     if (f == null) {
-                                        "Storage not available"
+                                        Tr.t("Storage not available")
                                     } else {
                                         val dst = path.child(target)
                                         val exists = try {
@@ -917,9 +918,9 @@ fun BrowserScreen(
                             }
                         }
                     },
-                ) { Text("Create") }
+                ) { Text(Tr.t("Create")) }
             },
-            dismissButton = { TextButton({ newTextOpen = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ newTextOpen = false }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -927,8 +928,8 @@ fun BrowserScreen(
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { newFolderOpen = false },
-            title = { Text("New folder") },
-            text = { OutlinedTextField(folderName, { folderName = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(Tr.t("New folder")) },
+            text = { OutlinedTextField(folderName, { folderName = it }, label = { Text(Tr.t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton(
                     enabled = isValidEntryName(folderName),
@@ -951,9 +952,9 @@ fun BrowserScreen(
                             }
                         }
                     },
-                ) { Text("Create") }
+                ) { Text(Tr.t("Create")) }
             },
-            dismissButton = { TextButton({ newFolderOpen = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ newFolderOpen = false }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -969,7 +970,7 @@ fun BrowserScreen(
                     if (canTrash) {
                         "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
                     } else {
-                        "Folders are deleted with everything inside them. Remote storages have no Trash, so this cannot be undone."
+                        Tr.t("Folders are deleted with everything inside them. Remote storages have no Trash, so this cannot be undone.")
                     },
                 )
             },
@@ -980,16 +981,16 @@ fun BrowserScreen(
                             pendingDelete = null
                             removeSelected()
                             deletePermanently(targets)
-                        }) { Text("Delete forever") }
+                        }) { Text(Tr.t("Delete forever")) }
                     }
                     TextButton(onClick = {
                         pendingDelete = null
                         removeSelected()
                         if (canTrash) moveToTrash(targets) else deletePermanently(targets)
-                    }) { Text(if (canTrash) "Move to Trash" else "Delete") }
+                    }) { Text(if (canTrash) Tr.t("Move to Trash") else Tr.t("Delete")) }
                 }
             },
-            dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -997,8 +998,8 @@ fun BrowserScreen(
         var newName by remember(target) { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename") },
-            text = { OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(Tr.t("Rename")) },
+            text = { OutlinedTextField(newName, { newName = it }, label = { Text(Tr.t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton(
                     enabled = newName.isNotBlank() && newName.trim() != target.name,
@@ -1007,9 +1008,9 @@ fun BrowserScreen(
                         renameTarget = null
                         renameEntry(target, n)
                     },
-                ) { Text("Rename") }
+                ) { Text(Tr.t("Rename")) }
             },
-            dismissButton = { TextButton({ renameTarget = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ renameTarget = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -1017,11 +1018,11 @@ fun BrowserScreen(
         val names = clashes.joinToString("\n") { "• ${it.path.name}" }
         AlertDialog(
             onDismissRequest = { pasteClashes = null },
-            title = { Text("Already exists") },
+            title = { Text(Tr.t("Already exists")) },
             text = {
                 Column {
                     Text(
-                        if (clashes.size == 1) "This item already exists in the folder:"
+                        if (clashes.size == 1) Tr.t("This item already exists in the folder:")
                         else "These ${clashes.size} items already exist in the folder:",
                     )
                     Text(names, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
@@ -1032,7 +1033,7 @@ fun BrowserScreen(
                             FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.KEEP_BOTH)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Keep both (number the new copy)") }
+                    ) { Text(Tr.t("Keep both (number the new copy)")) }
                     TextButton(
                         onClick = {
                             val items = clip.toList()
@@ -1040,7 +1041,7 @@ fun BrowserScreen(
                             FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.REPLACE)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Replace existing") }
+                    ) { Text(Tr.t("Replace existing")) }
                     TextButton(
                         onClick = {
                             val items = clip.toList()
@@ -1048,11 +1049,11 @@ fun BrowserScreen(
                             FileCopier.start(context, items, storageId, path, move = FileClipboard.cut, onConflict = CopyConflict.SKIP)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Skip existing") }
+                    ) { Text(Tr.t("Skip existing")) }
                     TextButton(
                         onClick = { pasteClashes = null },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Cancel") }
+                    ) { Text(Tr.t("Cancel")) }
                 }
             },
             confirmButton = {},
@@ -1071,18 +1072,18 @@ fun BrowserScreen(
         var zipName by remember(paths) { mutableStateOf(defaultName) }
         AlertDialog(
             onDismissRequest = { compressAsk = null },
-            title = { Text(if (paths.size == 1) "Compress to zip" else "Compress ${paths.size} items to zip") },
+            title = { Text(if (paths.size == 1) Tr.t("Compress to zip") else "Compress ${paths.size} items to zip") },
             text = {
                 Column {
                     OutlinedTextField(
                         zipName, { zipName = it },
-                        label = { Text("Archive name (.zip is added)") },
+                        label = { Text(Tr.t("Archive name (.zip is added)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Saved in this folder; the originals stay.",
+                        Tr.t("Saved in this folder; the originals stay."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1098,9 +1099,9 @@ fun BrowserScreen(
                         selected = emptySet()
                         compressEntries(toZip, n)
                     },
-                ) { Text("Compress") }
+                ) { Text(Tr.t("Compress")) }
             },
-            dismissButton = { TextButton(onClick = { compressAsk = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { compressAsk = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -1212,7 +1213,7 @@ private fun ListEntry(
                 maxLines = 1,
             )
         }
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, Tr.t("Selected"), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -1255,7 +1256,7 @@ private fun CompactListEntry(
                 .weight(1f)
                 .combinedClickable(onClick = onClick, onLongClick = onLongMenu),
         )
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, Tr.t("Selected"), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -1360,69 +1361,69 @@ private fun EntryActionMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (!entry.isDirectory) {
             DropdownMenuItem(
-                text = { Text("Open with") },
+                text = { Text(Tr.t("Open with")) },
                 leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
                 onClick = onOpenWith,
             )
         }
         DropdownMenuItem(
-            text = { Text("Share") },
+            text = { Text(Tr.t("Share")) },
             leadingIcon = { Icon(Icons.Filled.Share, null) },
             enabled = !entry.isDirectory,
             onClick = onShare,
         )
         if (!entry.isDirectory && isPrintable(entry.path.name)) {
             DropdownMenuItem(
-                text = { Text("Print") },
+                text = { Text(Tr.t("Print")) },
                 leadingIcon = { Icon(Icons.Filled.Print, null) },
                 onClick = onPrint,
             )
         }
         DropdownMenuItem(
-            text = { Text("Copy") },
+            text = { Text(Tr.t("Copy")) },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
             onClick = onCopy,
         )
         DropdownMenuItem(
-            text = { Text("Cut") },
+            text = { Text(Tr.t("Cut")) },
             leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
             onClick = onCut,
         )
         DropdownMenuItem(
-            text = { Text("Compress (zip)") },
+            text = { Text(Tr.t("Compress (zip)")) },
             leadingIcon = { Icon(Icons.Filled.Archive, null) },
             onClick = onCompress,
         )
         if (!entry.isDirectory && isArchive(entry.path.name)) {
             DropdownMenuItem(
-                text = { Text("Extract here") },
+                text = { Text(Tr.t("Extract here")) },
                 leadingIcon = { Icon(Icons.Filled.Unarchive, null) },
                 onClick = onExtract,
             )
         }
         DropdownMenuItem(
-            text = { Text("Rename") },
+            text = { Text(Tr.t("Rename")) },
             leadingIcon = { Icon(Icons.Filled.Edit, null) },
             onClick = onRename,
         )
         DropdownMenuItem(
-            text = { Text("Delete") },
+            text = { Text(Tr.t("Delete")) },
             leadingIcon = { Icon(Icons.Filled.Delete, null) },
             onClick = onDelete,
         )
         HorizontalDivider()
         DropdownMenuItem(
-            text = { Text("Select") },
+            text = { Text(Tr.t("Select")) },
             leadingIcon = { Icon(Icons.Filled.Check, null) },
             onClick = onSelect,
         )
         DropdownMenuItem(
-            text = { Text("Details") },
+            text = { Text(Tr.t("Details")) },
             leadingIcon = { Icon(Icons.Filled.Info, null) },
             onClick = onDetails,
         )
         DropdownMenuItem(
-            text = { Text("Add to home screen") },
+            text = { Text(Tr.t("Add to home screen")) },
             leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
             onClick = onAddHome,
         )

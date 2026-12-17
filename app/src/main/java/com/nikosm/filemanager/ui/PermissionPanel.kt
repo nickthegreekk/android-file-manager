@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,14 +24,14 @@ fun PermissionPanel(onGrant: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("All-files access needed", style = MaterialTheme.typography.titleMedium)
+        Text(Tr.t("All-files access needed"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "To browse and edit folders like DCIM, Download and Documents, and to see all your videos, photos and music, allow \"All files access\" for this app in the screen that opens next.",
+            Tr.t("To browse and edit folders like DCIM, Download and Documents, and to see all your videos, photos and music, allow \"All files access\" for this app in the screen that opens next."),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onGrant) { Text("Open settings") }
+        Button(onClick = onGrant) { Text(Tr.t("Open settings")) }
     }
 }

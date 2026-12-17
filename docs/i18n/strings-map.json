@@ -1,0 +1,1450 @@
+{
+ "1": {
+  "en": "File transfers",
+  "src": "app/src/main/java/com/nikosm/filemanager/transfer/TransferService.kt:98"
+ },
+ "2": {
+  "en": "Progress of file copies and moves",
+  "src": "app/src/main/java/com/nikosm/filemanager/transfer/TransferService.kt:99"
+ },
+ "3": {
+  "en": "Move finished",
+  "src": "app/src/main/java/com/nikosm/filemanager/transfer/TransferService.kt:135"
+ },
+ "4": {
+  "en": "Copy finished",
+  "src": "app/src/main/java/com/nikosm/filemanager/transfer/TransferService.kt:135"
+ },
+ "5": {
+  "en": "Cancel",
+  "src": "app/src/main/java/com/nikosm/filemanager/transfer/TransferService.kt:161"
+ },
+ "6": {
+  "en": "English",
+  "src": "app/src/main/java/com/nikosm/filemanager/playback/Subtitles.kt:18"
+ },
+ "7": {
+  "en": "Greek",
+  "src": "app/src/main/java/com/nikosm/filemanager/playback/Subtitles.kt:19"
+ },
+ "8": {
+  "en": "Spanish",
+  "src": "app/src/main/java/com/nikosm/filemanager/playback/Subtitles.kt:20"
+ },
+ "9": {
+  "en": "Portuguese",
+  "src": "app/src/main/java/com/nikosm/filemanager/playback/Subtitles.kt:21"
+ },
+ "10": {
+  "en": "Portuguese (BR)",
+  "src": "app/src/main/java/com/nikosm/filemanager/playback/Subtitles.kt:22"
+ },
+ "11": {
+  "en": "Edit sync pair",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:88"
+ },
+ "12": {
+  "en": "New sync pair",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:88"
+ },
+ "13": {
+  "en": "Back",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:90"
+ },
+ "14": {
+  "en": "Pair not found — it may have been deleted.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:99"
+ },
+ "15": {
+  "en": "Add a storage first — a pair needs a server to sync with.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:103"
+ },
+ "16": {
+  "en": "Name",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:106"
+ },
+ "17": {
+  "en": "Storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:107"
+ },
+ "18": {
+  "en": "Folder on the server",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:118"
+ },
+ "19": {
+  "en": "Tap to choose a folder on the server",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:120"
+ },
+ "20": {
+  "en": "Local folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:125"
+ },
+ "21": {
+  "en": "Tap to choose a folder on the phone",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:127"
+ },
+ "22": {
+  "en": "Local folder must stay inside the chosen storage (no \\\\\\\\, no .. escaping it).",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:133"
+ },
+ "23": {
+  "en": "Server folder must stay inside the storage (no .. climbing out).",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:140"
+ },
+ "24": {
+  "en": "Direction",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:145"
+ },
+ "25": {
+  "en": "Upload",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:147"
+ },
+ "26": {
+  "en": "Download",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:148"
+ },
+ "27": {
+  "en": "Propagate deletes",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:155"
+ },
+ "28": {
+  "en": "A file deleted on one side is deleted on the other too. Off by default: nothing is ever deleted to resolve a difference.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:157"
+ },
+ "29": {
+  "en": "Scheduled sync",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:167"
+ },
+ "30": {
+  "en": "Runs in the background at the interval below (Wi-Fi only unless changed in Settings).",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:169"
+ },
+ "31": {
+  "en": "When a file changed on both sides",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:183"
+ },
+ "32": {
+  "en": "Newer wins",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:188"
+ },
+ "33": {
+  "en": "Keep both",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:189"
+ },
+ "34": {
+  "en": "Ask me",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:190"
+ },
+ "35": {
+  "en": "Save changes",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:217"
+ },
+ "36": {
+  "en": "Save pair",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:217"
+ },
+ "37": {
+  "en": "Server folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:224"
+ },
+ "38": {
+  "en": "App files (private)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:243"
+ },
+ "39": {
+  "en": "Under Android/data/.../files. Always available.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:248"
+ },
+ "40": {
+  "en": "Phone storage (Downloads, DCIM, …)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:254"
+ },
+ "41": {
+  "en": "Any folder on the phone; needs All files access.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:261"
+ },
+ "42": {
+  "en": "All files access needed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:275"
+ },
+ "43": {
+  "en": "Syncing a folder in phone storage needs \\\"All files access\\\" for this app. Grant it in the settings screen that opens, then choose the folder again.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:276"
+ },
+ "44": {
+  "en": "Open settings",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:281"
+ },
+ "45": {
+  "en": "App folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:288"
+ },
+ "46": {
+  "en": "Inside the app's folder on the phone (Android/data/.../files)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:289"
+ },
+ "47": {
+  "en": "Phone folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:302"
+ },
+ "48": {
+  "en": "Shared storage, e.g. Download, DCIM, Documents",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:303"
+ },
+ "49": {
+  "en": "All files access is needed for phone storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddPairScreen.kt:304"
+ },
+ "50": {
+  "en": "Edit storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:100"
+ },
+ "51": {
+  "en": "Add storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:100"
+ },
+ "52": {
+  "en": "Host",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:123"
+ },
+ "53": {
+  "en": "Port",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:125"
+ },
+ "54": {
+  "en": "Share",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:132"
+ },
+ "55": {
+  "en": "The server listed no shares — type the share name above",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:154"
+ },
+ "56": {
+  "en": "Find shares",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:162"
+ },
+ "57": {
+  "en": "Username",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:166"
+ },
+ "58": {
+  "en": "Password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:168"
+ },
+ "59": {
+  "en": "Leave empty to keep the saved password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:171"
+ },
+ "60": {
+  "en": "Test connection",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:202"
+ },
+ "61": {
+  "en": "Save",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:229"
+ },
+ "62": {
+  "en": "  (hidden)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:249"
+ },
+ "63": {
+  "en": "All files access is needed to write Download/AppBackups",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:134"
+ },
+ "64": {
+  "en": "Apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:156"
+ },
+ "65": {
+  "en": "Sorted by size",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:164"
+ },
+ "66": {
+  "en": "Sorted by name",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:164"
+ },
+ "67": {
+  "en": "Hide system apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:172"
+ },
+ "68": {
+  "en": "Show system apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:172"
+ },
+ "69": {
+  "en": "Search apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:190"
+ },
+ "70": {
+  "en": "Showing APK size only. Allow usage access to also see app + data size.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:200"
+ },
+ "71": {
+  "en": "Allow",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:206"
+ },
+ "72": {
+  "en": "Backed up",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:222"
+ },
+ "73": {
+  "en": "New version installed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:224"
+ },
+ "74": {
+  "en": "no mark: not backed up",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:227"
+ },
+ "75": {
+  "en": "Loading…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:242"
+ },
+ "76": {
+  "en": "No apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:245"
+ },
+ "77": {
+  "en": "New version installed since backup",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:298"
+ },
+ "78": {
+  "en": " · system",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:304"
+ },
+ "79": {
+  "en": "Backup APK",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:332"
+ },
+ "80": {
+  "en": "Install",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AppsScreen.kt:370"
+ },
+ "81": {
+  "en": "Storage not available",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ArchiveScreen.kt:101"
+ },
+ "82": {
+  "en": "Extracting…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ArchiveScreen.kt:119"
+ },
+ "83": {
+  "en": "Extract here",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ArchiveScreen.kt:145"
+ },
+ "84": {
+  "en": "Empty archive",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ArchiveScreen.kt:157"
+ },
+ "85": {
+  "en": "Size",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:129"
+ },
+ "86": {
+  "en": "Modified",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:130"
+ },
+ "87": {
+  "en": "Type",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:131"
+ },
+ "88": {
+  "en": "Storage not found",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:271"
+ },
+ "89": {
+  "en": "volume:",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:331"
+ },
+ "90": {
+  "en": "Invalid name — cannot be empty, '.' or '..', or contain / or \\\\",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:336"
+ },
+ "91": {
+  "en": "Folders cannot be shared",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:379"
+ },
+ "92": {
+  "en": "Launcher does not support pinned shortcuts",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:402"
+ },
+ "93": {
+  "en": "Copy",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:479"
+ },
+ "94": {
+  "en": "Cut",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:480"
+ },
+ "95": {
+  "en": "Compress",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:481"
+ },
+ "96": {
+  "en": "Delete",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:482"
+ },
+ "97": {
+  "en": "More",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:486"
+ },
+ "98": {
+  "en": "Open with",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:490"
+ },
+ "99": {
+  "en": "Add to home screen",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:498"
+ },
+ "100": {
+  "en": "Search",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:551"
+ },
+ "101": {
+  "en": "Refresh",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:553"
+ },
+ "102": {
+  "en": "Show hidden files",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:572"
+ },
+ "103": {
+  "en": "On",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:573"
+ },
+ "104": {
+  "en": "Remove bookmark",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:578"
+ },
+ "105": {
+  "en": "Bookmark this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:578"
+ },
+ "106": {
+  "en": "Bookmark removed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:589"
+ },
+ "107": {
+  "en": "Bookmarked this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:589"
+ },
+ "108": {
+  "en": "Move deleted items to Trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:595"
+ },
+ "109": {
+  "en": "New folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:611"
+ },
+ "110": {
+  "en": "New text file",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:623"
+ },
+ "111": {
+  "en": "Hide",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:698"
+ },
+ "112": {
+  "en": "Filter this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:709"
+ },
+ "113": {
+  "en": "This server's host key changed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:723"
+ },
+ "114": {
+  "en": "That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:727"
+ },
+ "115": {
+  "en": "Only trust the new key if you expect this change.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:728"
+ },
+ "116": {
+  "en": "Trust the new key",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:740"
+ },
+ "117": {
+  "en": "Retry",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:741"
+ },
+ "118": {
+  "en": "Could not read this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:743"
+ },
+ "119": {
+  "en": "This folder is empty",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:752"
+ },
+ "120": {
+  "en": "New text file.txt",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:865"
+ },
+ "121": {
+  "en": "A .txt file, opened in the editor right away",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:874"
+ },
+ "122": {
+  "en": "Create",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:920"
+ },
+ "123": {
+  "en": "Folders are deleted with everything inside them. Remote storages have no Trash, so this cannot be undone.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:972"
+ },
+ "124": {
+  "en": "Delete forever",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:983"
+ },
+ "125": {
+  "en": "Move to Trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:989"
+ },
+ "126": {
+  "en": "Rename",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1000"
+ },
+ "127": {
+  "en": "Already exists",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1020"
+ },
+ "128": {
+  "en": "This item already exists in the folder:",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1024"
+ },
+ "129": {
+  "en": "Keep both (number the new copy)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1035"
+ },
+ "130": {
+  "en": "Replace existing",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1043"
+ },
+ "131": {
+  "en": "Skip existing",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1051"
+ },
+ "132": {
+  "en": "Compress to zip",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1074"
+ },
+ "133": {
+  "en": "Archive name (.zip is added)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1079"
+ },
+ "134": {
+  "en": "Saved in this folder; the originals stay.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1085"
+ },
+ "135": {
+  "en": "Selected",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1215"
+ },
+ "136": {
+  "en": "Print",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1376"
+ },
+ "137": {
+  "en": "Compress (zip)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1392"
+ },
+ "138": {
+  "en": "Select",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1415"
+ },
+ "139": {
+  "en": "Details",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserScreen.kt:1420"
+ },
+ "140": {
+  "en": "Internal storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:135"
+ },
+ "141": {
+  "en": "App files",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:136"
+ },
+ "142": {
+  "en": "Removable",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:137"
+ },
+ "143": {
+  "en": "Main",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:169"
+ },
+ "144": {
+  "en": "Close tab",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:220"
+ },
+ "145": {
+  "en": "New tab",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:225"
+ },
+ "146": {
+  "en": "Tab name",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:264"
+ },
+ "147": {
+  "en": "Reset",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:277"
+ },
+ "148": {
+  "en": "Could not open that archive",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FileManagerApp.kt:154"
+ },
+ "149": {
+  "en": "That name is not allowed.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FolderPicker.kt:131"
+ },
+ "150": {
+  "en": "Up one folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FolderPicker.kt:172"
+ },
+ "151": {
+  "en": "New folder name",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FolderPicker.kt:205"
+ },
+ "152": {
+  "en": "No folders here.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FolderPicker.kt:230"
+ },
+ "153": {
+  "en": "Use this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/FolderPicker.kt:279"
+ },
+ "154": {
+  "en": "A transfer is already running — wait for it or cancel it",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:165"
+ },
+ "155": {
+  "en": "Files",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:188"
+ },
+ "156": {
+  "en": "Trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:191"
+ },
+ "157": {
+  "en": "Menu",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:194"
+ },
+ "158": {
+  "en": "Settings",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:197"
+ },
+ "159": {
+  "en": "About",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:204"
+ },
+ "160": {
+  "en": "On this device",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:221"
+ },
+ "161": {
+  "en": "Photos, downloads, documents — needs All files access",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:253"
+ },
+ "162": {
+  "en": "Folders under Android/data/…/files",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:271"
+ },
+ "163": {
+  "en": "Installed apps",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:285"
+ },
+ "164": {
+  "en": "Sizes, back up APK / APK+ (base + splits), install",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:286"
+ },
+ "165": {
+  "en": "Removable storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:304"
+ },
+ "166": {
+  "en": "Bookmarks",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:310"
+ },
+ "167": {
+  "en": "No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:312"
+ },
+ "168": {
+  "en": "Storages",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:351"
+ },
+ "169": {
+  "en": "No SMB or SFTP storage yet. Add one to browse and sync a server.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:353"
+ },
+ "170": {
+  "en": "Sync pairs",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:389"
+ },
+ "171": {
+  "en": "No sync pair yet. A pair keeps one local folder and one server folder in agreement.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:391"
+ },
+ "172": {
+  "en": "Add a storage first",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:428"
+ },
+ "173": {
+  "en": "Delete storage?",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:437"
+ },
+ "174": {
+  "en": "Delete sync pair?",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:454"
+ },
+ "175": {
+  "en": "File Manager",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:478"
+ },
+ "176": {
+  "en": "Open source · GNU General Public License v3.0",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:480"
+ },
+ "177": {
+  "en": "Checking for updates…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:486"
+ },
+ "178": {
+  "en": "Download APK",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:499"
+ },
+ "179": {
+  "en": "Open release",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:499"
+ },
+ "180": {
+  "en": "Release page",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:501"
+ },
+ "181": {
+  "en": "GitHub — source code & releases",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:509"
+ },
+ "182": {
+  "en": "Made by",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:512"
+ },
+ "183": {
+  "en": "Claude",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:514"
+ },
+ "184": {
+  "en": "Nikos",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:515"
+ },
+ "185": {
+  "en": "Close",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:518"
+ },
+ "186": {
+  "en": "Open",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:537"
+ },
+ "187": {
+  "en": "Move here (Paste)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:547"
+ },
+ "188": {
+  "en": "Paste here",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:547"
+ },
+ "189": {
+  "en": "Delete storage",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:553"
+ },
+ "190": {
+  "en": "Delete sync pair",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:558"
+ },
+ "191": {
+  "en": "upload only",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:644"
+ },
+ "192": {
+  "en": "download only",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:645"
+ },
+ "193": {
+  "en": "file:",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeShortcut.kt:25"
+ },
+ "194": {
+  "en": "bookmark:",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeShortcut.kt:52"
+ },
+ "195": {
+  "en": "Bookmark · ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeShortcut.kt:54"
+ },
+ "196": {
+  "en": "Info",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:194"
+ },
+ "197": {
+  "en": "Stop slideshow",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:200"
+ },
+ "198": {
+  "en": "Slideshow",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:200"
+ },
+ "199": {
+  "en": "Move it to the Trash? You can restore it from Home.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:276"
+ },
+ "200": {
+  "en": "Delete it permanently? This cannot be undone.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:277"
+ },
+ "201": {
+  "en": "Picture info",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:344"
+ },
+ "202": {
+  "en": "Reading…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:355"
+ },
+ "203": {
+  "en": "No information found for this picture.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:357"
+ },
+ "204": {
+  "en": "Could not decode this image",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:396"
+ },
+ "205": {
+  "en": "could not read image",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:400"
+ },
+ "206": {
+  "en": "Could not open image",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ImageViewerScreen.kt:507"
+ },
+ "207": {
+  "en": "could not read the file",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:102"
+ },
+ "208": {
+  "en": "Reading files from shared storage needs All files access.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:136"
+ },
+ "209": {
+  "en": "Grant all files access",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:141"
+ },
+ "210": {
+  "en": "Confirm the installation in the Android dialog…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:168"
+ },
+ "211": {
+  "en": "Installed ✓",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:171"
+ },
+ "212": {
+  "en": "Done",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:176"
+ },
+ "213": {
+  "en": "Installation failed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:179"
+ },
+ "214": {
+  "en": "Android needs your permission before File Manager can install apps.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:187"
+ },
+ "215": {
+  "en": "Allow installs",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:189"
+ },
+ "216": {
+  "en": "could not start the install",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:204"
+ },
+ "217": {
+  "en": "Installing…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/InstallerScreen.kt:209"
+ },
+ "218": {
+  "en": "Newest first",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:114"
+ },
+ "219": {
+  "en": "Oldest first",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:115"
+ },
+ "220": {
+  "en": "Largest first",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:116"
+ },
+ "221": {
+  "en": "Name (A–Z)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:117"
+ },
+ "222": {
+  "en": "Sort",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:343"
+ },
+ "223": {
+  "en": "Album",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:356"
+ },
+ "224": {
+  "en": "All albums",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:359"
+ },
+ "225": {
+  "en": "Remote storages have no Trash, so this cannot be undone.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/MediaScreen.kt:464"
+ },
+ "226": {
+  "en": "storage not found",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:128"
+ },
+ "227": {
+  "en": "Sync pair",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:185"
+ },
+ "228": {
+  "en": "Pair or storage not found.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:202"
+ },
+ "229": {
+  "en": "Local folder: ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:206"
+ },
+ "230": {
+  "en": "deletes propagate",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:213"
+ },
+ "231": {
+  "en": "deletes stay where they are",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:213"
+ },
+ "232": {
+  "en": "manual only",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:219"
+ },
+ "233": {
+  "en": "Keep local",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:268"
+ },
+ "234": {
+  "en": "Keep remote",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:269"
+ },
+ "235": {
+  "en": "Starting…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:282"
+ },
+ "236": {
+  "en": "Sync complete",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:343"
+ },
+ "237": {
+  "en": "Sync incomplete",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:343"
+ },
+ "238": {
+  "en": "Syncing…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:379"
+ },
+ "239": {
+  "en": "Sync now",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PairScreen.kt:379"
+ },
+ "240": {
+  "en": "cannot read the PDF",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PdfViewerScreen.kt:116"
+ },
+ "241": {
+  "en": "Empty PDF",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PdfViewerScreen.kt:197"
+ },
+ "242": {
+  "en": "All-files access needed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PermissionPanel.kt:26"
+ },
+ "243": {
+  "en": "To browse and edit folders like DCIM, Download and Documents, and to see all your videos, photos and music, allow \\\"All files access\\\" for this app in the screen that opens next.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PermissionPanel.kt:29"
+ },
+ "244": {
+  "en": "This file's audio has no decoder on this device. Open it with VLC to hear it.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:244"
+ },
+ "245": {
+  "en": "Resumed at ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:262"
+ },
+ "246": {
+  "en": "playback service unavailable",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:324"
+ },
+ "247": {
+  "en": "Pause",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:496"
+ },
+ "248": {
+  "en": "Play",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:496"
+ },
+ "249": {
+  "en": "Fit to screen",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:503"
+ },
+ "250": {
+  "en": "Fill screen",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:503"
+ },
+ "251": {
+  "en": "Subtitles",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:565"
+ },
+ "252": {
+  "en": "Off",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PlayerScreen.kt:569"
+ },
+ "253": {
+  "en": "Could not decode the image",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/Print.kt:58"
+ },
+ "254": {
+  "en": "This file type can't be printed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/Print.kt:71"
+ },
+ "255": {
+  "en": "Could not read the details.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:70"
+ },
+ "256": {
+  "en": "Location",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:80"
+ },
+ "257": {
+  "en": "Folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:81"
+ },
+ "258": {
+  "en": "Measuring…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:83"
+ },
+ "259": {
+  "en": "Id",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:88"
+ },
+ "260": {
+  "en": "Hashing the file…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:119"
+ },
+ "261": {
+  "en": "Compute checksums",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/PropertiesDialog.kt:129"
+ },
+ "262": {
+  "en": "searching…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:93"
+ },
+ "263": {
+  "en": "no matches",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:100"
+ },
+ "264": {
+  "en": "not available",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:104"
+ },
+ "265": {
+  "en": "Search all storages",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:157"
+ },
+ "266": {
+  "en": "Clear",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:162"
+ },
+ "267": {
+  "en": "Stop",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:175"
+ },
+ "268": {
+  "en": "Type part of a file or folder name. It searches internal storage, app files, volumes and your SMB/SFTP storages at the same time.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:194"
+ },
+ "269": {
+  "en": "No matches",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SearchScreen.kt:200"
+ },
+ "270": {
+  "en": "Violet",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:70"
+ },
+ "271": {
+  "en": "Blue",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:71"
+ },
+ "272": {
+  "en": "Teal",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:72"
+ },
+ "273": {
+  "en": "Green",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:73"
+ },
+ "274": {
+  "en": "Amber",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:74"
+ },
+ "275": {
+  "en": "Red",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:75"
+ },
+ "276": {
+  "en": "Pink",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:76"
+ },
+ "277": {
+  "en": "Indigo",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:77"
+ },
+ "278": {
+  "en": "Appearance",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:127"
+ },
+ "279": {
+  "en": "Theme",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:129"
+ },
+ "280": {
+  "en": "System",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:137"
+ },
+ "281": {
+  "en": "Light",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:137"
+ },
+ "282": {
+  "en": "Dark",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:137"
+ },
+ "283": {
+  "en": "Wallpaper colours (Material You)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:147"
+ },
+ "284": {
+  "en": "Use the colours from your wallpaper (Android 12+).",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:148"
+ },
+ "285": {
+  "en": "Needs Android 12 or newer — the accent colour below is used instead.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:149"
+ },
+ "286": {
+  "en": "Accent colour",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:156"
+ },
+ "287": {
+  "en": "Sync",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:183"
+ },
+ "288": {
+  "en": "Sync only on Wi-Fi",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:185"
+ },
+ "289": {
+  "en": "Scheduled syncs wait for an unmetered (Wi-Fi) network. Off = any connection.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:186"
+ },
+ "290": {
+  "en": "No sync pairs yet. Create one from the Home screen.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:201"
+ },
+ "291": {
+  "en": " · scheduled",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:217"
+ },
+ "292": {
+  "en": "Workspace tabs",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:227"
+ },
+ "293": {
+  "en": "Long-press a tab chip to give a tab its own name (here or at the top of the browser).",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:229"
+ },
+ "294": {
+  "en": "No tabs open.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:236"
+ },
+ "295": {
+  "en": "Rename tab",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:259"
+ },
+ "296": {
+  "en": "List files and folders whose names start with a dot.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:267"
+ },
+ "297": {
+  "en": "Local storage / volumes only — remote storages always delete permanently.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:273"
+ },
+ "298": {
+  "en": "every hour",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:25"
+ },
+ "299": {
+  "en": "every day",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:27"
+ },
+ "300": {
+  "en": "15 min",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:67"
+ },
+ "301": {
+  "en": "1 day",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:68"
+ },
+ "302": {
+  "en": "newer file wins",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:74"
+ },
+ "303": {
+  "en": "keep both (rename)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:75"
+ },
+ "304": {
+  "en": "ask me",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:76"
+ },
+ "305": {
+  "en": "The version with the newer modified time is copied over the other side. ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:81"
+ },
+ "306": {
+  "en": "If the times are equal, both are kept.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:82"
+ },
+ "307": {
+  "en": "Nothing is lost: the server's copy is renamed to '<name> (conflict <time>)' ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:84"
+ },
+ "308": {
+  "en": "and both sides end up with both files.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:85"
+ },
+ "309": {
+  "en": "Nothing is changed automatically: the pair screen lists the file and you choose ",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:87"
+ },
+ "310": {
+  "en": "keep local, keep remote or keep both.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SyncUi.kt:88"
+ },
+ "311": {
+  "en": "Too large to edit here (limit 2 MB)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:91"
+ },
+ "312": {
+  "en": "cannot read file",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:100"
+ },
+ "313": {
+  "en": "Saving…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:162"
+ },
+ "314": {
+  "en": "Discard changes?",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:198"
+ },
+ "315": {
+  "en": "Discard",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:204"
+ },
+ "316": {
+  "en": "Keep editing",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TextEditorScreen.kt:206"
+ },
+ "317": {
+  "en": "Empty trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:76"
+ },
+ "318": {
+  "en": "Trash is empty",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:87"
+ },
+ "319": {
+  "en": "Empty Trash?",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:124"
+ },
+ "320": {
+  "en": "Trash emptied",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:131"
+ },
+ "321": {
+  "en": "Empty",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:134"
+ },
+ "322": {
+  "en": "Restore",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/TrashScreen.kt:158"
+ },
+ "323": {
+  "en": "View",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/ViewModes.kt:35"
+ },
+ "324": {
+  "en": "deleted_at DESC",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:132"
+ },
+ "325": {
+  "en": "storage_name TEXT NOT NULL, original_path TEXT NOT NULL, is_dir INTEGER NOT NULL, ",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:332"
+ },
+ "326": {
+  "en": "size INTEGER NOT NULL, deleted_at INTEGER NOT NULL)",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:333"
+ },
+ "327": {
+  "en": "pair_id TEXT NOT NULL, path TEXT NOT NULL, detected_at INTEGER NOT NULL, ",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:337"
+ },
+ "328": {
+  "en": "local_size INTEGER NOT NULL DEFAULT 0, local_mtime INTEGER NOT NULL DEFAULT 0, ",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:338"
+ },
+ "329": {
+  "en": "remote_size INTEGER NOT NULL DEFAULT 0, remote_mtime INTEGER NOT NULL DEFAULT 0, ",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:339"
+ },
+ "330": {
+  "en": "storage not available",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Compressor.kt:39"
+ },
+ "331": {
+  "en": "Invalid archive name",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Compressor.kt:110"
+ },
+ "332": {
+  "en": "Moved",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/FileTransfer.kt:236"
+ },
+ "333": {
+  "en": "Copied",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/FileTransfer.kt:236"
+ },
+ "334": {
+  "en": "Nothing to move — already in this folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/FileTransfer.kt:244"
+ },
+ "335": {
+  "en": "Move cancelled",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/FileTransfer.kt:261"
+ },
+ "336": {
+  "en": "Copy cancelled",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/FileTransfer.kt:261"
+ },
+ "337": {
+  "en": "Videos",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/MediaIndex.kt:10"
+ },
+ "338": {
+  "en": "Photos",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/MediaIndex.kt:11"
+ },
+ "339": {
+  "en": "Music",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/MediaIndex.kt:12"
+ },
+ "340": {
+  "en": "Dimensions",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:23"
+ },
+ "341": {
+  "en": "Date taken",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:43"
+ },
+ "342": {
+  "en": "Camera",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:52"
+ },
+ "343": {
+  "en": "Lens",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:53"
+ },
+ "344": {
+  "en": "Exposure",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:58"
+ },
+ "345": {
+  "en": "Aperture",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:64"
+ },
+ "346": {
+  "en": "Focal length",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:73"
+ },
+ "347": {
+  "en": "Flash",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:77"
+ },
+ "348": {
+  "en": "Did not fire",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:79"
+ },
+ "349": {
+  "en": "Fired",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:80"
+ },
+ "350": {
+  "en": "Altitude",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/PhotoExif.kt:92"
+ },
+ "351": {
+  "en": "List",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Prefs.kt:111"
+ },
+ "352": {
+  "en": "Detail list",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Prefs.kt:112"
+ },
+ "353": {
+  "en": "Three icons",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Prefs.kt:113"
+ },
+ "354": {
+  "en": "Four icons",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/Prefs.kt:114"
+ },
+ "355": {
+  "en": "Sync conflicts",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/SyncNotify.kt:39"
+ },
+ "356": {
+  "en": "Files waiting for your decision after a sync",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/SyncNotify.kt:40"
+ },
+ "357": {
+  "en": "Sync needs your decision",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/SyncNotify.kt:55"
+ },
+ "358": {
+  "en": "unexpected reply from GitHub",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/UpdateChecker.kt:77"
+ },
+ "359": {
+  "en": "network error",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/UpdateChecker.kt:95"
+ },
+ "360": {
+  "en": "Accept",
+  "src": "app/src/main/java/com/nikosm/filemanager/data/UpdateChecker.kt:126"
+ },
+ "361": {
+  "en": "This device",
+  "src": "app/src/main/java/com/nikosm/filemanager/docs/RemoteDocumentsProvider.kt:79"
+ },
+ "362": {
+  "en": "File Manager private folder",
+  "src": "app/src/main/java/com/nikosm/filemanager/docs/RemoteDocumentsProvider.kt:87"
+ }
+}

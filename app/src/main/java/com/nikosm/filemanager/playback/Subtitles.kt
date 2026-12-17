@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.playback
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import androidx.media3.common.C
@@ -15,11 +16,11 @@ val PREFERRED_SUBTITLE_LANGUAGES: Array<String> = arrayOf("en", "el", "es", "pt"
 
 /** "en"/"eng" -> "English", etc. Falls back to the raw code. */
 fun subtitleLanguageName(code: String?): String? = when (code?.lowercase()) {
-    "en", "eng" -> "English"
-    "el", "ell", "gre" -> "Greek"
-    "es", "spa", "esp" -> "Spanish"
-    "pt", "por" -> "Portuguese"
-    "pt-br", "pt_br" -> "Portuguese (BR)"
+    "en", "eng" -> Tr.t("English")
+    "el", "ell", "gre" -> Tr.t("Greek")
+    "es", "spa", "esp" -> Tr.t("Spanish")
+    "pt", "por" -> Tr.t("Portuguese")
+    "pt-br", "pt_br" -> Tr.t("Portuguese (BR)")
     else -> code
 }
 

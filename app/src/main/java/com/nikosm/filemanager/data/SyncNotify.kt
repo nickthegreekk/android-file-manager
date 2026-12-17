@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -36,8 +37,8 @@ object SyncNotify {
         val nm = app.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Sync conflicts", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Files waiting for your decision after a sync"
+                NotificationChannel(CHANNEL_ID, Tr.t("Sync conflicts"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = Tr.t("Files waiting for your decision after a sync")
                     setShowBadge(true)
                 },
             )
@@ -52,7 +53,7 @@ object SyncNotify {
         val text = "$pairName: $count file${if (count == 1) "" else "s"} waiting — Keep local, Keep remote or Keep both"
         val n = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_transfer)
-            .setContentTitle("Sync needs your decision")
+            .setContentTitle(Tr.t("Sync needs your decision"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText("Open the pair on Home to decide what happens to the file${if (count == 1) "" else "s"}."))
             .setContentIntent(open)

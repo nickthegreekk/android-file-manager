@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,7 +99,7 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 
     LaunchedEffect(fs, path) {
         if (fs == null) {
-            error = "Storage not available"
+            error = Tr.t("Storage not available")
             loading = false
             return@LaunchedEffect
         }
@@ -116,7 +117,7 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     fun extract() {
         val f = fs ?: return
         extracting = true
-        status = "Extracting…"
+        status = Tr.t("Extracting…")
         scope.launch {
             try {
                 val summary = withContext(Dispatchers.IO) {
@@ -139,10 +140,10 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) } },
                 actions = {
                     TextButton(onClick = { extract() }, enabled = !extracting && !loading && error == null) {
-                        Text(if (extracting) "Extracting…" else "Extract here")
+                        Text(if (extracting) Tr.t("Extracting…") else Tr.t("Extract here"))
                     }
                 },
             )
@@ -154,7 +155,7 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 when {
                     loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     error != null -> Text(error ?: "", modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                    entries.isEmpty() -> Text("Empty archive", modifier = Modifier.align(Alignment.Center))
+                    entries.isEmpty() -> Text(Tr.t("Empty archive"), modifier = Modifier.align(Alignment.Center))
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(entries) { entry ->
                             Row(

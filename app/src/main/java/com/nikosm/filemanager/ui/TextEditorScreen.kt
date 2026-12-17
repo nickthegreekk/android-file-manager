@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 
     LaunchedEffect(fs, path) {
         if (fs == null) {
-            error = "Storage not available"
+            error = Tr.t("Storage not available")
             loading = false
             return@LaunchedEffect
         }
@@ -88,7 +89,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 if (stat.size > MAX_EDIT_BYTES) null else fs.openRead(path).use { it.readBytes() }
             }
             if (loaded == null) {
-                error = "Too large to edit here (limit 2 MB)"
+                error = Tr.t("Too large to edit here (limit 2 MB)")
             } else {
                 text = loaded.toString(Charsets.UTF_8)
                 original = text
@@ -97,7 +98,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "cannot read file"
+            error = e.message ?: Tr.t("cannot read file")
         } finally {
             loading = false
         }
@@ -147,7 +148,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (dirty) confirmDiscard = true else onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back"))
                     }
                 },
                 actions = {
@@ -157,9 +158,9 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                 snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
                             }
                         }
-                    }) { Icon(Icons.Filled.Print, "Print") }
+                    }) { Icon(Icons.Filled.Print, Tr.t("Print")) }
                     TextButton(onClick = { save() }, enabled = dirty && !saving) {
-                        Text(if (saving) "Saving…" else "Save")
+                        Text(if (saving) Tr.t("Saving…") else Tr.t("Save"))
                     }
                 },
             )
@@ -195,15 +196,15 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
+            title = { Text(Tr.t("Discard changes?")) },
             text = { Text("Your edits to ${path.name} are not saved.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     onBack()
-                }) { Text("Discard") }
+                }) { Text(Tr.t("Discard")) }
             },
-            dismissButton = { TextButton({ confirmDiscard = false }) { Text("Keep editing") } },
+            dismissButton = { TextButton({ confirmDiscard = false }) { Text(Tr.t("Keep editing")) } },
         )
     }
 }

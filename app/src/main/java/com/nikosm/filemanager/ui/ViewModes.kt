@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,7 @@ fun viewModeIcon(mode: ViewMode): ImageVector = when (mode) {
 fun ViewModeButton(current: ViewMode, onPick: (ViewMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(viewModeIcon(current), "View") }
+        IconButton({ open = true }) { Icon(viewModeIcon(current), Tr.t("View")) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             ViewMode.entries.forEach { mode ->
                 DropdownMenuItem(

@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Intent
 import android.provider.Settings
@@ -131,7 +132,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     fun startBackup(app: InstalledApp, plus: Boolean) {
         if (busy != null) return
         if (!FsFactory.hasSharedAccess()) {
-            scope.launch { snack.showSnackbar("All files access is needed to write Download/AppBackups") }
+            scope.launch { snack.showSnackbar(Tr.t("All files access is needed to write Download/AppBackups")) }
             return
         }
         busy = app.packageName
@@ -153,15 +154,15 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Apps") },
+                title = { Text(Tr.t("Apps")) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 actions = {
                     IconButton(onClick = { sortBySize = !sortBySize }) {
                         Icon(
                             Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = if (sortBySize) "Sorted by size" else "Sorted by name",
+                            contentDescription = if (sortBySize) Tr.t("Sorted by size") else Tr.t("Sorted by name"),
                             tint = if (sortBySize) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -169,7 +170,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     IconButton(onClick = { includeSystem = !includeSystem }) {
                         Icon(
                             Icons.Filled.Apps,
-                            contentDescription = if (includeSystem) "Hide system apps" else "Show system apps",
+                            contentDescription = if (includeSystem) Tr.t("Hide system apps") else Tr.t("Show system apps"),
                             tint = if (includeSystem) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -187,7 +188,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search apps") },
+                    placeholder = { Text(Tr.t("Search apps")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -197,13 +198,13 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Showing APK size only. Allow usage access to also see app + data size.",
+                                Tr.t("Showing APK size only. Allow usage access to also see app + data size."),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             TextButton(onClick = {
                                 context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                            }) { Text("Allow") }
+                            }) { Text(Tr.t("Allow")) }
                         }
                     }
                 }
@@ -219,12 +220,12 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LegendDot(StatusGray, "Backed up")
+                    LegendDot(StatusGray, Tr.t("Backed up"))
                     Spacer(Modifier.width(14.dp))
-                    LegendDot(StatusRed, "New version installed")
+                    LegendDot(StatusRed, Tr.t("New version installed"))
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        "no mark: not backed up",
+                        Tr.t("no mark: not backed up"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -239,10 +240,10 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     ) {
                         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("Loading…")
+                        Text(Tr.t("Loading…"))
                     }
                 }
-                shown.isEmpty() -> item { Text("No apps", Modifier.padding(16.dp)) }
+                shown.isEmpty() -> item { Text(Tr.t("No apps"), Modifier.padding(16.dp)) }
                 else -> items(shown, key = { it.packageName }) { app ->
                     AppRow(
                         app = app,
@@ -295,13 +296,13 @@ private fun AppRow(
                             .background(dotColor)
                             .semantics {
                                 contentDescription = if (backup == BackupStatus.OUTDATED)
-                                    "New version installed since backup" else "Backed up"
+                                    Tr.t("New version installed since backup") else Tr.t("Backed up")
                             },
                     )
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    app.label + if (app.isSystem) " · system" else "",
+                    app.label + if (app.isSystem) Tr.t(" · system") else "",
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -329,7 +330,7 @@ private fun AppRow(
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         } else {
             IconButton(onClick = onBackup) {
-                Icon(Icons.Filled.Download, contentDescription = "Backup APK")
+                Icon(Icons.Filled.Download, contentDescription = Tr.t("Backup APK"))
             }
             if (app.apkPaths.size > 1) {
                 IconButton(onClick = onBackupPlus) {
@@ -367,6 +368,6 @@ private fun BackupRow(file: File, onInstall: () -> Unit) {
             Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(formatBytes(file.length()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onInstall) { Text("Install") }
+        TextButton(onClick = onInstall) { Text(Tr.t("Install")) }
     }
 }

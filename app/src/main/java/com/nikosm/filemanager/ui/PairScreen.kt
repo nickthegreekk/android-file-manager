@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +126,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
             try {
                 val message = withContext(Dispatchers.IO) {
                     val path = FsPath.of(pathText)
-                    val storageCfg = store.storage(pairCfg.storageId) ?: error("storage not found")
+                    val storageCfg = store.storage(pairCfg.storageId) ?: error(Tr.t("storage not found"))
                     var remote: com.nikosm.filemanager.fs.Fs? = null
                     val index = SqliteSyncIndex(context, pairCfg.id)
                     try {
@@ -182,13 +183,13 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(pair?.name ?: "Sync pair", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(pair?.name ?: Tr.t("Sync pair"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 actions = {
                     if (pair != null) {
-                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Edit sync pair") }
+                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, Tr.t("Edit sync pair")) }
                     }
                 },
             )
@@ -199,24 +200,24 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
         ) {
             val current = pair
             if (current == null || storage == null) {
-                Text("Pair or storage not found.")
+                Text(Tr.t("Pair or storage not found."))
                 return@Column
             }
             Text(
-                "Local folder: " + if (current.localFolder.startsWith("/")) "Phone storage${current.localFolder}" else current.localFolder,
+                Tr.t("Local folder: ") + if (current.localFolder.startsWith("/")) "Phone storage${current.localFolder}" else current.localFolder,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text("Server: ${storage.name} (${storage.url})", style = MaterialTheme.typography.bodyMedium)
             Text("Server folder: ${current.remotePath.ifEmpty { "/" }}", style = MaterialTheme.typography.bodyMedium)
             Text(
                 "Direction: ${current.mode.label()} · " +
-                    if (current.propagateDeletes) "deletes propagate" else "deletes stay where they are",
+                    if (current.propagateDeletes) Tr.t("deletes propagate") else Tr.t("deletes stay where they are"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 "On conflict: ${current.conflictPolicy.label()} · Schedule: " +
-                    if (current.autoSync) intervalText(current.intervalMinutes) else "manual only",
+                    if (current.autoSync) intervalText(current.intervalMinutes) else Tr.t("manual only"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -228,9 +229,9 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
+                    Text(Tr.t("Scheduled sync"), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Runs in the background at the interval below (Wi-Fi only unless changed in Settings).",
+                        Tr.t("Runs in the background at the interval below (Wi-Fi only unless changed in Settings)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -265,9 +266,9 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_LOCAL) }) { Text("Keep local") }
-                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_REMOTE) }) { Text("Keep remote") }
-                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_BOTH) }) { Text("Keep both") }
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_LOCAL) }) { Text(Tr.t("Keep local")) }
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_REMOTE) }) { Text(Tr.t("Keep remote")) }
+                            TextButton(enabled = !running, onClick = { resolveConflict(current, c.path, ConflictResolution.KEEP_BOTH) }) { Text(Tr.t("Keep both")) }
                         }
                     }
                 }
@@ -279,7 +280,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                     running = true
                     notes = emptyList()
                     report = null
-                    progress = "Starting…"
+                    progress = Tr.t("Starting…")
                     // Runs on the app-wide sync scope, not the composition's: pressing Back must not
                     // cancel a sync in flight. SyncGate serialises this with scheduled SyncWorker runs,
                     // and the remote connection is a private one (not the browsing FsSessions entry).
@@ -340,7 +341,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                         append("Planned ${result.actions.size} action(s), transferred ${result.transferredFiles} file(s), ${formatBytes(result.transferredBytes)}")
                                         append("\nConflicts ${result.conflicts.size} · waiting ${result.unresolved.size} · failures ${result.failures.size} · aborted ${result.aborted ?: "no"}")
                                         result.failures.forEach { append("\nFAIL ${it.path}: ${it.error.message}") }
-                                        append("\n" + if (result.isComplete) "Sync complete" else "Sync incomplete")
+                                        append("\n" + if (result.isComplete) Tr.t("Sync complete") else Tr.t("Sync incomplete"))
                                     }
                                 } finally {
                                     index.close()
@@ -376,7 +377,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                     )
                     Spacer(Modifier.width(10.dp))
                 }
-                Text(if (running) "Syncing…" else "Sync now")
+                Text(if (running) Tr.t("Syncing…") else Tr.t("Sync now"))
             }
 
             progress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

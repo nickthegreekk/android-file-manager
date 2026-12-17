@@ -1715,3 +1715,19 @@ Three items were real or worth hardening; the rest were checked and found not to
 - README updated (1.0.24 status, browser/apps/media paragraphs, 82 tests). 82 tests green.
 - Release: Releases/FileManager-1.0.24-release.apk 10,225,795 B md5 cc1239ab63b6f9ace7a254a25b2c9711
   sha256 cdb0b79d6375b1fd0d7eebe738968a9f49d1bd94e7fbb2c9233dace8e9deef3b.
+
+## i18n (2026-12-17, unreleased) — el / es / pt / pt-BR via a runtime lookup map
+- Translation source of truth: `docs/i18n/strings-{en,gr,es,pt,pt (BR)}.txt` (357 ids each; ids
+  0089 volume: and 0325-0329 SQL fragments removed after the extraction). User translated the four
+  languages.
+- Wiring: **runtime map**, not Android resources — all UI text is hardcoded Kotlin literals across
+  40 files (Compose, services, data-layer exceptions). `tools/gen_tr.py` turns the txt files into
+  `app/.../i18n/Tr.kt` (`Tr.t("English")` → current language; pt-BR falls back to pt then English),
+  `tools/apply_tr.py` wrapped 557 literals as `Tr.t("…")`.
+- Language: `Prefs.language` ("system" | en | el | es | pt | pt_BR) + chips in Settings → Appearance;
+  `Prefs.setLanguage` sets `Tr.language` and recreates the activity. "system" follows
+  Locale.getDefault().
+- Traps fixed: ViewMode.label and ACCENTS are computed (`get()`) so a language switch is not frozen at
+  class init; `volume:` storage-id prefix and SQL fragments are NOT translatable (filters in both tools).
+- Known gaps: strings inside Kotlin templates ("$count found", "error: …", "stopped") stay English;
+  "Language" (0363) was added by the agent with its own translations.

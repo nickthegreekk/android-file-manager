@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -132,9 +133,9 @@ fun BrowserTabStrip(
         if (!tab.path.isRoot) return tab.path.name
         val id = tab.storageId
         return when {
-            id == FsFactory.STORAGE_LOCAL -> "Internal storage"
-            id == FsFactory.STORAGE_APP_FILES -> "App files"
-            id.startsWith("volume:") -> volumes.firstOrNull { it.id == id }?.label ?: "Removable"
+            id == FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
+            id == FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
+            id.startsWith("volume:") -> volumes.firstOrNull { it.id == id }?.label ?: Tr.t("Removable")
             else -> store.storage(id)?.name ?: id
         }
     }
@@ -166,7 +167,7 @@ fun BrowserTabStrip(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Main",
+                    Tr.t("Main"),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (mainActive) MaterialTheme.colorScheme.onSecondaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -217,24 +218,24 @@ fun BrowserTabStrip(
                             .clickable { tabs.close(tab.id) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.Close, "Close tab", modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Close, Tr.t("Close tab"), modifier = Modifier.size(14.dp))
                     }
                 }
             }
         }
-        IconButton(onClick = { pickerOpen = true }) { Icon(Icons.Filled.Add, "New tab") }
+        IconButton(onClick = { pickerOpen = true }) { Icon(Icons.Filled.Add, Tr.t("New tab")) }
     }
 
     if (pickerOpen) {
         val options = buildList {
-            add(FsFactory.STORAGE_LOCAL to "Internal storage")
-            add(FsFactory.STORAGE_APP_FILES to "App files")
+            add(FsFactory.STORAGE_LOCAL to Tr.t("Internal storage"))
+            add(FsFactory.STORAGE_APP_FILES to Tr.t("App files"))
             volumes.forEach { add(it.id to it.label) }
             store.storages().forEach { add(it.id to it.name) }
         }
         AlertDialog(
             onDismissRequest = { pickerOpen = false },
-            title = { Text("New tab") },
+            title = { Text(Tr.t("New tab")) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     options.forEach { (id, label) ->
@@ -253,7 +254,7 @@ fun BrowserTabStrip(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickerOpen = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { pickerOpen = false }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -261,21 +262,21 @@ fun BrowserTabStrip(
         var text by remember(tab.id, tab.name) { mutableStateOf(tab.name ?: labelOf(tab)) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Tab name") },
-            text = { OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(Tr.t("Tab name")) },
+            text = { OutlinedTextField(text, { text = it }, label = { Text(Tr.t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     tabs.rename(tab.id, text)
                     renaming = null
-                }) { Text("Save") }
+                }) { Text(Tr.t("Save")) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         tabs.rename(tab.id, null)
                         renaming = null
-                    }) { Text("Reset") }
-                    TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                    }) { Text(Tr.t("Reset")) }
+                    TextButton(onClick = { renaming = null }) { Text(Tr.t("Cancel")) }
                 }
             },
         )

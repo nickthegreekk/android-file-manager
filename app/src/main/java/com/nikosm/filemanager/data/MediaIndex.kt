@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.os.Environment
@@ -7,9 +8,9 @@ import android.provider.MediaStore
 import com.nikosm.filemanager.fs.FsPath
 
 enum class MediaKind(val label: String) {
-    VIDEO("Videos"),
-    IMAGE("Photos"),
-    AUDIO("Music"),
+    VIDEO(Tr.t("Videos")),
+    IMAGE(Tr.t("Photos")),
+    AUDIO(Tr.t("Music")),
 }
 
 data class MediaItem(

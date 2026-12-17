@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -46,16 +47,16 @@ suspend fun launchPrint(
     when {
         isPdf(displayName) -> {
             val fs = FsFactory.resolve(context, AppStore(context), storageId)
-                ?: error("Storage not available")
+                ?: error(Tr.t("Storage not available"))
             withContext(Dispatchers.Main) {
                 printManager(context).print(displayName, FsPdfPrintAdapter(fs, path, displayName), null)
             }
         }
         isImage(displayName) -> {
             val fs = FsFactory.resolve(context, AppStore(context), storageId)
-                ?: error("Storage not available")
+                ?: error(Tr.t("Storage not available"))
             val bitmap = withContext(Dispatchers.IO) { decodeSampled(fs, path) }
-                ?: error("Could not decode the image")
+                ?: error(Tr.t("Could not decode the image"))
             val pdf = withContext(Dispatchers.Default) { bitmapToPdf(bitmap, displayName) }
             withContext(Dispatchers.Main) {
                 printManager(context).print(displayName, BytesPrintAdapter(pdf, displayName), null)
@@ -63,12 +64,12 @@ suspend fun launchPrint(
         }
         isText(displayName) -> {
             val fs = FsFactory.resolve(context, AppStore(context), storageId)
-                ?: error("Storage not available")
+                ?: error(Tr.t("Storage not available"))
             launchPrintText(context, displayName) {
                 fs.openRead(path).use { it.readBytes().toString(Charsets.UTF_8) }
             }.getOrThrow()
         }
-        else -> error("This file type can't be printed")
+        else -> error(Tr.t("This file type can't be printed"))
     }
     Result.success(Unit)
 } catch (e: Exception) {

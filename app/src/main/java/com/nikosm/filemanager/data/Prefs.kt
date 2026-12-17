@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ object Prefs {
     private const val KEY_ACCENT_COLOR = "accent_color"
     private const val KEY_SYNC_WIFI_ONLY = "sync_wifi_only"
     private const val KEY_VIEW_MODE = "view_mode"
+    private const val KEY_LANGUAGE = "language"
 
     private val _showHidden = MutableStateFlow(false)
 
@@ -51,6 +53,11 @@ object Prefs {
     /** How folder and media lists are drawn: Detail list (rows with size/date) by default. */
     val viewMode: StateFlow<ViewMode> = _viewMode
 
+    private val _language = MutableStateFlow("system")
+
+    /** UI language: "system" (follow the device) or "en" / "el" / "es" / "pt" / "pt_BR". */
+    val language: StateFlow<String> = _language
+
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         _showHidden.value = prefs.getBoolean(KEY_SHOW_HIDDEN, false)
@@ -61,6 +68,9 @@ object Prefs {
         _syncWifiOnly.value = prefs.getBoolean(KEY_SYNC_WIFI_ONLY, true)
         val savedView = prefs.getString(KEY_VIEW_MODE, ViewMode.DETAIL.name) ?: ViewMode.DETAIL.name
         _viewMode.value = ViewMode.entries.firstOrNull { it.name == savedView } ?: ViewMode.DETAIL
+        val lang = prefs.getString(KEY_LANGUAGE, "system") ?: "system"
+        _language.value = lang
+        Tr.language = lang
     }
 
     fun setThemeMode(context: Context, value: String) {
@@ -104,12 +114,24 @@ object Prefs {
             .edit().putString(KEY_VIEW_MODE, value.name).apply()
         _viewMode.value = value
     }
+
+    fun setLanguage(context: Context, value: String) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LANGUAGE, value).apply()
+        _language.value = value
+        Tr.language = value
+    }
 }
 
 /** How folder and media lists are drawn; Detail list (rows with size/date) is the default. */
-enum class ViewMode(val label: String) {
-    LIST("List"),
-    DETAIL("Detail list"),
-    GRID3("Three icons"),
-    GRID4("Four icons"),
+enum class ViewMode {
+    LIST, DETAIL, GRID3, GRID4;
+
+    /** Localised list label; computed on read so a language change is picked up. */
+    val label: String get() = when (this) {
+        LIST -> Tr.t("List")
+        DETAIL -> Tr.t("Detail list")
+        GRID3 -> Tr.t("Three icons")
+        GRID4 -> Tr.t("Four icons")
+    }
 }

@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.content.Intent
@@ -53,7 +54,7 @@ suspend fun launchOpenWith(context: Context, storageId: String, path: FsPath): R
             .setDataAndType(uri, mimeTypeOf(path.name))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(
-            Intent.createChooser(intent, "Open with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent.createChooser(intent, Tr.t("Open with")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         Result.success(Unit)
     } catch (e: Exception) {

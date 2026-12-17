@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.ClipData
 import android.content.Context
@@ -87,7 +88,7 @@ suspend fun launchShareItems(context: Context, items: List<Pair<String, FsPath>>
         intent.clipData = clip
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(
-            Intent.createChooser(intent, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent.createChooser(intent, Tr.t("Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         Result.success(uris.size)
     } catch (e: Exception) {

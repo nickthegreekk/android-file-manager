@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,9 +86,9 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (editId != null) "Edit sync pair" else "New sync pair") },
+                title = { Text(if (editId != null) Tr.t("Edit sync pair") else Tr.t("New sync pair")) },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
             )
         },
@@ -96,15 +97,15 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
             Modifier.padding(padding).padding(16.dp).fillMaxSize().verticalScroll(rememberScrollState()),
         ) {
             if (editId != null && existing == null) {
-                Text("Pair not found — it may have been deleted.")
+                Text(Tr.t("Pair not found — it may have been deleted."))
                 return@Column
             }
             if (storages.isEmpty()) {
-                Text("Add a storage first — a pair needs a server to sync with.")
+                Text(Tr.t("Add a storage first — a pair needs a server to sync with."))
                 return@Column
             }
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Storage", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            OutlinedTextField(name, { name = it }, label = { Text(Tr.t("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(Tr.t("Storage"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             storages.forEach { s ->
                 Row(
                     Modifier.fillMaxWidth().clickable { storageId = s.id }.padding(vertical = 2.dp),
@@ -115,46 +116,46 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 }
             }
             FolderField(
-                label = "Folder on the server",
+                label = Tr.t("Folder on the server"),
                 value = if (remotePath.isEmpty()) "" else "/$remotePath",
-                placeholder = "Tap to choose a folder on the server",
+                placeholder = Tr.t("Tap to choose a folder on the server"),
                 onClick = { if (storageId.isNotEmpty()) picker = 1 },
                 modifier = Modifier.padding(top = 8.dp),
             )
             FolderField(
-                label = "Local folder",
+                label = Tr.t("Local folder"),
                 value = localFolder,
-                placeholder = "Tap to choose a folder on the phone",
+                placeholder = Tr.t("Tap to choose a folder on the phone"),
                 onClick = { picker = 2 },
                 modifier = Modifier.padding(top = 8.dp),
             )
             if (trimmedLocal.isNotEmpty() && !localValid) {
                 Text(
-                    "Local folder must stay inside the chosen storage (no \\\\, no .. escaping it).",
+                    Tr.t("Local folder must stay inside the chosen storage (no \\\\, no .. escaping it)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             if (trimmedRemote.isNotEmpty() && !remoteValid) {
                 Text(
-                    "Server folder must stay inside the storage (no .. climbing out).",
+                    Tr.t("Server folder must stay inside the storage (no .. climbing out)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Text("Direction", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Text(Tr.t("Direction"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(mode == SyncMode.UPLOAD, { mode = SyncMode.UPLOAD }, label = { Text("Upload") })
-                FilterChip(mode == SyncMode.DOWNLOAD, { mode = SyncMode.DOWNLOAD }, label = { Text("Download") })
+                FilterChip(mode == SyncMode.UPLOAD, { mode = SyncMode.UPLOAD }, label = { Text(Tr.t("Upload")) })
+                FilterChip(mode == SyncMode.DOWNLOAD, { mode = SyncMode.DOWNLOAD }, label = { Text(Tr.t("Download")) })
                 FilterChip(mode == SyncMode.TWO_WAY, { mode = SyncMode.TWO_WAY }, label = { Text("Two-way") })
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = propagate, onCheckedChange = { propagate = it })
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Propagate deletes", style = MaterialTheme.typography.bodyMedium)
+                    Text(Tr.t("Propagate deletes"), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "A file deleted on one side is deleted on the other too. Off by default: nothing is ever deleted to resolve a difference.",
+                        Tr.t("A file deleted on one side is deleted on the other too. Off by default: nothing is ever deleted to resolve a difference."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -164,9 +165,9 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 Switch(checked = autoSync, onCheckedChange = { autoSync = it })
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Scheduled sync", style = MaterialTheme.typography.bodyMedium)
+                    Text(Tr.t("Scheduled sync"), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Runs in the background at the interval below (Wi-Fi only unless changed in Settings).",
+                        Tr.t("Runs in the background at the interval below (Wi-Fi only unless changed in Settings)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -180,14 +181,14 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                 )
             }
             Text(
-                "When a file changed on both sides",
+                Tr.t("When a file changed on both sides"),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(conflictPolicy == ConflictPolicy.NEWER, { conflictPolicy = ConflictPolicy.NEWER }, label = { Text("Newer wins") })
-                FilterChip(conflictPolicy == ConflictPolicy.KEEP_BOTH, { conflictPolicy = ConflictPolicy.KEEP_BOTH }, label = { Text("Keep both") })
-                FilterChip(conflictPolicy == ConflictPolicy.ASK, { conflictPolicy = ConflictPolicy.ASK }, label = { Text("Ask me") })
+                FilterChip(conflictPolicy == ConflictPolicy.NEWER, { conflictPolicy = ConflictPolicy.NEWER }, label = { Text(Tr.t("Newer wins")) })
+                FilterChip(conflictPolicy == ConflictPolicy.KEEP_BOTH, { conflictPolicy = ConflictPolicy.KEEP_BOTH }, label = { Text(Tr.t("Keep both")) })
+                FilterChip(conflictPolicy == ConflictPolicy.ASK, { conflictPolicy = ConflictPolicy.ASK }, label = { Text(Tr.t("Ask me")) })
             }
             Text(
                 conflictPolicy.hint(),
@@ -214,14 +215,14 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
                     onDone()
                 },
                 modifier = Modifier.padding(top = 16.dp),
-            ) { Text(if (editId != null) "Save changes" else "Save pair") }
+            ) { Text(if (editId != null) Tr.t("Save changes") else Tr.t("Save pair")) }
         }
     }
 
     val chosenStorage = storages.firstOrNull { it.id == storageId }
     if (picker == 1 && chosenStorage != null) {
         FolderPickerDialog(
-            title = "Server folder",
+            title = Tr.t("Server folder"),
             subtitle = "${chosenStorage.name} (${chosenStorage.url})",
             open = { FsFactory.open(context, chosenStorage, store.String(chosenStorage.id)) },
             start = runCatching { FsPath.of(remotePath.trim()) }.getOrNull() ?: FsPath.Root,
@@ -236,34 +237,34 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     if (picker == 2) {
         AlertDialog(
             onDismissRequest = { picker = 0 },
-            title = { Text("Local folder") },
+            title = { Text(Tr.t("Local folder")) },
             text = {
                 Column {
                     Text(
-                        "App files (private)",
+                        Tr.t("App files (private)"),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth().clickable { picker = 3 }.padding(vertical = 8.dp),
                     )
                     Text(
-                        "Under Android/data/.../files. Always available.",
+                        Tr.t("Under Android/data/.../files. Always available."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Phone storage (Downloads, DCIM, …)",
+                        Tr.t("Phone storage (Downloads, DCIM, …)"),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth().clickable {
                             picker = if (FsFactory.hasSharedAccess()) 4 else 5
                         }.padding(vertical = 8.dp),
                     )
                     Text(
-                        "Any folder on the phone; needs All files access.",
+                        Tr.t("Any folder on the phone; needs All files access."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { picker = 0 }) { Text("Cancel") }
+                    TextButton(onClick = { picker = 0 }) { Text(Tr.t("Cancel")) }
                 }
             },
             confirmButton = {},
@@ -272,21 +273,21 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     if (picker == 5) {
         AlertDialog(
             onDismissRequest = { picker = 0 },
-            title = { Text("All files access needed") },
-            text = { Text("Syncing a folder in phone storage needs \"All files access\" for this app. Grant it in the settings screen that opens, then choose the folder again.") },
+            title = { Text(Tr.t("All files access needed")) },
+            text = { Text(Tr.t("Syncing a folder in phone storage needs \"All files access\" for this app. Grant it in the settings screen that opens, then choose the folder again.")) },
             confirmButton = {
                 TextButton(onClick = {
                     picker = 0
                     FsFactory.openAllFilesSettings(context)
-                }) { Text("Open settings") }
+                }) { Text(Tr.t("Open settings")) }
             },
-            dismissButton = { TextButton(onClick = { picker = 0 }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { picker = 0 }) { Text(Tr.t("Cancel")) } },
         )
     }
     if (picker == 3) {
         FolderPickerDialog(
-            title = "App folder",
-            subtitle = "Inside the app's folder on the phone (Android/data/.../files)",
+            title = Tr.t("App folder"),
+            subtitle = Tr.t("Inside the app's folder on the phone (Android/data/.../files)"),
             open = { FsFactory.localRoot(context) },
             start = if (localFolder.startsWith("/")) FsPath.Root else runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root,
             allowRoot = false,
@@ -299,9 +300,9 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
     }
     if (picker == 4) {
         FolderPickerDialog(
-            title = "Phone folder",
-            subtitle = "Shared storage, e.g. Download, DCIM, Documents",
-            open = { FsFactory.sharedRoot(context) ?: error("All files access is needed for phone storage") },
+            title = Tr.t("Phone folder"),
+            subtitle = Tr.t("Shared storage, e.g. Download, DCIM, Documents"),
+            open = { FsFactory.sharedRoot(context) ?: error(Tr.t("All files access is needed for phone storage")) },
             start = if (localShared) runCatching { FsPath.of(localFolder.trim()) }.getOrNull() ?: FsPath.Root else FsPath.Root,
             allowRoot = false,
             onDismiss = { picker = 0 },

@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.content.Intent
@@ -73,7 +74,7 @@ object FsFactory {
             if (!volume.isRemovable) return@mapNotNull null
             val state = volume.state
             if (state != Environment.MEDIA_MOUNTED && state != Environment.MEDIA_MOUNTED_READ_ONLY) return@mapNotNull null
-            val label = runCatching { volume.getDescription(context) }.getOrNull() ?: "Removable storage"
+            val label = runCatching { volume.getDescription(context) }.getOrNull() ?: Tr.t("Removable storage")
             RemovableVolume("volume:$uuid", label, volume.directory?.absolutePath ?: "")
         }
     }

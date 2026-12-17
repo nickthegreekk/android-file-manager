@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import androidx.compose.runtime.getValue
@@ -140,7 +141,7 @@ object FileCopier {
             suspend fun fsFor(storageId: String): Fs {
                 opened[storageId]?.let { return it }
                 val fresh = FsFactory.openPrivate(app, store, storageId)
-                    ?: error("storage not available")
+                    ?: error(Tr.t("storage not available"))
                 opened[storageId] = fresh
                 return fresh
             }
@@ -233,7 +234,7 @@ object FileCopier {
                         errors += "${entry.path.name}: ${e.message ?: e::class.simpleName}"
                     }
                 }
-                val verb = if (move) "Moved" else "Copied"
+                val verb = if (move) Tr.t("Moved") else Tr.t("Copied")
                 _state.value = CopyProgress(
                     running = false,
                     moved = move,
@@ -241,7 +242,7 @@ object FileCopier {
                     totalBytes = c.total,
                     finished = when {
                         errors.isEmpty() && skipped == entries.size ->
-                            "Nothing to move — already in this folder"
+                            Tr.t("Nothing to move — already in this folder")
                         errors.isEmpty() && conflictsSkipped > 0 ->
                             "$verb ${c.files} file${if (c.files == 1) "" else "s"} (${formatBytes(c.done)}) · $conflictsSkipped already existed, skipped"
                         errors.isEmpty() ->
@@ -258,7 +259,7 @@ object FileCopier {
                     moved = move,
                     doneBytes = c.done,
                     totalBytes = c.total,
-                    finished = if (move) "Move cancelled" else "Copy cancelled",
+                    finished = if (move) Tr.t("Move cancelled") else Tr.t("Copy cancelled"),
                     failed = true,
                 )
                 throw e

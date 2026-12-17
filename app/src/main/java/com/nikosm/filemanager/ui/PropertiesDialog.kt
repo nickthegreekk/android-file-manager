@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
@@ -61,31 +62,31 @@ fun PropertiesDialog(context: Context, storageId: String, path: FsPath, onDismis
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Details") },
+        title = { Text(Tr.t("Details")) },
         text = {
             Column {
                 val st = stat
                 if (st == null) {
                     if (failed) {
-                        Text("Could not read the details.", style = MaterialTheme.typography.bodyMedium)
+                        Text(Tr.t("Could not read the details."), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text("Reading…", style = MaterialTheme.typography.bodyMedium)
+                            Text(Tr.t("Reading…"), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 } else {
-                    PropRow("Name", path.name)
-                    PropRow("Location", "${storageLabel(context, storageId)}:${path.toString()}")
-                    PropRow("Type", if (st.isDirectory) "Folder" else mimeTypeOf(path.name))
+                    PropRow(Tr.t("Name"), path.name)
+                    PropRow(Tr.t("Location"), "${storageLabel(context, storageId)}:${path.toString()}")
+                    PropRow(Tr.t("Type"), if (st.isDirectory) Tr.t("Folder") else mimeTypeOf(path.name))
                     if (st.isDirectory) {
-                        PropRow("Size", extra ?: "Measuring…")
+                        PropRow(Tr.t("Size"), extra ?: Tr.t("Measuring…"))
                     } else {
-                        PropRow("Size", formatBytes(st.size))
+                        PropRow(Tr.t("Size"), formatBytes(st.size))
                     }
-                    PropRow("Modified", formatDate(st.mtimeMillis))
-                    st.fileId?.let { PropRow("Id", it) }
+                    PropRow(Tr.t("Modified"), formatDate(st.mtimeMillis))
+                    st.fileId?.let { PropRow(Tr.t("Id"), it) }
                     if (!st.isDirectory) {
                         Spacer(Modifier.height(8.dp))
                         var hashTry by remember(storageId, path) { mutableIntStateOf(0) }
@@ -97,7 +98,7 @@ fun PropertiesDialog(context: Context, storageId: String, path: FsPath, onDismis
                             hashing = true
                             hashError = null
                             try {
-                                val fs = FsFactory.resolve(context, store, storageId) ?: error("Storage not available")
+                                val fs = FsFactory.resolve(context, store, storageId) ?: error(Tr.t("Storage not available"))
                                 hashes = withContext(Dispatchers.IO) { Checksums.of(fs, path) }
                             } catch (e: CancellationException) {
                                 throw e
@@ -116,7 +117,7 @@ fun PropertiesDialog(context: Context, storageId: String, path: FsPath, onDismis
                             hashing -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Hashing the file…", style = MaterialTheme.typography.bodySmall)
+                                Text(Tr.t("Hashing the file…"), style = MaterialTheme.typography.bodySmall)
                             }
                             hashError != null -> {
                                 Text(
@@ -124,15 +125,15 @@ fun PropertiesDialog(context: Context, storageId: String, path: FsPath, onDismis
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                                TextButton(onClick = { hashTry++ }) { Text("Retry") }
+                                TextButton(onClick = { hashTry++ }) { Text(Tr.t("Retry")) }
                             }
-                            else -> TextButton(onClick = { hashTry++ }) { Text("Compute checksums") }
+                            else -> TextButton(onClick = { hashTry++ }) { Text(Tr.t("Compute checksums")) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(Tr.t("Close")) } },
     )
 }
 

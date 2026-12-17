@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,7 @@ object UpdateChecker {
             val obj = JSONObject(body)
             val tag = obj.optString("tag_name").orEmpty().trim()
             if (tag.isEmpty()) {
-                UpdateCheck.Failed("unexpected reply from GitHub")
+                UpdateCheck.Failed(Tr.t("unexpected reply from GitHub"))
             } else {
                 val page = obj.optString("html_url")?.takeIf { it.isNotEmpty() } ?: "$REPO_URL/releases"
                 val assets = obj.optJSONArray("assets")
@@ -92,7 +93,7 @@ object UpdateChecker {
                 resultFor(currentVersion(context), tag, page, apk)
             }
         } catch (e: Exception) {
-            UpdateCheck.Failed(e.message ?: e::class.simpleName ?: "network error")
+            UpdateCheck.Failed(e.message ?: e::class.simpleName ?: Tr.t("network error"))
         }
         if (result !is UpdateCheck.Failed) save(context, result)
         result
@@ -123,7 +124,7 @@ object UpdateChecker {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 8000
-            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty(Tr.t("Accept"), "application/vnd.github+json")
             setRequestProperty("User-Agent", "AndroidFileManager")
         }
         try {

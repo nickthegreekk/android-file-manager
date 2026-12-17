@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.os.Environment
 import android.os.StatFs
@@ -153,7 +154,7 @@ fun HomeScreen(
         if (cs != null && !cs.running) {
             refresh++
             if (cs.clearClip) FileClipboard.clear()
-            val msg = cs.finished ?: "Copy finished"
+            val msg = cs.finished ?: Tr.t("Copy finished")
             snack.showSnackbar(msg)
             FileCopier.clear()
         }
@@ -162,7 +163,7 @@ fun HomeScreen(
     fun pasteInto(storageId: String) {
         if (FileClipboard.items.isEmpty()) return
         if (FileCopier.busy) {
-            scope.launch { snack.showSnackbar("A transfer is already running — wait for it or cancel it") }
+            scope.launch { snack.showSnackbar(Tr.t("A transfer is already running — wait for it or cancel it")) }
             return
         }
         FileCopier.start(context, FileClipboard.items.toList(), storageId, FsPath.Root, move = FileClipboard.cut)
@@ -185,23 +186,23 @@ fun HomeScreen(
                 tabStrip()
                 TopAppBar(
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                    title = { Text("Files") },
+                    title = { Text(Tr.t("Files")) },
                     actions = {
-                        IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, "Search") }
-                        IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, "Trash") }
+                        IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
+                        IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, Tr.t("Trash")) }
                         var mainMenu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, "Menu") }
+                            IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, Tr.t("Menu")) }
                             DropdownMenu(mainMenu, onDismissRequest = { mainMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Settings") },
+                                    text = { Text(Tr.t("Settings")) },
                                     onClick = {
                                         mainMenu = false
                                         onOpenSettings()
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("About") },
+                                    text = { Text(Tr.t("About")) },
                                     onClick = {
                                         mainMenu = false
                                         aboutOpen = true
@@ -218,13 +219,13 @@ fun HomeScreen(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item { SectionLabel("On this device") }
+            item { SectionLabel(Tr.t("On this device")) }
             item {
                 StorageUsageCard(
                     used = usage.first,
                     total = usage.second,
                     onClick = { onOpenStorage(LOCAL_STORAGE_ID) },
-                    onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, "Internal storage") },
+                    onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, Tr.t("Internal storage")) },
                 )
             }
             item {
@@ -242,15 +243,15 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                         .combinedClickable(
                             onClick = { onOpenStorage(LOCAL_STORAGE_ID) },
-                            onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, "Internal storage") },
+                            onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, Tr.t("Internal storage")) },
                         ),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(16.dp))
                         Column {
-                            Text("Internal storage", style = MaterialTheme.typography.titleMedium)
-                            Text("Photos, downloads, documents — needs All files access", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Tr.t("Internal storage"), style = MaterialTheme.typography.titleMedium)
+                            Text(Tr.t("Photos, downloads, documents — needs All files access"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -260,15 +261,15 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                         .combinedClickable(
                             onClick = { onOpenStorage(APP_FILES_ID) },
-                            onLongClick = { homeMenu = HomeMenu.PasteTarget(APP_FILES_ID, "App files") },
+                            onLongClick = { homeMenu = HomeMenu.PasteTarget(APP_FILES_ID, Tr.t("App files")) },
                         ),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(16.dp))
                         Column {
-                            Text("App files", style = MaterialTheme.typography.titleMedium)
-                            Text("Folders under Android/data/…/files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Tr.t("App files"), style = MaterialTheme.typography.titleMedium)
+                            Text(Tr.t("Folders under Android/data/…/files"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -282,8 +283,8 @@ fun HomeScreen(
                         Icon(Icons.Filled.Apps, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(16.dp))
                         Column {
-                            Text("Installed apps", style = MaterialTheme.typography.titleMedium)
-                            Text("Sizes, back up APK / APK+ (base + splits), install", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Tr.t("Installed apps"), style = MaterialTheme.typography.titleMedium)
+                            Text(Tr.t("Sizes, back up APK / APK+ (base + splits), install"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -301,20 +302,20 @@ fun HomeScreen(
                         Spacer(Modifier.width(16.dp))
                         Column {
                             Text(volume.label, style = MaterialTheme.typography.titleMedium)
-                            Text(if (volume.path.isNotEmpty()) "Removable storage · ${volume.path}" else "Removable storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (volume.path.isNotEmpty()) "Removable storage · ${volume.path}" else Tr.t("Removable storage"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
 
-            item { SectionLabel("Bookmarks") }
+            item { SectionLabel(Tr.t("Bookmarks")) }
             if (bookmarks.isEmpty()) {
-                item { Hint("No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.") }
+                item { Hint(Tr.t("No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.")) }
             }
             items(bookmarks, key = { it.id }) { bookmark ->
                 val location = when (bookmark.storageId) {
-                    LOCAL_STORAGE_ID -> "Internal storage"
-                    APP_FILES_ID -> "App files"
+                    LOCAL_STORAGE_ID -> Tr.t("Internal storage")
+                    APP_FILES_ID -> Tr.t("App files")
                     else -> storages.firstOrNull { it.id == bookmark.storageId }?.name
                         ?: volumes.firstOrNull { it.id == bookmark.storageId }?.label
                         ?: bookmark.storageId
@@ -348,9 +349,9 @@ fun HomeScreen(
                 }
             }
 
-            item { SectionLabel("Storages") }
+            item { SectionLabel(Tr.t("Storages")) }
             if (storages.isEmpty()) {
-                item { Hint("No SMB or SFTP storage yet. Add one to browse and sync a server.") }
+                item { Hint(Tr.t("No SMB or SFTP storage yet. Add one to browse and sync a server.")) }
             }
             items(storages, key = { it.id }) { storage ->
                 Card(
@@ -373,7 +374,7 @@ fun HomeScreen(
                             Text(storage.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton({ onEditStorage(storage.id) }) {
-                            Icon(Icons.Filled.Edit, "Edit storage")
+                            Icon(Icons.Filled.Edit, Tr.t("Edit storage"))
                         }
                     }
                 }
@@ -382,13 +383,13 @@ fun HomeScreen(
                 TextButton(onClick = onAddStorage, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Add storage")
+                    Text(Tr.t("Add storage"))
                 }
             }
 
-            item { SectionLabel("Sync pairs") }
+            item { SectionLabel(Tr.t("Sync pairs")) }
             if (pairs.isEmpty()) {
-                item { Hint("No sync pair yet. A pair keeps one local folder and one server folder in agreement.") }
+                item { Hint(Tr.t("No sync pair yet. A pair keeps one local folder and one server folder in agreement.")) }
             }
             items(pairs, key = { it.id }) { pair ->
                 val storageName = storages.firstOrNull { it.id == pair.storageId }?.name ?: "?"
@@ -425,7 +426,7 @@ fun HomeScreen(
                 ) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (storages.isEmpty()) "Add a storage first" else "New sync pair")
+                    Text(if (storages.isEmpty()) Tr.t("Add a storage first") else Tr.t("New sync pair"))
                 }
             }
         }
@@ -434,7 +435,7 @@ fun HomeScreen(
     deleteStorage?.let { s ->
         AlertDialog(
             onDismissRequest = { deleteStorage = null },
-            title = { Text("Delete storage?") },
+            title = { Text(Tr.t("Delete storage?")) },
             text = { Text("\"${s.name}\" and its saved password are removed from this app. Nothing on the server is touched.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -443,15 +444,15 @@ fun HomeScreen(
                     store.deleteStorage(s.id)
                     deleteStorage = null
                     refresh++
-                }) { Text("Delete") }
+                }) { Text(Tr.t("Delete")) }
             },
-            dismissButton = { TextButton({ deleteStorage = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ deleteStorage = null }) { Text(Tr.t("Cancel")) } },
         )
     }
     deletePair?.let { p ->
         AlertDialog(
             onDismissRequest = { deletePair = null },
-            title = { Text("Delete sync pair?") },
+            title = { Text(Tr.t("Delete sync pair?")) },
             text = { Text("\"${p.name}\" is removed from this app. Files on both sides stay where they are.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -459,9 +460,9 @@ fun HomeScreen(
                     store.deletePair(p.id)
                     deletePair = null
                     refresh++
-                }) { Text("Delete") }
+                }) { Text(Tr.t("Delete")) }
             },
-            dismissButton = { TextButton({ deletePair = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ deletePair = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -472,18 +473,18 @@ fun HomeScreen(
         val openUri = LocalUriHandler.current
         AlertDialog(
             onDismissRequest = { aboutOpen = false },
-            title = { Text("About") },
+            title = { Text(Tr.t("About")) },
             text = {
                 Column {
-                    Text("File Manager", style = MaterialTheme.typography.titleMedium)
+                    Text(Tr.t("File Manager"), style = MaterialTheme.typography.titleMedium)
                     Text("Version $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Open source · GNU General Public License v3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Tr.t("Open source · GNU General Public License v3.0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     when (val u = update) {
                         null -> Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Checking for updates…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Tr.t("Checking for updates…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         is UpdateCheck.UpToDate -> Text(
                             if (compareVersions(u.latest, u.current) < 0)
@@ -496,9 +497,9 @@ fun HomeScreen(
                             Text("Update available: ${u.latest}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Row {
                                 TextButton(onClick = { openUri.openUri(u.apkUrl ?: u.pageUrl) }) {
-                                    Text(if (u.apkUrl != null) "Download APK" else "Open release")
+                                    Text(if (u.apkUrl != null) Tr.t("Download APK") else Tr.t("Open release"))
                                 }
-                                TextButton(onClick = { openUri.openUri(u.pageUrl) }) { Text("Release page") }
+                                TextButton(onClick = { openUri.openUri(u.pageUrl) }) { Text(Tr.t("Release page")) }
                             }
                         }
                         is UpdateCheck.Failed ->
@@ -506,16 +507,16 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     TextButton(onClick = { openUri.openUri(UpdateChecker.REPO_URL) }) {
-                        Text("GitHub — source code & releases")
+                        Text(Tr.t("GitHub — source code & releases"))
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("Made by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(Tr.t("Made by"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(4.dp))
-                    Text("Claude", style = MaterialTheme.typography.bodyLarge)
-                    Text("Nikos", style = MaterialTheme.typography.bodyLarge)
+                    Text(Tr.t("Claude"), style = MaterialTheme.typography.bodyLarge)
+                    Text(Tr.t("Nikos"), style = MaterialTheme.typography.bodyLarge)
                 }
             },
-            confirmButton = { TextButton(onClick = { aboutOpen = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { aboutOpen = false }) { Text(Tr.t("Close")) } },
         )
     }
 
@@ -534,33 +535,33 @@ fun HomeScreen(
                 Column {
                     when (menu) {
                         is HomeMenu.BookmarkMenu -> {
-                            MenuRow("Open") { dismiss(); onOpenBookmark(menu.bookmark) }
-                            MenuRow("Remove bookmark") {
+                            MenuRow(Tr.t("Open")) { dismiss(); onOpenBookmark(menu.bookmark) }
+                            MenuRow(Tr.t("Remove bookmark")) {
                                 store.deleteBookmark(menu.bookmark.id)
                                 dismiss()
                                 refresh++
                             }
                         }
                         is HomeMenu.StorageMenu -> {
-                            MenuRow("Open") { dismiss(); onOpenStorage(menu.storage.id) }
+                            MenuRow(Tr.t("Open")) { dismiss(); onOpenStorage(menu.storage.id) }
                             if (clip.isNotEmpty()) {
-                                MenuRow(if (FileClipboard.cut) "Move here (Paste)" else "Paste here") {
+                                MenuRow(if (FileClipboard.cut) Tr.t("Move here (Paste)") else Tr.t("Paste here")) {
                                     dismiss()
                                     pasteInto(menu.storage.id)
                                 }
                             }
-                            MenuRow("Edit storage") { dismiss(); onEditStorage(menu.storage.id) }
-                            MenuRow("Delete storage") { dismiss(); deleteStorage = menu.storage }
+                            MenuRow(Tr.t("Edit storage")) { dismiss(); onEditStorage(menu.storage.id) }
+                            MenuRow(Tr.t("Delete storage")) { dismiss(); deleteStorage = menu.storage }
                         }
                         is HomeMenu.PairMenu -> {
-                            MenuRow("Open") { dismiss(); onOpenPair(menu.pair.id) }
-                            MenuRow("Edit sync pair") { dismiss(); onEditPair(menu.pair.id) }
-                            MenuRow("Delete sync pair") { dismiss(); deletePair = menu.pair }
+                            MenuRow(Tr.t("Open")) { dismiss(); onOpenPair(menu.pair.id) }
+                            MenuRow(Tr.t("Edit sync pair")) { dismiss(); onEditPair(menu.pair.id) }
+                            MenuRow(Tr.t("Delete sync pair")) { dismiss(); deletePair = menu.pair }
                         }
                         is HomeMenu.PasteTarget -> {
-                            MenuRow("Open") { dismiss(); onOpenStorage(menu.storageId) }
+                            MenuRow(Tr.t("Open")) { dismiss(); onOpenStorage(menu.storageId) }
                             if (clip.isNotEmpty()) {
-                                MenuRow(if (FileClipboard.cut) "Move here (Paste)" else "Paste here") {
+                                MenuRow(if (FileClipboard.cut) Tr.t("Move here (Paste)") else Tr.t("Paste here")) {
                                     dismiss()
                                     pasteInto(menu.storageId)
                                 }
@@ -569,7 +570,7 @@ fun HomeScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = dismiss) { Text(Tr.t("Cancel")) } },
         )
     }
 }
@@ -612,7 +613,7 @@ private fun StorageUsageCard(used: Long, total: Long, onClick: () -> Unit, onLon
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("Storage", style = MaterialTheme.typography.titleMedium)
+                Text(Tr.t("Storage"), style = MaterialTheme.typography.titleMedium)
                 Text("${formatBytes(used)} used of ${formatBytes(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${formatBytes(total - used)} free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -641,8 +642,8 @@ private fun MediaTile(kind: MediaKind, stats: Pair<Int, Long>?, onClick: () -> U
 }
 
 fun SyncMode.label(): String = when (this) {
-    SyncMode.UPLOAD -> "upload only"
-    SyncMode.DOWNLOAD -> "download only"
+    SyncMode.UPLOAD -> Tr.t("upload only")
+    SyncMode.DOWNLOAD -> Tr.t("download only")
     SyncMode.TWO_WAY -> "two-way"
 }
 

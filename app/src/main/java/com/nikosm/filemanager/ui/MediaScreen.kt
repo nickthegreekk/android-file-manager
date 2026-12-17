@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.media.MediaScannerConnection
 import androidx.activity.compose.BackHandler
@@ -111,10 +112,10 @@ private fun mediaKey(item: MediaItem): String =
     item.storageId + ":" + item.path.toString()
 
 private enum class MediaSort(val label: String) {
-    DATE_DESC("Newest first"),
-    DATE_ASC("Oldest first"),
-    SIZE_DESC("Largest first"),
-    NAME("Name (A–Z)"),
+    DATE_DESC(Tr.t("Newest first")),
+    DATE_ASC(Tr.t("Oldest first")),
+    SIZE_DESC(Tr.t("Largest first")),
+    NAME(Tr.t("Name (A–Z)")),
 }
 
 /**
@@ -224,7 +225,7 @@ fun MediaScreen(
 
     fun addHomeItem(item: MediaItem) {
         if (!pinFileShortcut(context, item.storageId, item.path)) {
-            scope.launch { snack.showSnackbar("Launcher does not support pinned shortcuts") }
+            scope.launch { snack.showSnackbar(Tr.t("Launcher does not support pinned shortcuts")) }
         }
     }
 
@@ -327,20 +328,20 @@ fun MediaScreen(
                     }) {
                         Icon(
                             if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            "Back",
+                            Tr.t("Back"),
                         )
                     }
                 },
                 actions = {
                     if (selected.isNotEmpty()) {
                         val chosen = current.orEmpty().filter { mediaKey(it) in selected }
-                        IconButton({ shareItems(chosen) }) { Icon(Icons.Filled.Share, "Share") }
-                        IconButton({ copyItems(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
-                        IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, "Cut") }
-                        IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, "Delete") }
+                        IconButton({ shareItems(chosen) }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
+                        IconButton({ copyItems(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
+                        IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
+                        IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
                     } else if (current != null) {
                         var sortMenu by remember { mutableStateOf(false) }
-                        IconButton({ sortMenu = true }) { Icon(Icons.Filled.Sort, "Sort") }
+                        IconButton({ sortMenu = true }) { Icon(Icons.Filled.Sort, Tr.t("Sort")) }
                         DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
                             MediaSort.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -353,10 +354,10 @@ fun MediaScreen(
                             }
                         }
                         var albumMenu by remember { mutableStateOf(false) }
-                        IconButton({ albumMenu = true }) { Icon(Icons.Filled.FilterList, "Album") }
+                        IconButton({ albumMenu = true }) { Icon(Icons.Filled.FilterList, Tr.t("Album")) }
                         DropdownMenu(albumMenu, onDismissRequest = { albumMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text("All albums" + if (album == null) "  ✓" else "") },
+                                text = { Text(Tr.t("All albums") + if (album == null) "  ✓" else "") },
                                 onClick = {
                                     album = null
                                     albumMenu = false
@@ -461,7 +462,7 @@ fun MediaScreen(
             text = {
                 Text(
                     if (canTrash) "You can restore ${if (n == 1) "it" else "them"} from the Trash on the Home screen."
-                    else "Remote storages have no Trash, so this cannot be undone.",
+                    else Tr.t("Remote storages have no Trash, so this cannot be undone."),
                 )
             },
             confirmButton = {
@@ -471,16 +472,16 @@ fun MediaScreen(
                             pendingDelete = null
                             selected = emptySet()
                             deletePermanently(targets)
-                        }) { Text("Delete forever") }
+                        }) { Text(Tr.t("Delete forever")) }
                     }
                     TextButton(onClick = {
                         pendingDelete = null
                         selected = emptySet()
                         if (canTrash) moveToTrash(targets) else deletePermanently(targets)
-                    }) { Text(if (canTrash) "Move to Trash" else "Delete") }
+                    }) { Text(if (canTrash) Tr.t("Move to Trash") else Tr.t("Delete")) }
                 }
             },
-            dismissButton = { TextButton({ pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -488,8 +489,8 @@ fun MediaScreen(
         var newName by remember(item) { mutableStateOf(item.name) }
         AlertDialog(
             onDismissRequest = { renameItem = null },
-            title = { Text("Rename") },
-            text = { OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(Tr.t("Rename")) },
+            text = { OutlinedTextField(newName, { newName = it }, label = { Text(Tr.t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton(
                     enabled = isValidEntryName(newName) && newName.trim() != item.name,
@@ -514,9 +515,9 @@ fun MediaScreen(
                             if (failure != null) snack.showSnackbar("Could not rename: $failure")
                         }
                     },
-                ) { Text("Rename") }
+                ) { Text(Tr.t("Rename")) }
             },
-            dismissButton = { TextButton({ renameItem = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ renameItem = null }) { Text(Tr.t("Cancel")) } },
         )
     }
 
@@ -588,7 +589,7 @@ private fun MediaRow(
             }
             Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, Tr.t("Selected"), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -610,55 +611,55 @@ private fun MediaItemMenu(
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
-            text = { Text("Open with") },
+            text = { Text(Tr.t("Open with")) },
             leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
             onClick = onOpenWith,
         )
         DropdownMenuItem(
-            text = { Text("Share") },
+            text = { Text(Tr.t("Share")) },
             leadingIcon = { Icon(Icons.Filled.Share, null) },
             onClick = onShare,
         )
         if (isPrintable(item.name)) {
             DropdownMenuItem(
-                text = { Text("Print") },
+                text = { Text(Tr.t("Print")) },
                 leadingIcon = { Icon(Icons.Filled.Print, null) },
                 onClick = onPrint,
             )
         }
         DropdownMenuItem(
-            text = { Text("Copy") },
+            text = { Text(Tr.t("Copy")) },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
             onClick = onCopy,
         )
         DropdownMenuItem(
-            text = { Text("Cut") },
+            text = { Text(Tr.t("Cut")) },
             leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
             onClick = onCut,
         )
         DropdownMenuItem(
-            text = { Text("Rename") },
+            text = { Text(Tr.t("Rename")) },
             leadingIcon = { Icon(Icons.Filled.Edit, null) },
             onClick = onRename,
         )
         DropdownMenuItem(
-            text = { Text("Details") },
+            text = { Text(Tr.t("Details")) },
             leadingIcon = { Icon(Icons.Filled.Info, null) },
             onClick = onDetails,
         )
         DropdownMenuItem(
-            text = { Text("Delete") },
+            text = { Text(Tr.t("Delete")) },
             leadingIcon = { Icon(Icons.Filled.Delete, null) },
             onClick = onDelete,
         )
         HorizontalDivider()
         DropdownMenuItem(
-            text = { Text("Select") },
+            text = { Text(Tr.t("Select")) },
             leadingIcon = { Icon(Icons.Filled.Check, null) },
             onClick = onSelect,
         )
         DropdownMenuItem(
-            text = { Text("Add to home screen") },
+            text = { Text(Tr.t("Add to home screen")) },
             leadingIcon = { Icon(Icons.Filled.AddToHomeScreen, null) },
             onClick = onAddHome,
         )
@@ -715,7 +716,7 @@ private fun MediaCompactRow(
                 .weight(1f)
                 .combinedClickable(onClick = onClick, onLongClick = onLongMenu),
         )
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, Tr.t("Selected"), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

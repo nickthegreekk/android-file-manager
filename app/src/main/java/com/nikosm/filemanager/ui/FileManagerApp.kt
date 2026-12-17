@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import android.util.Base64
 import android.widget.Toast
@@ -151,12 +152,12 @@ fun FileManagerApp(
                 if (path != null) {
                     nav.navigate("archive?storage=$APP_FILES_ID&path=${encodePath(path)}")
                 } else {
-                    Toast.makeText(context, "Could not open that archive", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, Tr.t("Could not open that archive"), Toast.LENGTH_LONG).show()
                 }
             } else {
                 val targetTab = tabs.active
                 val targetStorage = targetTab?.storageId ?: LOCAL_STORAGE_ID
-                val targetDir = targetTab?.path ?: FsPath.of("Download")
+                val targetDir = targetTab?.path ?: FsPath.of(Tr.t("Download"))
                 tabs.open(targetStorage, targetDir)
                 nav.navigate("browse") { launchSingleTop = true }
                 val uris = incoming.uris

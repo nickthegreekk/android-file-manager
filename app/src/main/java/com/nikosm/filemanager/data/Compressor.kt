@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.data
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import com.nikosm.filemanager.fs.Fs
@@ -36,7 +37,7 @@ object Compressor {
         val app = context.applicationContext
         val store = AppStore(app)
         val fs = FsFactory.openPrivate(app, store, storageId)
-            ?: error("storage not available")
+            ?: error(Tr.t("storage not available"))
         try {
             zipManyOn(fs, sources, archiveName)
         } finally {
@@ -107,7 +108,7 @@ object Compressor {
     /** The archive name without a trailing ".zip"; refuses anything that is not a plain file name. */
     private fun archiveBase(wanted: String): String {
         val n = wanted.trim().let { if (it.lowercase().endsWith(".zip")) it.dropLast(4) else it }.trim()
-        if (n.isEmpty() || '/' in n || '\\' in n || n == "." || n == "..") error("Invalid archive name")
+        if (n.isEmpty() || '/' in n || '\\' in n || n == "." || n == "..") error(Tr.t("Invalid archive name"))
         return n
     }
 

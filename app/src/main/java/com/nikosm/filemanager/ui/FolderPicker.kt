@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.i18n.Tr
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -128,7 +129,7 @@ fun FolderPickerDialog(
         val f = fs ?: return
         val name = newName.trim()
         if (!isValidEntryName(name)) {
-            opError = "That name is not allowed."
+            opError = Tr.t("That name is not allowed.")
             return
         }
         busy = true
@@ -169,7 +170,7 @@ fun FolderPickerDialog(
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { current.parent?.let { go(it) } }, enabled = !current.isRoot && fs != null) {
-                        Icon(Icons.Filled.KeyboardArrowUp, "Up one folder")
+                        Icon(Icons.Filled.KeyboardArrowUp, Tr.t("Up one folder"))
                     }
                     Text(
                         "/" + current.toString().trimStart('/'),
@@ -188,7 +189,7 @@ fun FolderPickerDialog(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        TextButton(onClick = { connectError = null; connectTry++ }) { Text("Retry") }
+                        TextButton(onClick = { connectError = null; connectTry++ }) { Text(Tr.t("Retry")) }
                     }
 
                     loading -> Box(
@@ -202,13 +203,13 @@ fun FolderPickerDialog(
                                 OutlinedTextField(
                                     newName,
                                     { newName = it },
-                                    label = { Text("New folder name") },
+                                    label = { Text(Tr.t("New folder name")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(enabled = newName.isNotBlank() && !busy, onClick = { createFolder() }) {
-                                    Text("Create")
+                                    Text(Tr.t("Create"))
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
@@ -223,11 +224,11 @@ fun FolderPickerDialog(
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            TextButton(onClick = { reload++ }) { Text("Retry") }
+                            TextButton(onClick = { reload++ }) { Text(Tr.t("Retry")) }
                         }
                         if (lErr == null && dirs.isEmpty()) {
                             Text(
-                                "No folders here.",
+                                Tr.t("No folders here."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 12.dp),
@@ -265,7 +266,7 @@ fun FolderPickerDialog(
                             TextButton(enabled = !busy, onClick = { creating = !creating; opError = null }) {
                                 Icon(Icons.Filled.CreateNewFolder, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("New folder")
+                                Text(Tr.t("New folder"))
                             }
                         }
                     }
@@ -276,9 +277,9 @@ fun FolderPickerDialog(
             TextButton(
                 enabled = fs != null && !loading && listError == null && (allowRoot || !current.isRoot) && !busy,
                 onClick = { onPicked(current) },
-            ) { Text("Use this folder") }
+            ) { Text(Tr.t("Use this folder")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Tr.t("Cancel")) } },
     )
 }
 
