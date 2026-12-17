@@ -555,31 +555,6 @@ fun BrowserScreen(
                         var menu by remember { mutableStateOf(false) }
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Sort") }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("New folder") },
-                                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
-                                onClick = {
-                                    menu = false
-                                    newFolderOpen = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("New file") },
-                                leadingIcon = { Icon(Icons.Filled.InsertDriveFile, null) },
-                                onClick = {
-                                    menu = false
-                                    newFileOpen = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("New text file") },
-                                leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
-                                onClick = {
-                                    menu = false
-                                    newTextOpen = true
-                                },
-                            )
-                            HorizontalDivider()
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.label + if (option == sort) (if (ascending) "  ↑" else "  ↓") else "") },
@@ -630,8 +605,37 @@ fun BrowserScreen(
         },
         floatingActionButton = {
             if (selected.isEmpty()) {
-                FloatingActionButton(onClick = { newFolderOpen = true }) {
-                    Icon(Icons.Filled.CreateNewFolder, "New folder")
+                var fabMenu by remember { mutableStateOf(false) }
+                Box {
+                    FloatingActionButton(onClick = { fabMenu = true }) {
+                        Icon(Icons.Filled.CreateNewFolder, "New folder")
+                    }
+                    DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("New folder") },
+                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                            onClick = {
+                                fabMenu = false
+                                newFolderOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("New file") },
+                            leadingIcon = { Icon(Icons.Filled.InsertDriveFile, null) },
+                            onClick = {
+                                fabMenu = false
+                                newFileOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("New text file") },
+                            leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
+                            onClick = {
+                                fabMenu = false
+                                newTextOpen = true
+                            },
+                        )
+                    }
                 }
             }
         },

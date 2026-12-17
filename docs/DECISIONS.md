@@ -1669,3 +1669,13 @@ Three items were real or worth hardening; the rest were checked and found not to
     backup" while AEC3 stays gray; original filename restored afterwards.
   - `app/src/test/.../apps/BackupStatusTest.kt`: 6 tests (none/other package, apk+apks match,
     older only, current wins over older, sanitised label, blank version). 82 tests total now.
+
+## Unreleased (debug b107) — create menu moved onto the FAB (user correction)
+- User: "a correction the 'new text file' goes on the floating folder on the lower right corner".
+- BrowserScreen: the FAB (CreateNewFolder icon, bottom-right) now opens a DropdownMenu anchored
+  to it with **New folder**, **New file**, **New text file** (in that order). The three create
+  entries and their divider were removed from the ⋮ (MoreVert) menu, which now holds only the sort
+  options and "Show hidden files". FAB hidden while a selection exists as before.
+- Verified Redmi b107: tap FAB → menu appears above it (New folder / New file / New text file
+  at y≈1721/1853/1985); New text file → dialog prefilled "New text file.txt" (Create/Cancel);
+  ⋮ menu shows Name/Size/.../Show hidden files only.
