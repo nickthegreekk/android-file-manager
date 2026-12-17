@@ -1690,5 +1690,21 @@
  "0425": {
   "en": "Fingerprint changed — unlock with the password",
   "src": "app/src/main/java/com/nikosm/filemanager/vault/VaultBiometric.kt:135"
+ },
+ "0426": {
+  "en": "Change vault password",
+  "src": "SettingsScreen.kt/VaultPasswordScreen.kt"
+ },
+ "0427": {
+  "en": "Change the password that unlocks the vault",
+  "src": "SettingsScreen.kt/VaultPasswordScreen.kt"
+ },
+ "0428": {
+  "en": "Deleted vault items — restore or delete them for good",
+  "src": "SettingsScreen.kt/VaultPasswordScreen.kt"
+ },
+ "0429": {
+  "en": "Fingerprint unlock, lock now",
+  "src": "SettingsScreen.kt/VaultPasswordScreen.kt"
  }
 }

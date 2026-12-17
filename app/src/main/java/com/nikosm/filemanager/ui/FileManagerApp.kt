@@ -264,12 +264,20 @@ fun FileManagerApp(
                     onBack = { nav.popBackStack() },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onOpenVaultSettings = { nav.navigate("vaultSettings") },
+                    onOpenVaultPassword = { nav.navigate("vaultPassword") },
+                    onOpenVaultTrash = { nav.navigate("vaultTrash") },
                     onOpenBackup = { nav.navigate("backup") },
                 )
             }
             composable("backup") { BackupScreen(onBack = { nav.popBackStack() }) }
             composable("vaultSettings") {
                 VaultSettingsScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
+            }
+            composable("vaultPassword") {
+                VaultPasswordScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
+            }
+            composable("vaultTrash") {
+                VaultTrashScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
             }
             composable("search") {
                 SearchScreen(
@@ -331,7 +339,7 @@ fun FileManagerApp(
                         onOpenArchive = { file -> nav.navigate("archive?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onInstall = { file -> nav.navigate("install?storage=${tab.storageId}&path=${encodePath(file)}") },
                         tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
-                        onVaultTrash = { nav.navigate("vaultSettings") },
+                        onVaultTrash = { nav.navigate("vaultTrash") },
                     )
                 }
             }

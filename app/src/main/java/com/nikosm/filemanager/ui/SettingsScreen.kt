@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import androidx.compose.material.icons.filled.Delete
 import com.nikosm.filemanager.i18n.Tr
 
 import android.os.Build
@@ -87,7 +88,7 @@ private val ACCENTS: List<Pair<String, String>>
  * the list of sync pairs), workspace tab names and file behaviour.
  */
 @Composable
-fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit, onOpenVaultSettings: () -> Unit = {}, onOpenBackup: () -> Unit = {}) {
+fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -> Unit, onOpenVaultSettings: () -> Unit = {}, onOpenVaultPassword: () -> Unit = {}, onOpenVaultTrash: () -> Unit = {}, onOpenBackup: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val themeMode by Prefs.themeMode.collectAsState()
@@ -313,6 +314,32 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             SettingsHeader(Tr.t("Security"))
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable { onOpenVaultPassword() },
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(Tr.t("Change vault password"), style = MaterialTheme.typography.bodyMedium)
+                        Text(Tr.t("Change the password that unlocks the vault"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable { onOpenVaultTrash() },
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(Tr.t("Vault trash"), style = MaterialTheme.typography.bodyMedium)
+                        Text(Tr.t("Deleted vault items — restore or delete them for good"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     .clickable { onOpenVaultSettings() },
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -320,9 +347,10 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(Tr.t("Vault settings"), style = MaterialTheme.typography.bodyMedium)
-                        Text(Tr.t("Change password, fingerprint unlock, vault trash"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Tr.t("Fingerprint unlock, lock now"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     .clickable { onOpenBackup() },
@@ -335,7 +363,6 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                         Text(Tr.t("Encrypted copy of settings, servers, passwords, sync pairs and keys"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-            }
             }
         }
     }
