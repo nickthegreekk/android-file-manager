@@ -1706,3 +1706,12 @@ Three items were real or worth hardening; the rest were checked and found not to
   Photos top bar shows Sort, Album, View and followed the shared pref (Three icons immediately);
   Photos Four icons x≈50/309/568/827, List rows single-line, Detail list back to meta lines;
   left on Detail list, settings.xml holds view_mode.
+
+## 1.0.24 (code 26) — release: New text file on the FAB, app backup marks, 4 view modes
+- Publishes 9ea081c (New text file + apps backup status dots), 15cfbe4 (create menu moved onto the
+  FAB, New file later dropped), 7f15f29 (List / Detail list default / Three icons / Four icons
+  view modes with a View top-bar button on browser + media screens; browser top bar order
+  Search · View · Refresh · ⋮ More).
+- README updated (1.0.24 status, browser/apps/media paragraphs, 82 tests). 82 tests green.
+- Release: Releases/FileManager-1.0.24-release.apk 10,225,795 B md5 cc1239ab63b6f9ace7a254a25b2c9711
+  sha256 cdb0b79d6375b1fd0d7eebe738968a9f49d1bd94e7fbb2c9233dace8e9deef3b.

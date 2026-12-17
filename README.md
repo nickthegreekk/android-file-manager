@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.23** (versionCode 25). No ads, no analytics, no cloud, no root.
+**Status: 1.0.24** (versionCode 26). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -19,9 +19,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   bookmarks, sync pairs, search, trash, settings). One tab per storage/folder; long-press a chip to
   name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
   the app is killed.
-- **Browser**: list/grid, sort, breadcrumbs, hidden-files toggle, search (local and remote).
+- **Browser**: four view modes — **List** (compact single-line rows), **Detail list** (default: icon, name,
+  size and date), **Three icons** and **Four icons** grids — picked from the **View** button; sort,
+  breadcrumbs, hidden-files toggle, search (local and remote). The top bar ends (from the right)
+  with the three-dot menu, **Refresh**, then View. The floating folder button opens the Create
+  menu: **New folder** and **New text file** (a `.txt` created empty and opened in the editor).
   Hold an icon to start multi-selection, hold a name for the entry menu.
-  Actions: copy, cut (move), paste, rename, new folder, new file, delete, share, Open with,
+  Actions: copy, cut (move), paste, rename, delete, share, Open with,
   **Compress (zip)** (hold a name, or select several items and pick a name → a `<name>.zip` in the
   same folder, never overwriting), **Extract here** on archives (hold a zip/tar/gz name), Properties
   (with streaming **SHA-256 / MD5** checksums for files), Bookmark, Add to home screen (pinned
@@ -34,7 +38,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   any storage, with zip-slip protection. RAR/7z are out of scope.
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
-- **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer.
+- **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot
+  before an app's name shows its backup state: **gray** = the installed version is backed up,
+  **red** = a newer version was installed after the backup, **no dot** = no backup (legend on
+  screen).
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
   action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
   own line, and can be hidden or cancelled.
@@ -76,7 +83,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play.
 - **Text editor** (save, discard guard) and **PDF viewer** (pager, pinch/double-tap zoom).
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
-- **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort,
+- **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort, the same
+  **View** button (List, Detail list, Three icons, Four icons) for lists and thumbnail grids,
   multi-select, and the same entry actions as the browser.
 
 ### Settings
@@ -108,7 +116,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (76 tests, core + app).
+settled runs under JUnit with no device, network or Android runtime (82 tests, core + app).
 
 ## Build
 
