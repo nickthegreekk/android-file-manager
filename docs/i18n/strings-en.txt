@@ -2,7 +2,7 @@
 # Translate the part AFTER the '=' sign into Greek.
 # Keep %1$s, %s, %d and \n exactly as they are. Do not change the numbers.
 # Lines starting with # are comments; lines with an empty right side are untranslated.
-# 357 strings
+# 419 strings
 
 0001 = File transfers
 0002 = Progress of file copies and moves
@@ -326,7 +326,6 @@
 0321 = Empty
 0322 = Restore
 0323 = View
-0324 = deleted_at DESC
 0330 = storage not available
 0331 = Invalid archive name
 0332 = Moved
@@ -361,3 +360,65 @@
 0361 = This device
 0362 = File Manager private folder
 0363 = Language
+0364 = Private key
+0365 = Private key (OpenSSH ed25519, no passphrase). It is stored encrypted on this phone.
+0366 = Generate new key
+0367 = Not a valid OpenSSH ed25519 private key (or it has a passphrase)
+0368 = Public key — add this line to ~/.ssh/authorized_keys on the server:
+0369 = public key
+0370 = Copy public key
+0371 = Backup saved
+0372 = Backup failed
+0373 = Restored
+0374 = sync pairs
+0375 = SSH host keys
+0376 = Wrong password or not a backup file
+0377 = Restore failed
+0378 = Backup & restore
+0379 = An encrypted file with your settings, servers and their saved passwords, SFTP keys, sync pairs, bookmarks and SSH host key pins. The vault and Trash are not included.
+0380 = Save a backup
+0381 = Backup password
+0382 = Repeat password
+0383 = Too short
+0384 = Needs a capital letter
+0385 = Passwords do not match
+0386 = Save backup
+0387 = Restore from a backup
+0388 = Items with the same id are replaced by the ones in the file; everything else stays.
+0389 = Choose backup file
+0390 = Working…
+0391 = Vault
+0392 = Encrypted folder — open with password or fingerprint
+0393 = Security
+0394 = Vault settings
+0395 = Change password, fingerprint unlock, vault trash
+0396 = Encrypted copy of settings, servers, passwords, sync pairs and keys
+0397 = Create vault
+0398 = Fingerprint unlock
+0399 = Unlock vault
+0400 = The vault is an encrypted folder on this phone. Files and folders you move into it are encrypted and their real names are hidden.
+0401 = There is no password recovery. If you forget the password, the vault cannot be opened — not by you and not by anyone else.
+0402 = At least 6 characters, with one capital letter. Symbols are allowed.
+0403 = Unlock the vault with your fingerprint? The password keeps working as the fallback.
+0404 = If fingerprints are added or changed on the phone, fingerprint unlock is reset — unlock with the password and enable it again.
+0405 = Enable fingerprint unlock
+0406 = No fingerprint is set up on this phone.
+0407 = Not now
+0408 = Wrong password
+0409 = Too many wrong attempts — try again in a few minutes
+0410 = Unlock
+0411 = Unlock with fingerprint
+0412 = There is no password recovery.
+0413 = Unlock the vault to change its settings.
+0414 = Open vault
+0415 = Change password
+0416 = Current password
+0417 = New password
+0418 = Repeat new password
+0419 = Password changed
+0420 = Adding or changing fingerprints on the phone resets this — unlock with the password and enable it again.
+0421 = Lock vault now
+0422 = Vault trash
+0423 = Authentication failed
+0424 = Fingerprint unlock is not set up
+0425 = Fingerprint changed — unlock with the password

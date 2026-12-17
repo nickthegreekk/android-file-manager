@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.vault
+import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Context
 import android.content.ContextWrapper
@@ -70,7 +71,7 @@ object VaultBiometric {
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 val c = result.cryptoObject?.cipher
-                if (c == null) onErr("Authentication failed") else onOk(c)
+                if (c == null) onErr(Tr.t("Authentication failed")) else onOk(c)
             }
 
             override fun onAuthenticationError(errorCode: Int, errorMessage: CharSequence) {
@@ -80,7 +81,7 @@ object VaultBiometric {
         val prompt = BiometricPrompt(activity, executor, callback)
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText(Tr.t("Cancel"))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
@@ -92,7 +93,7 @@ object VaultBiometric {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
             auth(
-                activity, cipher, "Enable fingerprint unlock",
+                activity, cipher, Tr.t("Enable fingerprint unlock"),
                 onOk = { c ->
                     try {
                         val ct = c.doFinal(VaultManager.key())
@@ -116,14 +117,14 @@ object VaultBiometric {
         val nonce = meta?.biometricNonce
         val wrap = meta?.biometricWrap
         if (meta == null || nonce == null || wrap == null) {
-            onErr("Fingerprint unlock is not set up")
+            onErr(Tr.t("Fingerprint unlock is not set up"))
             return
         }
         val key = existingKey()
         if (key == null) {
             VaultManager.writeMeta(activity, meta.withoutBiometric())
             reset()
-            onErr("Fingerprint unlock is not set up")
+            onErr(Tr.t("Fingerprint unlock is not set up"))
             return
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -132,11 +133,11 @@ object VaultBiometric {
         } catch (e: KeyPermanentlyInvalidatedException) {
             VaultManager.writeMeta(activity, meta.withoutBiometric())
             reset()
-            onErr("Fingerprint changed — unlock with the password")
+            onErr(Tr.t("Fingerprint changed — unlock with the password"))
             return
         }
         auth(
-            activity, cipher, "Unlock vault",
+            activity, cipher, Tr.t("Unlock vault"),
             onOk = { c ->
                 try {
                     val k = c.doFinal(wrap)

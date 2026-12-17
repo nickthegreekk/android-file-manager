@@ -1291,10 +1291,6 @@
   "en": "View",
   "src": "app/src/main/java/com/nikosm/filemanager/ui/ViewModes.kt:35"
  },
- "324": {
-  "en": "deleted_at DESC",
-  "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:132"
- },
  "325": {
   "en": "storage_name TEXT NOT NULL, original_path TEXT NOT NULL, is_dir INTEGER NOT NULL, ",
   "src": "app/src/main/java/com/nikosm/filemanager/data/AppStore.kt:332"
@@ -1446,5 +1442,253 @@
  "362": {
   "en": "File Manager private folder",
   "src": "app/src/main/java/com/nikosm/filemanager/docs/RemoteDocumentsProvider.kt:87"
+ },
+ "0364": {
+  "en": "Private key",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:181"
+ },
+ "0365": {
+  "en": "Private key (OpenSSH ed25519, no passphrase). It is stored encrypted on this phone.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:196"
+ },
+ "0366": {
+  "en": "Generate new key",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:211"
+ },
+ "0367": {
+  "en": "Not a valid OpenSSH ed25519 private key (or it has a passphrase)",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:215"
+ },
+ "0368": {
+  "en": "Public key — add this line to ~/.ssh/authorized_keys on the server:",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:220"
+ },
+ "0369": {
+  "en": "public key",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:226"
+ },
+ "0370": {
+  "en": "Copy public key",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/AddStorageScreen.kt:227"
+ },
+ "0371": {
+  "en": "Backup saved",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:71"
+ },
+ "0372": {
+  "en": "Backup failed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:72"
+ },
+ "0373": {
+  "en": "Restored",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:87"
+ },
+ "0374": {
+  "en": "sync pairs",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:87"
+ },
+ "0375": {
+  "en": "SSH host keys",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:89"
+ },
+ "0376": {
+  "en": "Wrong password or not a backup file",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:94"
+ },
+ "0377": {
+  "en": "Restore failed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:95"
+ },
+ "0378": {
+  "en": "Backup & restore",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:105"
+ },
+ "0379": {
+  "en": "An encrypted file with your settings, servers and their saved passwords, SFTP keys, sync pairs, bookmarks and SSH host key pins. The vault and Trash are not included.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:117"
+ },
+ "0380": {
+  "en": "Save a backup",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:122"
+ },
+ "0381": {
+  "en": "Backup password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:126"
+ },
+ "0382": {
+  "en": "Repeat password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:132"
+ },
+ "0383": {
+  "en": "Too short",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:138"
+ },
+ "0384": {
+  "en": "Needs a capital letter",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:138"
+ },
+ "0385": {
+  "en": "Passwords do not match",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:144"
+ },
+ "0386": {
+  "en": "Save backup",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:154"
+ },
+ "0387": {
+  "en": "Restore from a backup",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:158"
+ },
+ "0388": {
+  "en": "Items with the same id are replaced by the ones in the file; everything else stays.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:160"
+ },
+ "0389": {
+  "en": "Choose backup file",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:177"
+ },
+ "0390": {
+  "en": "Working…",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BackupScreen.kt:179"
+ },
+ "0391": {
+  "en": "Vault",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/BrowserTabs.kt:138"
+ },
+ "0392": {
+  "en": "Encrypted folder — open with password or fingerprint",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/HomeScreen.kt:271"
+ },
+ "0393": {
+  "en": "Security",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:313"
+ },
+ "0394": {
+  "en": "Vault settings",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:322"
+ },
+ "0395": {
+  "en": "Change password, fingerprint unlock, vault trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:323"
+ },
+ "0396": {
+  "en": "Encrypted copy of settings, servers, passwords, sync pairs and keys",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/SettingsScreen.kt:335"
+ },
+ "0397": {
+  "en": "Create vault",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:72"
+ },
+ "0398": {
+  "en": "Fingerprint unlock",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:73"
+ },
+ "0399": {
+  "en": "Unlock vault",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:74"
+ },
+ "0400": {
+  "en": "The vault is an encrypted folder on this phone. Files and folders you move into it are encrypted and their real names are hidden.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:106"
+ },
+ "0401": {
+  "en": "There is no password recovery. If you forget the password, the vault cannot be opened — not by you and not by anyone else.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:107"
+ },
+ "0402": {
+  "en": "At least 6 characters, with one capital letter. Symbols are allowed.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:108"
+ },
+ "0403": {
+  "en": "Unlock the vault with your fingerprint? The password keeps working as the fallback.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:153"
+ },
+ "0404": {
+  "en": "If fingerprints are added or changed on the phone, fingerprint unlock is reset — unlock with the password and enable it again.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:154"
+ },
+ "0405": {
+  "en": "Enable fingerprint unlock",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:161"
+ },
+ "0406": {
+  "en": "No fingerprint is set up on this phone.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:163"
+ },
+ "0407": {
+  "en": "Not now",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:166"
+ },
+ "0408": {
+  "en": "Wrong password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:205"
+ },
+ "0409": {
+  "en": "Too many wrong attempts — try again in a few minutes",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:206"
+ },
+ "0410": {
+  "en": "Unlock",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:213"
+ },
+ "0411": {
+  "en": "Unlock with fingerprint",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:218"
+ },
+ "0412": {
+  "en": "There is no password recovery.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultScreen.kt:220"
+ },
+ "0413": {
+  "en": "Unlock the vault to change its settings.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:73"
+ },
+ "0414": {
+  "en": "Open vault",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:74"
+ },
+ "0415": {
+  "en": "Change password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:91"
+ },
+ "0416": {
+  "en": "Current password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:107"
+ },
+ "0417": {
+  "en": "New password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:113"
+ },
+ "0418": {
+  "en": "Repeat new password",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:119"
+ },
+ "0419": {
+  "en": "Password changed",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:151"
+ },
+ "0420": {
+  "en": "Adding or changing fingerprints on the phone resets this — unlock with the password and enable it again.",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:180"
+ },
+ "0421": {
+  "en": "Lock vault now",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:223"
+ },
+ "0422": {
+  "en": "Vault trash",
+  "src": "app/src/main/java/com/nikosm/filemanager/ui/VaultSettingsScreen.kt:237"
+ },
+ "0423": {
+  "en": "Authentication failed",
+  "src": "app/src/main/java/com/nikosm/filemanager/vault/VaultBiometric.kt:73"
+ },
+ "0424": {
+  "en": "Fingerprint unlock is not set up",
+  "src": "app/src/main/java/com/nikosm/filemanager/vault/VaultBiometric.kt:119"
+ },
+ "0425": {
+  "en": "Fingerprint changed — unlock with the password",
+  "src": "app/src/main/java/com/nikosm/filemanager/vault/VaultBiometric.kt:135"
  }
 }

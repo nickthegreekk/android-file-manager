@@ -55,15 +55,16 @@ object Thumbs {
 
     suspend fun load(context: Context, storageId: String, path: FsPath, size: Long, mtimeMillis: Long): ImageBitmap? {
         val name = path.name
-        if (storageId == com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT) return null
+        val isVault = storageId == com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT
+        if (isVault && !com.nikosm.filemanager.vault.VaultManager.isUnlocked()) return null
         if (!isImage(name) && !isVideo(name)) return null
         val app = context.applicationContext
         prune(app)
-        val file = cacheFile(app, storageId, path, size, mtimeMillis)
+        val file = if (isVault) vaultFile(app, path, size, mtimeMillis) else cacheFile(app, storageId, path, size, mtimeMillis)
         memory.get(file.absolutePath)?.let { return it }
         return withContext(Dispatchers.IO) {
             if (file.exists()) {
-                val cached = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+                val cached = if (isVault) decodeVault(file) else runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
                 if (cached != null) {
                     val image = cached.asImageBitmap()
                     memory.put(file.absolutePath, image)
@@ -78,12 +79,40 @@ object Thumbs {
                 null
             } ?: return@withContext null
             runCatching {
-                file.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
+                if (isVault) saveVault(file, bitmap) else file.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
             }
             val image = bitmap.asImageBitmap()
             memory.put(file.absolutePath, image)
             image
         }
+    }
+
+    private val rnd = java.security.SecureRandom()
+
+    private fun vaultFile(context: Context, path: FsPath, size: Long, mtimeMillis: Long): File {
+        val dir = com.nikosm.filemanager.vault.VaultManager.thumbsDir(context).apply { mkdirs() }
+        return File(dir, hash(com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT, path, size, mtimeMillis) + ".enc")
+    }
+
+    private fun decodeVault(file: File): Bitmap? {
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
+        if (bytes.size < 12 + 16) return null
+        val nonce = bytes.copyOfRange(0, 12)
+        val ct = bytes.copyOfRange(12, bytes.size)
+        val plain = runCatching { com.nikosm.filemanager.vault.AesGcm.open(com.nikosm.filemanager.vault.VaultManager.key(), nonce, ct) }.getOrNull() ?: return null
+        return BitmapFactory.decodeByteArray(plain, 0, plain.size)
+    }
+
+    private fun saveVault(file: File, bitmap: Bitmap) {
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        val nonce = ByteArray(12).also { rnd.nextBytes(it) }
+        val ct = com.nikosm.filemanager.vault.AesGcm.seal(com.nikosm.filemanager.vault.VaultManager.key(), nonce, out.toByteArray())
+        file.writeBytes(nonce + ct)
+    }
+
+    fun clearMemory() {
+        memory.evictAll()
     }
 
     private suspend fun imageThumb(fs: Fs, path: FsPath, size: Long): Bitmap? {

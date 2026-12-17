@@ -223,7 +223,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
                         }
                         TextButton(onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("public key", SftpKey.publicLine(keyParsed.publicKey, keyParsed.comment)))
+                            cm.setPrimaryClip(ClipData.newPlainText(Tr.t("public key"), SftpKey.publicLine(keyParsed.publicKey, keyParsed.comment)))
                         }) { Text(Tr.t("Copy public key")) }
                     }
                 }

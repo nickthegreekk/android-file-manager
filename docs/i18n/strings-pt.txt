@@ -2,7 +2,7 @@
 # Translate the part AFTER the '=' sign into Portuguese.
 # Keep %1$s, %s, %d and \n exactly as they are. Do not change the numbers.
 # Lines starting with # are comments; lines with an empty right side are untranslated.
-# 357 strings
+# 419 strings
 
 0001 = Transferências de ficheiros
 0002 = Progresso de cópias e movimentações de ficheiros
@@ -326,7 +326,6 @@
 0321 = Esvaziar
 0322 = Restaurar
 0323 = Ver
-0324 = deleted_at DESC
 0330 = armazenamento indisponível
 0331 = Nome de arquivo inválido
 0332 = Movido
@@ -361,3 +360,65 @@
 0361 = Este dispositivo
 0362 = Pasta privada do Gestor de ficheiros
 0363 = Idioma
+0364 = 
+0365 = 
+0366 = 
+0367 = 
+0368 = 
+0369 = 
+0370 = 
+0371 = 
+0372 = 
+0373 = 
+0374 = 
+0375 = 
+0376 = 
+0377 = 
+0378 = 
+0379 = 
+0380 = 
+0381 = 
+0382 = 
+0383 = 
+0384 = 
+0385 = 
+0386 = 
+0387 = 
+0388 = 
+0389 = 
+0390 = 
+0391 = 
+0392 = 
+0393 = 
+0394 = 
+0395 = 
+0396 = 
+0397 = 
+0398 = 
+0399 = 
+0400 = 
+0401 = 
+0402 = 
+0403 = 
+0404 = 
+0405 = 
+0406 = 
+0407 = 
+0408 = 
+0409 = 
+0410 = 
+0411 = 
+0412 = 
+0413 = 
+0414 = 
+0415 = 
+0416 = 
+0417 = 
+0418 = 
+0419 = 
+0420 = 
+0421 = 
+0422 = 
+0423 = 
+0424 = 
+0425 = 

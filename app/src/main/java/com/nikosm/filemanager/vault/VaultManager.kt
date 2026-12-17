@@ -127,6 +127,7 @@ object VaultManager {
     }
 
     fun lock() {
+        com.nikosm.filemanager.ui.Thumbs.clearMemory()
         vaultKey = null
         index = null
         _unlocked.value = false
