@@ -1640,3 +1640,32 @@ Three items were real or worth hardening; the rest were checked and found not to
 - README updated (1.0.23 status, viewer + subtitle paragraphs). 76 tests green (69 core + 7 app).
 - Release: Releases/FileManager-1.0.23-release.apk 10,209,411 B md5 e1d9a3080950676e704e336981a566c8
   sha256 3a68f286dfd8515793aa0b244537460bd0c62f2c8b13118833db43bbca19f097.
+
+## Unreleased (debug b106) — New text file; app backup status marks
+- Browser ⋮ menu: third create entry **New text file** (Icons.Filled.NoteAdd) after New folder /
+  New file. Dialog prefilled "New text file.txt"; if the typed name has no extension a `.txt` is
+  appended (a leading dot is treated as no extension). Creates the empty file (same exists check /
+  Truncate open as New file), then opens it in the text editor via `onOpenText(path.child(target))`
+  so the user can type right away. Verified on Redmi: menu shows the 3 entries, dialog prefilled,
+  Create → editor titled "New text file.txt", typed "hello world txt", Save → "Saved 15 B",
+  file on disk 15 B with that content. Test file deleted afterwards.
+- Apps list backup marks (user: "no color marking = no backup, red = new version installed,
+  gray = already backed-up"):
+  - `AppBackup.kt`: `enum BackupStatus { NONE, BACKED_UP, OUTDATED }` and
+    `backupStatusFor(app, backupNames)`: finds files ending ` (<package>).apk/.apks`; none → NONE;
+    any whose name equals `backupFileName(app, "apk"/"apks")` (current label + versionName) →
+    BACKED_UP; otherwise OUTDATED. Matching is by exact backup file name, so label sanitisation
+    and blank versionName follow the same rules as backup writing.
+  - `AppsScreen.kt`: 10 dp dot before the app title: gray `#9E9E9E` (backed up) or red
+    `#E53935` (outdated), no dot for NONE; semantics contentDescription "Backed up" /
+    "New version installed since backup". Legend row above "Installed apps": gray dot "Backed up",
+    red dot "New version installed", "no mark: not backed up". `backupNames` derived from the
+    `backups` state (reloaded on refresh++ after a backup and on ON_RESUME).
+  - Explicit colours, not theme error/outline: in dark dynamic theme `error` renders as pale pink
+    (242,184,181) and `outline` as purple-gray — measured in the screenshot. Explicit colours
+    measured as (158,158,158) gray and (229,57,53) red.
+  - Verified on Redmi: AEC3 Example and Android Developer Verifier dots "Backed up"; renaming the
+    Verifier backup file to version 1.0.0 flips its dot red + "New version installed since
+    backup" while AEC3 stays gray; original filename restored afterwards.
+  - `app/src/test/.../apps/BackupStatusTest.kt`: 6 tests (none/other package, apk+apks match,
+    older only, current wins over older, sanitised label, blank version). 82 tests total now.

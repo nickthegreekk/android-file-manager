@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -178,6 +179,7 @@ fun BrowserScreen(
     var selected by remember { mutableStateOf(setOf<FsPath>()) }
     var newFolderOpen by remember { mutableStateOf(false) }
     var newFileOpen by remember { mutableStateOf(false) }
+    var newTextOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<FsPath>?>(null) }
     var menuPath by remember { mutableStateOf<FsPath?>(null) }
     // One long archive operation at a time: its banner text ("Compressing x…" / "Extracting x…").
@@ -569,6 +571,14 @@ fun BrowserScreen(
                                     newFileOpen = true
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text("New text file") },
+                                leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
+                                onClick = {
+                                    menu = false
+                                    newTextOpen = true
+                                },
+                            )
                             HorizontalDivider()
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -899,6 +909,68 @@ fun BrowserScreen(
                 ) { Text("Create") }
             },
             dismissButton = { TextButton({ newFileOpen = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (newTextOpen) {
+        var textName by remember { mutableStateOf("New text file.txt") }
+        AlertDialog(
+            onDismissRequest = { newTextOpen = false },
+            title = { Text("New text file") },
+            text = {
+                OutlinedTextField(
+                    textName,
+                    { textName = it },
+                    label = { Text("Name") },
+                    supportingText = { Text("A .txt file, opened in the editor right away") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = isValidEntryName(textName),
+                    onClick = {
+                        val typed = textName.trim()
+                        val target = if (typed.contains('.') && !typed.startsWith(".")) typed else "$typed.txt"
+                        newTextOpen = false
+                        scope.launch {
+                            val failure = try {
+                                withContext(Dispatchers.IO) {
+                                    val f = fs
+                                    if (f == null) {
+                                        "Storage not available"
+                                    } else {
+                                        val dst = path.child(target)
+                                        val exists = try {
+                                            f.stat(dst)
+                                            true
+                                        } catch (e: FsException.NotFound) {
+                                            false
+                                        }
+                                        if (exists) {
+                                            "A file or folder named $target already exists"
+                                        } else {
+                                            f.openWrite(dst, WriteMode.Truncate).use { }
+                                            null
+                                        }
+                                    }
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                e.message ?: e::class.simpleName
+                            }
+                            if (failure != null) {
+                                snack.showSnackbar("Could not create file: $failure")
+                            } else {
+                                reload++
+                                onOpenText(path.child(target))
+                            }
+                        }
+                    },
+                ) { Text("Create") }
+            },
+            dismissButton = { TextButton({ newTextOpen = false }) { Text("Cancel") } },
         )
     }
 

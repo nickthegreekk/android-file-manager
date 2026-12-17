@@ -94,6 +94,25 @@ private fun backupFileName(app: InstalledApp, ext: String): String {
     return "${safeName(app.label)}$v (${app.packageName}).$ext"
 }
 
+/** Backup state of one installed app, shown as a colour mark in the Apps list. */
+enum class BackupStatus { NONE, BACKED_UP, OUTDATED }
+
+/**
+ * Backup mark from the names of the files in Download/AppBackups:
+ * NONE when no backup file carries [InstalledApp.packageName]; BACKED_UP when a backup was
+ * made for the installed versionName; OUTDATED when backups exist only for another (older)
+ * version — i.e. a newer version has been installed since.
+ */
+fun backupStatusFor(app: InstalledApp, backupNames: Collection<String>): BackupStatus {
+    val tag = " (${app.packageName})"
+    val mine = backupNames.filter {
+        it.endsWith(tag + ".apk", ignoreCase = true) || it.endsWith(tag + ".apks", ignoreCase = true)
+    }
+    if (mine.isEmpty()) return BackupStatus.NONE
+    val current = setOf(backupFileName(app, "apk"), backupFileName(app, "apks"))
+    return if (mine.any { it in current }) BackupStatus.BACKED_UP else BackupStatus.OUTDATED
+}
+
 /** Plain APK backup: the base .apk only. */
 suspend fun backupApk(app: InstalledApp, dir: File): File = withContext(Dispatchers.IO) {
     dir.mkdirs()

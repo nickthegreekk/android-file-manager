@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -49,17 +50,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nikosm.filemanager.apps.BackupStatus
 import com.nikosm.filemanager.apps.InstalledApp
 import com.nikosm.filemanager.apps.backupApk
 import com.nikosm.filemanager.apps.backupApkPlus
 import com.nikosm.filemanager.apps.backupDir
+import com.nikosm.filemanager.apps.backupStatusFor
 import com.nikosm.filemanager.apps.hasUsageAccess
 import com.nikosm.filemanager.apps.loadInstalledApps
 import com.nikosm.filemanager.data.FsFactory
@@ -111,6 +118,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
             }?.sortedByDescending { it.lastModified() } ?: emptyList()
         }
     }
+    val backupNames = remember(backups) { backups.map { it.name } }
     val shown = remember(apps, query, sortBySize) {
         val list = apps.orEmpty().filter {
             query.isBlank() || it.label.contains(query, ignoreCase = true) ||
@@ -206,6 +214,22 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     BackupRow(f, onInstall = { onInstall(FsPath.of("/Download/AppBackups/" + f.name)) })
                 }
             }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LegendDot(StatusGray, "Backed up")
+                    Spacer(Modifier.width(14.dp))
+                    LegendDot(StatusRed, "New version installed")
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        "no mark: not backed up",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             item { AppsLabel("Installed apps · ${shown.size}") }
             when {
                 apps == null -> item {
@@ -222,6 +246,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                 else -> items(shown, key = { it.packageName }) { app ->
                     AppRow(
                         app = app,
+                        backup = backupStatusFor(app, backupNames),
                         busy = busy == app.packageName,
                         onBackup = { startBackup(app, plus = false) },
                         onBackupPlus = { startBackup(app, plus = true) },
@@ -245,6 +270,7 @@ private fun AppsLabel(text: String) {
 @Composable
 private fun AppRow(
     app: InstalledApp,
+    backup: BackupStatus,
     busy: Boolean,
     onBackup: () -> Unit,
     onBackupPlus: () -> Unit,
@@ -259,12 +285,28 @@ private fun AppRow(
             Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
-                app.label + if (app.isSystem) " · system" else "",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (backup != BackupStatus.NONE) {
+                    val dotColor = if (backup == BackupStatus.OUTDATED) StatusRed else StatusGray
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                            .semantics {
+                                contentDescription = if (backup == BackupStatus.OUTDATED)
+                                    "New version installed since backup" else "Backed up"
+                            },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    app.label + if (app.isSystem) " · system" else "",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val size = buildString {
                 append(formatBytes(app.apkBytes))
                 append(" APK")
@@ -296,6 +338,17 @@ private fun AppRow(
             }
         }
     }
+}
+
+/** Backup marks: plain red and neutral gray, readable in both light and dark themes. */
+private val StatusRed = Color(0xFFE53935)
+private val StatusGray = Color(0xFF9E9E9E)
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+    Spacer(Modifier.width(5.dp))
+    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
