@@ -45,12 +45,17 @@ object UpdateChecker {
         val tag = p.getString("tag", null) ?: return null
         val page = p.getString("page", null) ?: "$REPO_URL/releases"
         val apk = p.getString("apk", null)
+        if (p.getString("app_version", "") != currentVersion(context)) return null
         return resultFor(currentVersion(context), tag, page, apk)
     }
 
     /** True when no check ran yet or the last one is at least a day old. */
     fun isDue(context: Context, now: Long = System.currentTimeMillis()): Boolean {
-        val last = prefs(context).getLong("checked_at", 0L)
+        val p = prefs(context)
+        // An answer saved by another installed version is stale: after every app update the
+        // first check runs immediately instead of waiting out the day.
+        if (p.getString("app_version", "") != currentVersion(context)) return true
+        val last = p.getLong("checked_at", 0L)
         return last == 0L || now - last >= DAY_MS || now < last
     }
 
@@ -109,6 +114,7 @@ object UpdateChecker {
             .putString("tag", tag)
             .putString("page", page)
             .putString("apk", apk)
+            .putString("app_version", currentVersion(context))
             .putLong("checked_at", System.currentTimeMillis())
             .apply()
     }

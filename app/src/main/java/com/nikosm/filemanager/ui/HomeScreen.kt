@@ -86,6 +86,7 @@ import com.nikosm.filemanager.data.MediaIndex
 import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.UpdateCheck
 import com.nikosm.filemanager.data.UpdateChecker
+import com.nikosm.filemanager.data.compareVersions
 import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.StorageKind
@@ -484,8 +485,13 @@ fun HomeScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Checking for updates…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        is UpdateCheck.UpToDate ->
-                            Text("Up to date — ${u.latest} is the latest release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        is UpdateCheck.UpToDate -> Text(
+                            if (compareVersions(u.latest, u.current) < 0)
+                                "Up to date — this build (${u.current}) is newer than the latest release (${u.latest})"
+                            else "Up to date — ${u.latest} is the latest release",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         is UpdateCheck.Available -> Column {
                             Text("Update available: ${u.latest}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Row {
