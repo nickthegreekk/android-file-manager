@@ -1706,5 +1706,13 @@
  "0429": {
   "en": "Fingerprint unlock, lock now",
   "src": "SettingsScreen.kt/VaultPasswordScreen.kt"
+ },
+ "0430": {
+  "en": "Add to vault",
+  "src": "BrowserScreen.kt/VaultAddScreen.kt"
+ },
+ "0431": {
+  "en": "Add from storage",
+  "src": "BrowserScreen.kt/VaultAddScreen.kt"
  }
 }

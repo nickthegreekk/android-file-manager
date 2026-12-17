@@ -426,3 +426,5 @@
 0427 = Change the password that unlocks the vault
 0428 = Deleted vault items — restore or delete them for good
 0429 = Fingerprint unlock, lock now
+0430 = Add to vault
+0431 = Add from storage

@@ -279,6 +279,9 @@ fun FileManagerApp(
             composable("vaultTrash") {
                 VaultTrashScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
             }
+            composable("vaultAdd") {
+                VaultAddScreen(onDone = { nav.popBackStack() })
+            }
             composable("search") {
                 SearchScreen(
                     onBack = { nav.popBackStack() },
@@ -340,6 +343,7 @@ fun FileManagerApp(
                         onInstall = { file -> nav.navigate("install?storage=${tab.storageId}&path=${encodePath(file)}") },
                         tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
                         onVaultTrash = { nav.navigate("vaultTrash") },
+                        onAddFromStorage = if (tab.storageId == FsFactory.STORAGE_VAULT) ({ nav.navigate("vaultAdd") }) else null,
                     )
                 }
             }

@@ -151,6 +151,8 @@ fun BrowserScreen(
     onInstall: (FsPath) -> Unit,
     tabStrip: @Composable () -> Unit = {},
     onVaultTrash: (() -> Unit)? = null,
+    onAddFromStorage: (() -> Unit)? = null,
+    onAddToVault: ((List<FsPath>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -478,6 +480,12 @@ fun BrowserScreen(
                     if (selected.isNotEmpty()) {
                         val chosen = entries.filter { it.path in selected }
                         val single = selected.size == 1
+                        if (onAddToVault != null) {
+                            IconButton({
+                                onAddToVault(selected.toList())
+                                selected = emptySet()
+                            }) { Icon(Icons.Filled.Lock, Tr.t("Add to vault")) }
+                        }
                         IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
                         IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
                         IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
@@ -571,6 +579,25 @@ fun BrowserScreen(
                                     },
                                 )
                                 HorizontalDivider()
+                            if (storageId == FsFactory.STORAGE_VAULT) {
+                                DropdownMenuItem(
+                                    text = { Text(Tr.t("New folder")) },
+                                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                                    onClick = {
+                                        menu = false
+                                        newFolderOpen = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(Tr.t("New text file")) },
+                                    leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
+                                    onClick = {
+                                        menu = false
+                                        newTextOpen = true
+                                    },
+                                )
+                                HorizontalDivider()
+                            }
                             }
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -622,28 +649,34 @@ fun BrowserScreen(
         },
         floatingActionButton = {
             if (selected.isEmpty()) {
-                var fabMenu by remember { mutableStateOf(false) }
-                Box {
-                    FloatingActionButton(onClick = { fabMenu = true }) {
-                        Icon(Icons.Filled.CreateNewFolder, Tr.t("New folder"))
+                if (storageId == FsFactory.STORAGE_VAULT && onAddFromStorage != null) {
+                    FloatingActionButton(onClick = onAddFromStorage) {
+                        Icon(Icons.Filled.CreateNewFolder, Tr.t("Add from storage"))
                     }
-                    DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(Tr.t("New folder")) },
-                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
-                            onClick = {
-                                fabMenu = false
-                                newFolderOpen = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(Tr.t("New text file")) },
-                            leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
-                            onClick = {
-                                fabMenu = false
-                                newTextOpen = true
-                            },
-                        )
+                } else {
+                    var fabMenu by remember { mutableStateOf(false) }
+                    Box {
+                        FloatingActionButton(onClick = { fabMenu = true }) {
+                            Icon(Icons.Filled.CreateNewFolder, Tr.t("New folder"))
+                        }
+                        DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(Tr.t("New folder")) },
+                                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                                onClick = {
+                                    fabMenu = false
+                                    newFolderOpen = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(Tr.t("New text file")) },
+                                leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
+                                onClick = {
+                                    fabMenu = false
+                                    newTextOpen = true
+                                },
+                            )
+                        }
                     }
                 }
             }
