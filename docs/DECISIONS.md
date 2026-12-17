@@ -1799,3 +1799,18 @@ User decisions (answered point by point), then the implementation choices.
   files got blank ids for the user to translate. `apply_tr.py` wrapped biometric messages etc.
   Gotcha: `extract_strings.py` overwrites/renumbers and must skip the generated `Tr.kt` — merge new
   texts at max id+1 instead; `apply_tr.py` double-wraps `Tr.t(if …)` and wraps language names, fix by hand.
+
+## 1.0.25 (code 27) — release: encrypted vault, encrypted backup, SFTP key auth, i18n
+- Publishes (local commits) the vault (core:vault module, VaultFs, unlock/create UI + fingerprint,
+  Vault settings/password/trash screens, locked-tab redirect, encrypted vault thumbnails, Add to
+  vault picker from the vault FAB), the encrypted settings/credentials backup (BackupManager +
+  BackupScreen), SFTP ed25519 key auth (SftpKey, sshj authPublickey, AddStorage key UI), the
+  runtime translation map (El/Es/Pt/Pt-BR, Tr.kt, language chips) and the update-check cache fix.
+- Verified on the Redmi Note 9 Pro (99a06cb7): vault create/unlock, add-from-storage, vault
+  thumbs, password/trash screens, navigation fixes.
+- README updated (1.0.25 status, Vault & encrypted backup section, Settings language/security,
+  97 tests). 97 tests green.
+- Release: Releases/FileManager-1.0.25-release.apk 11,246,656 B, versionCode 27 / 1.0.25,
+  signed (CN=File Manager, O=nikosm, C=GR; cert SHA-256 0a075e829f557f3be2897052d3c99a92d5bdc70ec8fac0e73a74f80ca3c975f6),
+  md5 753692abd38808f6193704d807b7ed5d, sha256 a80e70b27a68cb9e581b39568666a8f270666077891f261d96ff2a87461d6fde.
+  Built locally, NOT pushed and NOT published (user: "build don't publish").

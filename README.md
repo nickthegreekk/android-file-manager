@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.24** (versionCode 26). No ads, no analytics, no cloud, no root.
+**Status: 1.0.25** (versionCode 27). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -14,7 +14,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   of SMB2/3 shares and SFTP servers. Server passwords live in `EncryptedSharedPreferences` (Android
   Keystore); SFTP host keys are pinned trust-on-first-use and a changed key raises a warning panel.
   Adding an SMB server, **Find shares** asks the server for its share list (SRVSVC NetShareEnum
-  over the IPC$ pipe) and lets you pick one instead of typing the share name.
+  over the IPC$ pipe) and lets you pick one instead of typing the share name. SFTP servers can
+  authenticate with a password or an **ed25519 key**: generate a key in the app (public line
+  shown, with Copy) or paste an imported OpenSSH private key; the key lives in
+  `EncryptedSharedPreferences` and is included in the encrypted backup.
 - **Tabs**: the strip always starts with a pinned **Main** chip (the Home screen: storages, media,
   bookmarks, sync pairs, search, trash, settings). One tab per storage/folder; long-press a chip to
   name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
@@ -45,6 +48,25 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
   action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
   own line, and can be hidden or cancelled.
+
+### Vault & encrypted backup
+- **Vault** (`Internal storage/Vault`): an encrypted folder on the phone. Create it with a password
+  (at least 6 characters, one capital letter; **no password recovery**) and optionally
+  fingerprint unlock (Android Keystore; re-enable after fingerprints change). Files and folders
+  are stored as encrypted blobs (AES-256-GCM, PBKDF2-HMAC-SHA256 key); the encrypted index holds
+  the real names and a separate encrypted thumbnail cache sits in `.vault/thumbs`.
+  - In the vault, the floating folder button opens **Add to vault**: pick a storage (internal,
+    app files, removable volume, SMB or SFTP), browse, select files/folders and tap **Add to
+    vault** — they are copied in encrypted, originals stay. **New folder** and **New text file**
+    are in the ⋮ menu.
+  - The vault has its own **Vault trash** (restore, delete forever, empty) — separate from the
+    normal Trash. Search never enters the vault.
+  - Leaving the vault, switching tabs or backgrounding the app locks it; a locked vault asks
+    for the password/fingerprint first.
+- **Encrypted backup** (Settings → Security → **Backup & restore**): exports a password-protected
+  file via the SAF picker containing settings, servers and their passwords, SFTP keys, sync pairs,
+  bookmarks and SSH host-key pins (AES-256-GCM, PBKDF2 600 000 iterations). Restore merges by id;
+  the vault and Trash are not included.
 
 ### Sync (the point of the app)
 - A **pair** is one local folder ⇄ one folder on a server. The local folder can be inside the app's
@@ -89,6 +111,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 
 ### Settings
 - Appearance: System / Light / Dark theme; **Material You** wallpaper colours or eight accent colours.
+- Language: System / English / Ελληνικά / Español / Português / Português (BR).
+- Security: **Change vault password**, **Vault trash**, **Vault settings** (fingerprint unlock,
+  lock now), **Backup & restore**.
 - Sync: Wi-Fi-only sync, list of sync pairs (opens the pair screen).
 - Workspace tabs: rename the open tabs.
 - Files: show hidden files, move deleted local items to Trash.
@@ -98,7 +123,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   it already filled in.
 
 ## Known limits
-- Android 11+ (minSdk 30), arm64 only, English only.
+- Android 11+ (minSdk 30), arm64 only. UI languages: English, Greek, Spanish, Portuguese (pt + BR).
 - Remote storages have no Trash; "Replace existing" on a folder merges into it.
 - No FTP, no cloud providers, no root, no app lock — deliberate.
 
@@ -116,7 +141,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (82 tests, core + app).
+settled runs under JUnit with no device, network or Android runtime (97 tests, core + app).
 
 ## Build
 
