@@ -1731,3 +1731,39 @@ Three items were real or worth hardening; the rest were checked and found not to
   class init; `volume:` storage-id prefix and SQL fragments are NOT translatable (filters in both tools).
 - Known gaps: strings inside Kotlin templates ("$count found", "error: …", "stopped") stay English;
   "Language" (0363) was added by the agent with its own translations.
+
+## Vault + encrypted backup + SFTP key auth (unreleased) — design locked 2026-12-17
+User decisions (answered point by point), then the implementation choices.
+
+### Vault (one encrypted folder, `Internal storage/Vault`, self-contained)
+- On disk: flat scrambled blobs + hidden `.vault/` metadata (meta, encrypted index, encrypted thumbs).
+  Files AND subfolder names are scrambled/absent on disk — the tree lives only in the encrypted index.
+  Only the outer folder name "Vault" is visible. One password, optional fingerprint.
+- Password: ≥6 chars, ≥1 capital, symbols allowed, no max. No recovery. Creation screen warns that
+  new fingerprint enrolment invalidates the biometric wrapper (password still works).
+- KDF: PBKDF2-HMAC-SHA256, 600 000 iterations, 16-byte random salt (built-in, no new lib).
+  AES-256-GCM chunked files (1 MiB chunks); random per-file key wrapped by a random 32-byte vault key;
+  vault key wrapped by password-KEK and (optional) by an Android Keystore key requiring biometric auth.
+  Password change = re-wrap the vault key only. Wrong-attempt lockout: 10th failure → 10 min, persisted
+  in `.vault/meta` (plain), counted for password attempts.
+- Lock: leaving the vault, closing its tab, switching tab/app, app background/ON_STOP. Viewing a
+  file from inside the vault stays unlocked. No app-wide lock.
+- Files: move in = encrypt → verify → delete original (+ clear MediaStore entries/thumbnails);
+  move out = decrypt, then ask whether to delete the encrypted copy. Name conflict → ask.
+  Share = decrypt to temp → share → delete temp. Text edit allowed (re-encrypt on save).
+  Separate **encrypted vault Trash** (restorable entries in the index; blob stays encrypted; empty = delete blob).
+  Search never enters the vault (even unlocked). Sync sees ciphertext only; newer index wins.
+- Existing `Vault` at creation: metadata present → ask for its password and adopt it (reinstall case);
+  plain folder → rename (`Vault (old)`) and create the new one.
+
+### Encrypted backup (Settings → new "Security" section: Vault + Backup & restore)
+- Export/import via SAF picker. Separate password, same rule, no recovery. File = header + salt + nonce +
+  AES-256-GCM(PBKDF2(pw)) over versioned JSON. Payload: all Prefs, storages + SMB/SFTP passwords,
+  SFTP private keys, sync pairs, bookmarks, SSH host-key pins; Trash and sync_conflict rows excluded.
+  SSH host-key pins also moved into encrypted storage at rest. Import merges by id (backup wins on same id).
+- Backup format is ready for SFTP keys (they are in the same payload list).
+
+### SFTP key auth (ed25519)
+- Storage gets an auth mode (password | key). Key mode: generate ed25519 in-app (show/copy public key
+  line) or import an OpenSSH private key; private key stored in EncryptedSharedPreferences `secrets`
+  (`key_<storageId>`), used by sshj publickey auth; included in the encrypted backup.
