@@ -308,12 +308,19 @@ fun FileManagerApp(
             }
             composable("browse") {
                 val tab = tabs.active
+                // Read the current destination here (snapshot state) so a screen that is being
+                // navigated away from does not act on the vault lock it just triggered.
+                val here = nav.currentBackStackEntryAsState().value?.destination?.route
                 if (tab == null) {
                     // No tab left (last one was closed): back to Home.
                     LaunchedEffect(Unit) { leaveBrowser() }
                 } else if (tab.storageId == FsFactory.STORAGE_VAULT && !vaultUnlocked) {
                     // Vault tab restored after a restart, or locked on background: unlock first.
-                    LaunchedEffect(Unit) { nav.navigate("vault") { popUpTo("browse") { inclusive = true } } }
+                    // Only while this destination is the top: going Home locks the vault first,
+                    // and the leaving screen must not redirect to "vault" during the transition.
+                    if (here == "browse") {
+                        LaunchedEffect(Unit) { nav.navigate("vault") { popUpTo("browse") { inclusive = true } } }
+                    }
                 } else {
                     BrowserScreen(
                         storageId = tab.storageId,
