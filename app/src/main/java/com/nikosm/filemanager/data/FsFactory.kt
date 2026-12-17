@@ -96,6 +96,7 @@ object FsFactory {
     /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
         localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         return store.storage(storageId)?.let { FsSessions.get(store, it) }
     }
 

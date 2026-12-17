@@ -1,4 +1,5 @@
 package com.nikosm.filemanager.ui
+import androidx.compose.runtime.collectAsState
 import com.nikosm.filemanager.i18n.Tr
 
 import android.util.Base64
@@ -96,6 +97,7 @@ fun FileManagerApp(
             com.nikosm.filemanager.vault.VaultManager.lock()
         }
     }
+    val vaultUnlocked by com.nikosm.filemanager.vault.VaultManager.unlocked.collectAsState()
     val activeTabStorage = tabs.active?.storageId
     // Lock the vault as soon as the active tab is not the vault (tab switch, back to Home, close).
     LaunchedEffect(activeTabStorage, tabs.tabs.size) {
@@ -290,6 +292,9 @@ fun FileManagerApp(
                 if (tab == null) {
                     // No tab left (last one was closed): back to Home.
                     LaunchedEffect(Unit) { leaveBrowser() }
+                } else if (tab.storageId == FsFactory.STORAGE_VAULT && !vaultUnlocked) {
+                    // Vault tab restored after a restart, or locked on background: unlock first.
+                    LaunchedEffect(Unit) { nav.navigate("vault") { popUpTo("browse") { inclusive = true } } }
                 } else {
                     BrowserScreen(
                         storageId = tab.storageId,
