@@ -47,6 +47,7 @@ object FsFactory {
         LocalFs(context.getExternalFilesDir(null)!!.toPath())
 
     const val STORAGE_LOCAL = "local"
+    const val STORAGE_VAULT = "vault"
     const val STORAGE_APP_FILES = "appfiles"
 
     /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
@@ -86,6 +87,7 @@ object FsFactory {
      */
     fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
         localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         val storage = store.storage(storageId) ?: return null
         return open(context, storage, store.String(storage.id))
     }
