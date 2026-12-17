@@ -1767,3 +1767,35 @@ User decisions (answered point by point), then the implementation choices.
 - Storage gets an auth mode (password | key). Key mode: generate ed25519 in-app (show/copy public key
   line) or import an OpenSSH private key; private key stored in EncryptedSharedPreferences `secrets`
   (`key_<storageId>`), used by sshj publickey auth; included in the encrypted backup.
+
+## 2026-12-17 — vault settings/trash/thumbs + encrypted backup + SFTP key auth implemented (debug on Redmi)
+
+- **Vault settings** (`ui/VaultSettingsScreen.kt`, route `vaultSettings` from Settings → Security →
+  "Vault settings"): change password (old/new/repeat, Kdf rule, WrongPasswordException → message),
+  fingerprint on/off via `VaultBiometric.enroll` / `withoutBiometric` + `reset()`, vault trash (top-level
+  trashed entries; Restore / Delete forever / Empty trash; `VaultManager.deleteForever` removes the
+  subtree, blobs and thumbs), Lock vault now. Leaving any vault-context route (browse/image/text/pdf/
+  play/archive/vault*) locks the vault (route observer in FileManagerApp).
+- **Encrypted backup** (`backup/BackupManager.kt`, `ui/BackupScreen.kt`, Settings → Security → "Backup &
+  restore"): SAF CreateDocument/OpenDocument. Format `FMBKUP01` | ver 1 | u32 iters (600 000) | 16 B salt |
+  12 B nonce | AES-256-GCM(PBKDF2-SHA256(pw)); AAD = "filemanager-backup:" + header. JSON payload: prefs
+  (settings SharedPreferences), storages + passwords, `secrets` (EncryptedSharedPreferences: pw_*, key_*),
+  sync pairs, bookmarks, SSH host pins. Import merges by id only (no deletes), re-inits Prefs and
+  reschedules autoSync pairs. Trash/conflicts are excluded. New `AppStore` helpers: `secretsSnapshot`,
+  `putSecret`, `saveBookmark` (keeps id).
+- **SFTP ed25519 key auth** (`core/sftp/SftpKey.kt`): generate unencrypted `openssh-key-v1` ed25519 keys
+  with bundled BouncyCastle; parse/validate imported keys (seed→public derived check; encrypted keys
+  rejected). `SftpFs(target, password, hostKeys, keyPem?)`: keyPem → temp file → `loadKeys` →
+  `authPublickey`, else `authPassword`. `AppStore.sftpKey/setSftpKey` store `key_<id>` in `secrets`
+  (deleteStorage removes it); `FsFactory.open(..., keyPem = null)` falls back to the stored key.
+  AddStorageScreen: SFTP auth chips Password | Private key, monospace key field, Generate new key,
+  selectable public line + Copy public key. Tests: `SftpKeyTest` (5) → 97 total.
+  Trap: BC PKCS#8 v1 is 83 B with the public key appended — the seed is right after `04 22 04 20`,
+  not the last 32 bytes.
+- **Vault thumbnails** (`ui/Thumbs.kt`): cached as `.vault/thumbs/<sha256(storage|path|size|mtime)>.enc`
+  = 12 B nonce + AES-GCM(JPEG q80) with the vault key; memory LRU stashed in `Thumbs.clearMemory()` on
+  `VaultManager.lock()`. Locked vault → no thumbnails.
+- **i18n**: 62 new strings ids 0364–0425 appended to `docs/i18n/strings-en.txt`; the other language
+  files got blank ids for the user to translate. `apply_tr.py` wrapped biometric messages etc.
+  Gotcha: `extract_strings.py` overwrites/renumbers and must skip the generated `Tr.kt` — merge new
+  texts at max id+1 instead; `apply_tr.py` double-wraps `Tr.t(if …)` and wraps language names, fix by hand.
