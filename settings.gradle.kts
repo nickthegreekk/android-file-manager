@@ -25,4 +25,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AndroidFileManager"
-include(":app", ":core:fs", ":core:smb", ":core:sync", ":core:sftp")
+include(":app", ":core:fs", ":core:smb", ":core:sync", ":core:sftp", ":core:vault")
