@@ -1814,3 +1814,6 @@ User decisions (answered point by point), then the implementation choices.
   signed (CN=File Manager, O=nikosm, C=GR; cert SHA-256 0a075e829f557f3be2897052d3c99a92d5bdc70ec8fac0e73a74f80ca3c975f6),
   md5 753692abd38808f6193704d807b7ed5d, sha256 a80e70b27a68cb9e581b39568666a8f270666077891f261d96ff2a87461d6fde.
   Built locally, NOT pushed and NOT published (user: "build don't publish").
+- Rebuilt after fix 1207329 (vault Main-chip bounce): same versionCode 27 / 1.0.25, new checksum
+  md5 9c735fd2663defdd22ca3f00952bda30, sha256 2ec4be31aa267dca59902a259f02ec31e4748496ae844d24e976ad2dafc0adfe
+  (11,246,656 B; supersedes the earlier 1.0.25 file).
