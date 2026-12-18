@@ -1873,3 +1873,8 @@ User decisions (answered point by point), then the implementation choices.
   PT_BR 430 pairs). Rebuilt debug (installed on Redmi) + release: Releases/FileManager-1.0.25-release.apk
   11,295,808 B (code 27), md5 4646edfad07a43e648d70450015a1378,
   sha256 f9e48725c882174c9568b9e5d27311071976576d217586e223b14d32b822fa16. Not published/pushed.
+- 2026-12-18 PUBLISHED v1.0.25: README vault section updated (commit 0d353bb), tag v1.0.25 (annotated, tagger Nikos),
+  main 0d353bb pushed via Desktop script; GitHub release "v1.0.25 — Android File Manager" (id 487540880,
+  https://github.com/nickthegreekk/android-file-manager/releases/tag/v1.0.25) with asset
+  FileManager-1.0.25-release.apk 11,295,808 B (md5 4646edfad07a43e648d70450015a1378,
+  sha256 f9e48725c882174c9568b9e5d27311071976576d217586e223b14d32b822fa16), uploaded via GitHub API.
