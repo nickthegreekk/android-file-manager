@@ -86,6 +86,27 @@ object MediaIndex {
      * date for videos, and finally a date encoded in the file name (screenshots, messengers,
      * camera exports). Null when nothing reliable exists.
      */
+    internal data class CaptureKey(val data: String, val size: Long, val modifiedSeconds: Long)
+
+    /** File-derived capture dates already resolved, keyed by path+size+mtime (0 = none found). */
+    internal val captureCache = LruMap<CaptureKey, Long>(4096)
+
+    /**
+     * [captureDate] behind a process-wide LRU: the EXIF / video-metadata / name lookup only runs
+     * once per file version, so reopening Photos/Videos re-reads nothing.
+     */
+    private fun cachedCaptureDate(kind: MediaKind, data: String?, name: String, size: Long, modifiedSeconds: Long): Long? {
+        if (kind == MediaKind.AUDIO) return null
+        if (data == null) return MediaDates.fromName(name)
+        val key = CaptureKey(data, size, modifiedSeconds)
+        synchronized(captureCache) {
+            captureCache[key]?.let { return if (it > 0L) it else null }
+            val found = captureDate(kind, data, name) ?: 0L
+            captureCache[key] = found
+            return if (found > 0L) found else null
+        }
+    }
+
     private fun captureDate(kind: MediaKind, data: String?, name: String): Long? {
         if (kind == MediaKind.IMAGE && data != null) exifDate(data)?.let { return it }
         if (kind == MediaKind.VIDEO && data != null) videoDate(data)?.let { return it }
@@ -128,18 +149,17 @@ object MediaIndex {
         context.contentResolver.query(uriFor(kind), columns.toTypedArray(), selectionFor(kind), null, sort)?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(0) ?: continue
+                val size = c.getLong(1)
+                val modifiedSeconds = c.getLong(2)
                 val data = c.getString(3)
                 val located = locate(context, data) ?: continue
-                val modifiedMillis = c.getLong(2) * 1000L
+                val modifiedMillis = modifiedSeconds * 1000L
                 val taken = c.getLong(5)
-                val dated = when {
-                    taken > 0L -> taken
-                    kind != MediaKind.AUDIO -> captureDate(kind, data, name) ?: modifiedMillis
-                    else -> modifiedMillis
-                }
+                val dated = if (taken > 0L) taken
+                    else cachedCaptureDate(kind, data, name, size, modifiedSeconds) ?: modifiedMillis
                 out += MediaItem(
                     name = name,
-                    size = c.getLong(1),
+                    size = size,
                     dateMillis = dated,
                     bucket = c.getString(4),
                     durationMillis = if (kind != MediaKind.IMAGE) c.getLong(6) else null,

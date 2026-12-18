@@ -26,7 +26,7 @@ object PhotoExif {
             // not fatal: keep going for the EXIF part
         }
         val exif = try {
-            fs.openRead(path).use { ExifInterface(it) }
+            ExifHead.read(fs, path)
         } catch (e: Exception) {
             null
         }

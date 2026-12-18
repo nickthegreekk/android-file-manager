@@ -13,11 +13,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.ExifHead
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -38,6 +41,7 @@ import java.security.MessageDigest
 object Thumbs {
     private const val MAX = 256
     private val memory = LruCache<String, ImageBitmap>(128)
+    private val gate = Semaphore(4)
 
     fun cacheDir(context: Context): File = File(context.applicationContext.filesDir, "thumbs").apply { mkdirs() }
 
@@ -59,32 +63,43 @@ object Thumbs {
         if (isVault && !com.nikosm.filemanager.vault.VaultManager.isUnlocked()) return null
         if (!isImage(name) && !isVideo(name)) return null
         val app = context.applicationContext
-        prune(app)
         val file = if (isVault) vaultFile(app, path, size, mtimeMillis) else cacheFile(app, storageId, path, size, mtimeMillis)
         memory.get(file.absolutePath)?.let { return it }
         return withContext(Dispatchers.IO) {
-            if (file.exists()) {
-                val cached = if (isVault) decodeVault(file) else runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-                if (cached != null) {
-                    val image = cached.asImageBitmap()
-                    memory.put(file.absolutePath, image)
-                    return@withContext image
+            prune(app)
+            decodeCached(file, isVault)?.let { return@withContext it }
+            // Only a few thumbnails are generated at once: scrolling a big SMB/SFTP folder queues
+            // the rest instead of opening dozens of parallel reads on the same server.
+            gate.withPermit {
+                // Another load may have produced this file while this one waited for a slot.
+                decodeCached(file, isVault)?.let { return@withPermit it }
+                val fs = FsFactory.resolve(app, AppStore(app), storageId) ?: return@withPermit null
+                val bitmap = try {
+                    if (isImage(name)) imageThumb(fs, path, size) else videoThumb(fs, path, size)
+                } catch (e: Exception) {
+                    null
+                } ?: return@withPermit null
+                runCatching {
+                    if (isVault) saveVault(file, bitmap) else file.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
                 }
-                file.delete()
+                val image = bitmap.asImageBitmap()
+                memory.put(file.absolutePath, image)
+                image
             }
-            val fs = FsFactory.resolve(app, AppStore(app), storageId) ?: return@withContext null
-            val bitmap = try {
-                if (isImage(name)) imageThumb(fs, path, size) else videoThumb(fs, path, size)
-            } catch (e: Exception) {
-                null
-            } ?: return@withContext null
-            runCatching {
-                if (isVault) saveVault(file, bitmap) else file.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
-            }
-            val image = bitmap.asImageBitmap()
-            memory.put(file.absolutePath, image)
-            image
         }
+    }
+
+    /** The disk-cached thumbnail of [file], or null (a broken cache file is deleted). */
+    private fun decodeCached(file: File, isVault: Boolean): ImageBitmap? {
+        if (!file.exists()) return null
+        val cached = if (isVault) decodeVault(file) else runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+        if (cached == null) {
+            file.delete()
+            return null
+        }
+        val image = cached.asImageBitmap()
+        memory.put(file.absolutePath, image)
+        return image
     }
 
     private val rnd = java.security.SecureRandom()
@@ -133,10 +148,10 @@ object Thumbs {
         while (bounds.outWidth / (sample * 2) >= MAX && bounds.outHeight / (sample * 2) >= MAX) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         val decoded = fs.openRead(path).use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        // EXIF sits in the header: read a small head instead of streaming the whole photo again.
         val orientation = try {
-            fs.openRead(path).use {
-                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            }
+            ExifHead.read(fs, path, size)?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                ?: ExifInterface.ORIENTATION_NORMAL
         } catch (e: Exception) {
             ExifInterface.ORIENTATION_NORMAL
         }

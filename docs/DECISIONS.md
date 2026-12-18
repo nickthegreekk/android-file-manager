@@ -2090,3 +2090,21 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   Share/Copy/Cut/Delete only (View/More gone); empty folder empty-test → centred "This folder is
   empty"; 7-byte broken.zip → "Empty archive" (EmptyState; invalid tiny zip reads as empty);
   Search screen → "Search all storages" + hint EmptyState. Test files removed. 109 tests green.
+
+## Unreleased (debug b118) — performance polish: capture-date cache, header-only EXIF, bounded thumbnails
+- New data/LruMap.kt: internal LruMap<K,V>(max) (access-order LinkedHashMap, evicts eldest);
+  LruMapTest (1 test).
+- MediaIndex: capture dates read out of files (EXIF / video metadata / name) cached in
+  captureCache = LruMap<CaptureKey(data, size, modifiedSeconds), Long>(4096) (0 = none found),
+  synchronized; cachedCaptureDate() returns the cached value or computes+stores it. list() uses
+  the cached path for DATE_TAKEN-less items, so reopening Photos/Videos reads no file metadata
+  again; a replaced/edited file (new size/mtime) misses the key and is read fresh.
+- New data/ExifHead.kt: suspend ExifHead.read(fs, path, size) reads at most 256 KB from the stream
+  and parses ExifInterface(ByteArrayInputStream) — ExifInterface(InputStream) used to pull the
+  whole photo (expensive over SMB/SFTP). Used by Thumbs.imageThumb's large-image orientation pass
+  (was a third full stream pass) and by PhotoExif.read (picture info).
+- Thumbs.kt: Semaphore(4) gate around thumbnail generation (cache-miss path) + re-check of the
+  disk cache after acquiring the permit; prune() moved inside withContext(Dispatchers.IO) (it
+  walked the cache directory on the caller's thread = main once per 60 s); decodeCached() helper.
+- Verified Redmi b118: Photos first and second open list identical dates; Picture info on PNG
+  (Dimensions) and a Camera JPEG (Date taken, Camera, Exposure via ExifHead). 110 tests green.
