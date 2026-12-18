@@ -210,7 +210,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                 }
             }
             if (backups.isNotEmpty()) {
-                item { AppsLabel("Backups · ${backups.size}") }
+                item { SectionTitle("Backups · ${backups.size}") }
                 items(backups, key = { it.absolutePath }) { f ->
                     BackupRow(f, onInstall = { onInstall(FsPath.of("/Download/AppBackups/" + f.name)) })
                 }
@@ -231,7 +231,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     )
                 }
             }
-            item { AppsLabel("Installed apps · ${shown.size}") }
+            item { SectionTitle("Installed apps · ${shown.size}") }
             when {
                 apps == null -> item {
                     Row(
@@ -258,15 +258,6 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     }
 }
 
-@Composable
-private fun AppsLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
-}
 
 @Composable
 private fun AppRow(

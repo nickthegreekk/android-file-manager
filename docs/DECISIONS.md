@@ -1957,3 +1957,32 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   20 Ιαν 2024 12:33. Videos after the 1970 fix: Velkira-OMFG rows show dates again; scroll found
   2024-09-04-145502939.mp4 → 4 Σεπ 2024, 00:00 (name), bottom of list. Daily driver now runs this
   unreleased build (same version string 1.0.25).
+
+## Unreleased (debug b114) — polish: unified Settings, Language/Theme dropdowns, collapsible Home sections
+- User: "settings are a bit here and there; security differs visually from the rest; language could
+  be a drop down list; main screen could benefit from collapsing menus (storages with 5 network
+  locations, sync pairs, bookmarks) with a down arrow; generally not the same look everywhere."
+- New ui/SectionUi.kt: shared `SectionTitle(text)` (labelLarge primary, padding start 20 / end 16 /
+  top 20 / bottom 6) used by Home, Settings and Apps (replaces Home SectionLabel, Settings
+  SettingsHeader, Apps AppsLabel).
+- SettingsScreen rewritten around three helpers: `SettingsCard { }` (Card, horizontal 16 / vertical
+  4 margins — the same card look as Home cards), `SettingsRow` (titleMedium + optional bodySmall
+  desc + trailing control; clickable when onClick), `SettingsDivider` (inset 16), `SettingsNote`
+  (bodySmall note row). Section order: Appearance (Language dropdown, Theme dropdown, Wallpaper
+  colours switch, Accent colour swatches when Material You is off), Files (2 switches), Sync
+  (Wi-Fi switch), Sync pairs (nav rows with chevron / empty note), Workspace tabs (hint note, tab
+  rows with edit button), Security (Change vault password, Vault settings, Vault trash, Backup &
+  restore — now plain SettingsNavRow rows in the same card style, no more separate cards).
+  Language and Theme are `SettingsDropdownRow`: value + ExpandMore/Less on the right, DropdownMenu
+  with "  ✓" on the current choice; Language still calls Prefs.setLanguage + activity recreate.
+- HomeScreen: Bookmarks / Storages / Sync pairs sections are collapsible via `CollapsibleHeader`
+  (clickable row: title, count when > 0, ExpandMore/Less chevron; disabled when empty), state
+  `bookmarksOpen/storagesOpen/pairsOpen` rememberSaveable default false. Empty sections keep their
+  Hint + Add button; non-empty ones show items and Add button only when expanded. "On this device"
+  unchanged.
+- Verified Redmi b114: Home collapsed shows Bookmarks 1 / Storages 2 / Sync pairs 2 with chevrons;
+  tapping headers expands (zipsftp + Add storage; pairsync, sftpsync + New sync pair; Download
+  bookmark) and tapping again collapses. Settings: sections as card groups, Language dropdown
+  lists System ✓/English/Ελληνικά/Español/Português/Português (BR) and Back closes it staying on
+  Settings; Theme dropdown Dark applied then System restored; Vault settings row opens the inline
+  unlock screen and Back returns to Settings.

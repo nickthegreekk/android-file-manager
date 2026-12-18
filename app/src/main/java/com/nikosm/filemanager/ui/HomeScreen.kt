@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
@@ -66,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,6 +152,9 @@ fun HomeScreen(
     val clip = FileClipboard.items
     var aboutOpen by remember { mutableStateOf(false) }
     var homeMenu by remember { mutableStateOf<HomeMenu?>(null) }
+    var bookmarksOpen by rememberSaveable { mutableStateOf(false) }
+    var storagesOpen by rememberSaveable { mutableStateOf(false) }
+    var pairsOpen by rememberSaveable { mutableStateOf(false) }
 
     // A paste started from a Home card reports its outcome here.
     LaunchedEffect(copyState) {
@@ -221,7 +227,7 @@ fun HomeScreen(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item { SectionLabel(Tr.t("On this device")) }
+            item { SectionTitle(Tr.t("On this device")) }
             item {
                 StorageUsageCard(
                     used = usage.first,
@@ -325,10 +331,11 @@ fun HomeScreen(
                 }
             }
 
-            item { SectionLabel(Tr.t("Bookmarks")) }
+            item { CollapsibleHeader(Tr.t("Bookmarks"), bookmarks.size, bookmarksOpen) { bookmarksOpen = !bookmarksOpen } }
             if (bookmarks.isEmpty()) {
                 item { Hint(Tr.t("No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.")) }
             }
+            if (bookmarksOpen) {
             items(bookmarks, key = { it.id }) { bookmark ->
                 val location = when (bookmark.storageId) {
                     LOCAL_STORAGE_ID -> Tr.t("Internal storage")
@@ -365,11 +372,13 @@ fun HomeScreen(
                     }
                 }
             }
+            }
 
-            item { SectionLabel(Tr.t("Storages")) }
+            item { CollapsibleHeader(Tr.t("Storages"), storages.size, storagesOpen) { storagesOpen = !storagesOpen } }
             if (storages.isEmpty()) {
                 item { Hint(Tr.t("No SMB or SFTP storage yet. Add one to browse and sync a server.")) }
             }
+            if (storagesOpen) {
             items(storages, key = { it.id }) { storage ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -396,6 +405,8 @@ fun HomeScreen(
                     }
                 }
             }
+            }
+            if (storages.isEmpty() || storagesOpen) {
             item {
                 TextButton(onClick = onAddStorage, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Icon(Icons.Filled.Add, null)
@@ -403,11 +414,13 @@ fun HomeScreen(
                     Text(Tr.t("Add storage"))
                 }
             }
+            }
 
-            item { SectionLabel(Tr.t("Sync pairs")) }
+            item { CollapsibleHeader(Tr.t("Sync pairs"), pairs.size, pairsOpen) { pairsOpen = !pairsOpen } }
             if (pairs.isEmpty()) {
                 item { Hint(Tr.t("No sync pair yet. A pair keeps one local folder and one server folder in agreement.")) }
             }
+            if (pairsOpen) {
             items(pairs, key = { it.id }) { pair ->
                 val storageName = storages.firstOrNull { it.id == pair.storageId }?.name ?: "?"
                 Card(
@@ -435,6 +448,8 @@ fun HomeScreen(
                     }
                 }
             }
+            }
+            if (pairs.isEmpty() || pairsOpen) {
             item {
                 TextButton(
                     onClick = onAddPair,
@@ -445,6 +460,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(if (storages.isEmpty()) Tr.t("Add a storage first") else Tr.t("New sync pair"))
                 }
+            }
             }
         }
     }
@@ -664,14 +680,33 @@ fun SyncMode.label(): String = when (this) {
     SyncMode.TWO_WAY -> "two-way"
 }
 
+/** A Home section title that folds its list: tap to expand/collapse, item count shown while closed. */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
-    )
+private fun CollapsibleHeader(title: String, count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = count > 0, onClick = onToggle)
+            .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        if (count > 0) {
+            Text(
+                "$count",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(
+                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
