@@ -346,9 +346,12 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     },
                     actions = {
                         SubtitleAction(textTracks, controller)
-                        IconButton(onClick = {
-                            scope.launch { launchShare(context, storageId, listOf(path)) }
-                        }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
+                        MoreMenu { close ->
+                            ActionMenuItem(Tr.t("Share"), Icons.Filled.Share) {
+                                close()
+                                scope.launch { launchShare(context, storageId, listOf(path)) }
+                            }
+                        }
                     },
                 )
             }

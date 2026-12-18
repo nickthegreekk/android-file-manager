@@ -173,13 +173,16 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) } },
                 actions = {
-                    IconButton(onClick = {
-                        scope.launch {
-                            launchPrint(context, storageId, path).onFailure { e ->
-                                Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                    MoreMenu { close ->
+                        ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
+                            close()
+                            scope.launch {
+                                launchPrint(context, storageId, path).onFailure { e ->
+                                    Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
-                    }) { Icon(Icons.Filled.Print, Tr.t("Print")) }
+                    }
                 },
             )
         },

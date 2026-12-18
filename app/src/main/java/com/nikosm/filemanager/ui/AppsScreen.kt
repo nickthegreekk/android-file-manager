@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -159,21 +160,20 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 actions = {
-                    IconButton(onClick = { sortBySize = !sortBySize }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = if (sortBySize) Tr.t("Sorted by size") else Tr.t("Sorted by name"),
-                            tint = if (sortBySize) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { includeSystem = !includeSystem }) {
-                        Icon(
-                            Icons.Filled.Apps,
-                            contentDescription = if (includeSystem) Tr.t("Hide system apps") else Tr.t("Show system apps"),
-                            tint = if (includeSystem) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    MoreMenu { close ->
+                        MenuHeading(Tr.t("Sort"))
+                        CheckMenuItem(Tr.t("Sorted by name"), !sortBySize) {
+                            sortBySize = false
+                            close()
+                        }
+                        CheckMenuItem(Tr.t("Sorted by size"), sortBySize) {
+                            sortBySize = true
+                            close()
+                        }
+                        HorizontalDivider()
+                        ToggleMenuItem(Tr.t("Show system apps"), includeSystem) {
+                            includeSystem = !includeSystem
+                        }
                     }
                 },
             )

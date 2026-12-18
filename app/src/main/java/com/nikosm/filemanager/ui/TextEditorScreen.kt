@@ -159,15 +159,18 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        scope.launch {
-                            launchPrintText(context, path.name) { text }.onFailure { e ->
-                                snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
-                            }
-                        }
-                    }) { Icon(Icons.Filled.Print, Tr.t("Print")) }
                     TextButton(onClick = { save() }, enabled = dirty && !saving) {
                         Text(if (saving) Tr.t("Saving…") else Tr.t("Save"))
+                    }
+                    MoreMenu { close ->
+                        ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
+                            close()
+                            scope.launch {
+                                launchPrintText(context, path.name) { text }.onFailure { e ->
+                                    snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                }
+                            }
+                        }
                     }
                 },
             )

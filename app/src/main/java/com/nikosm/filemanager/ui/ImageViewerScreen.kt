@@ -162,7 +162,6 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    var moreOpen by remember { mutableStateOf(false) }
     var slideshow by remember { mutableStateOf(false) }
     val current = ordered.getOrNull(pagerState.currentPage) ?: startRef
 
@@ -193,51 +192,32 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                 actions = {
                     // (i) picture info, then a menu with Share / Print / Delete.
                     IconButton(onClick = { showInfo = true }) { Icon(Icons.Filled.Info, Tr.t("Info")) }
-                    Box {
-                        IconButton(onClick = { moreOpen = true }) { Icon(Icons.Filled.MoreVert, Tr.t("Menu")) }
-                        DropdownMenu(moreOpen, onDismissRequest = { moreOpen = false }) {
-                            if (ordered.size > 1 || slideshow) {
-                                DropdownMenuItem(
-                                    text = { Text(if (slideshow) Tr.t("Stop slideshow") else Tr.t("Slideshow")) },
-                                    leadingIcon = { Icon(Icons.Filled.Slideshow, null) },
-                                    onClick = {
-                                        moreOpen = false
-                                        slideshow = !slideshow
-                                    },
-                                )
+                    MoreMenu { close ->
+                        if (ordered.size > 1 || slideshow) {
+                            ActionMenuItem(if (slideshow) Tr.t("Stop slideshow") else Tr.t("Slideshow"), Icons.Filled.Slideshow) {
+                                close()
+                                slideshow = !slideshow
                             }
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("Share")) },
-                                leadingIcon = { Icon(Icons.Filled.Share, null) },
-                                onClick = {
-                                    moreOpen = false
-                                    scope.launch {
-                                        launchShare(context, current.storageId, listOf(current.path)).onFailure { e ->
-                                            Toast.makeText(context, "Share failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("Print")) },
-                                leadingIcon = { Icon(Icons.Filled.Print, null) },
-                                onClick = {
-                                    moreOpen = false
-                                    scope.launch {
-                                        launchPrint(context, current.storageId, current.path).onFailure { e ->
-                                            Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("Delete")) },
-                                leadingIcon = { Icon(Icons.Filled.Delete, null) },
-                                onClick = {
-                                    moreOpen = false
-                                    confirmDelete = true
-                                },
-                            )
+                        }
+                        ActionMenuItem(Tr.t("Share"), Icons.Filled.Share) {
+                            close()
+                            scope.launch {
+                                launchShare(context, current.storageId, listOf(current.path)).onFailure { e ->
+                                    Toast.makeText(context, "Share failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                        ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
+                            close()
+                            scope.launch {
+                                launchPrint(context, current.storageId, current.path).onFailure { e ->
+                                    Toast.makeText(context, "Print failed: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                        ActionMenuItem(Tr.t("Delete"), Icons.Filled.Delete) {
+                            close()
+                            confirmDelete = true
                         }
                     }
                 },

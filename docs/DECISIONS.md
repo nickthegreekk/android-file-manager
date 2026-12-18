@@ -2023,3 +2023,37 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   card → Other list 4.2 MB, 138.1 KB, 12 KB…; tapping a file row opened Movies folder in browser;
   back stack browser root → category list → Storage analysis. Large files section "4.6 GB ·
   Files larger than 10 MB". (Vault blobs show under Other — they do consume shared storage.)
+
+## Unreleased (debug b116) — menu consistency: one ⋮ overflow menu everywhere
+- User: "next is menu consistency, pick the one inside the ⋮ and bring it everywhere."
+- New ui/MoreMenu.kt: `MoreMenu { close -> ... }` = the single overflow pattern (⋮ MoreVert button,
+  contentDescription Tr.t("More"), DropdownMenu anchored to it, content gets a close lambda) plus
+  building blocks `MenuHeading(text)` (labelMedium primary heading inside the menu),
+  `CheckMenuItem(text, checked, icon?, onClick)` (✓ suffix on the current choice),
+  `ToggleMenuItem(text, checked, icon?, onClick)` (check icon "On" at the trailing side when on),
+  `ActionMenuItem(text, icon?, onClick)`.
+- Screens changed to put options/secondary actions into the ⋮:
+  - MediaScreen (Photos/Videos/Music): the three icon buttons (Sort, Album, View) became the
+    browser's arrangement: ViewModeButton + MoreMenu. The menu has heading "Sort" + the 4 sort
+    options with ✓, divider, heading "Album" + "All albums" ✓ + every album ✓.
+  - AppsScreen: the two tinted toggle icons (sort by size, show system apps) became one MoreMenu:
+    heading "Sort", "Sorted by name" ✓ / "Sorted by size" ✓ (check mark on current), divider,
+    toggle "Show system apps" with trailing check.
+  - TrashScreen: Empty trash icon → ⋮ item "Empty trash" (DeleteSweep icon).
+  - PairScreen: Edit icon → ⋮ item "Edit sync pair".
+  - PdfViewerScreen: Print icon → ⋮ item "Print".
+  - TextEditorScreen: order now Save (text button) then ⋮ with "Print".
+  - PlayerScreen (audio top bar): Subtitles menu button stays + Share moved into ⋮.
+  - ImageViewerScreen: existing ⋮ (Slideshow/Share/Print/Delete) rebuilt on MoreMenu (desc
+    "Menu" → "More"), (i) Info button stays to its left.
+  - BrowserScreen and HomeScreen overflows rebuilt on MoreMenu; browser menu gains the "Sort"
+    heading above its sort options (incl. ↑/↓ direction arrows). Other primary actions unchanged
+    (Browser: Paste/Search/View/Refresh then ⋮; Home: Search/Trash then ⋮; Archive "Extract here",
+    Search "Stop" text buttons; selection-mode icons unchanged).
+- Verified Redmi b116: Home Search/Trash/More, ⋮ = Settings/About; Photos top bar View + More, ⋮ =
+  Sort heading (Newest first ✓, Oldest first, Largest first, Name A–Z), Album heading (All albums
+  ✓, Camera, … Screenshots) — picking Oldest first re-sorted and Newest first restored it; Apps
+  top bar only ⋮ (Sorted by name ✓, Sorted by size → TikTok 541 MB first, Show system apps toggle
+  60 ↔ 276 apps); Browser Search/View/Refresh/More, ⋮ = Sort heading, Name ↑, Size, Date, Type,
+  Show hidden files, Remove bookmark, Move deleted items to Trash; Editor = Save + ⋮(Print);
+  Trash = ⋮(Empty trash); Viewer = Info + ⋮(Slideshow, Share, Print, Delete). 109 tests green.

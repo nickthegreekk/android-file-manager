@@ -576,21 +576,15 @@ fun BrowserScreen(
                         }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
                         ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
                         IconButton({ reload++ }) { Icon(Icons.Filled.Refresh, Tr.t("Refresh")) }
-                        var menu by remember { mutableStateOf(false) }
-                        Box {
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, Tr.t("More")) }
-                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        MoreMenu { close ->
                             if (storageId == FsFactory.STORAGE_VAULT && onVaultTrash != null) {
-                                DropdownMenuItem(
-                                    text = { Text(Tr.t("Vault trash")) },
-                                    leadingIcon = { Icon(Icons.Filled.Delete, null) },
-                                    onClick = {
-                                        menu = false
-                                        onVaultTrash()
-                                    },
-                                )
+                                ActionMenuItem(Tr.t("Vault trash"), Icons.Filled.Delete) {
+                                    close()
+                                    onVaultTrash()
+                                }
                                 HorizontalDivider()
                             }
+                            MenuHeading(Tr.t("Sort"))
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.label + if (option == sort) (if (ascending) "  ↑" else "  ↓") else "") },
@@ -599,40 +593,32 @@ fun BrowserScreen(
                                             sort = option
                                             ascending = true
                                         }
-                                        menu = false
+                                        close()
                                     },
                                 )
                             }
                             HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("Show hidden files")) },
-                                trailingIcon = { if (showHidden) Icon(Icons.Filled.Check, Tr.t("On")) },
-                                onClick = { Prefs.setShowHidden(context, !showHidden) },
-                            )
+                            ToggleMenuItem(Tr.t("Show hidden files"), showHidden) {
+                                Prefs.setShowHidden(context, !showHidden)
+                            }
                             HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(if (bookmarkHere != null) Tr.t("Remove bookmark") else Tr.t("Bookmark this folder")) },
-                                onClick = {
-                                    menu = false
-                                    val had = bookmarkHere
-                                    if (had != null) {
-                                        store.deleteBookmark(had.id)
-                                    } else {
-                                        store.addBookmark(if (path.isRoot) rootLabel else path.name, storageId, path)
-                                    }
-                                    bookmarksTick++
-                                    scope.launch {
-                                        snack.showSnackbar(if (had != null) Tr.t("Bookmark removed") else Tr.t("Bookmarked this folder"))
-                                    }
-                                },
-                            )
+                            ActionMenuItem(if (bookmarkHere != null) Tr.t("Remove bookmark") else Tr.t("Bookmark this folder")) {
+                                close()
+                                val had = bookmarkHere
+                                if (had != null) {
+                                    store.deleteBookmark(had.id)
+                                } else {
+                                    store.addBookmark(if (path.isRoot) rootLabel else path.name, storageId, path)
+                                }
+                                bookmarksTick++
+                                scope.launch {
+                                    snack.showSnackbar(if (had != null) Tr.t("Bookmark removed") else Tr.t("Bookmarked this folder"))
+                                }
+                            }
                             HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("Move deleted items to Trash")) },
-                                trailingIcon = { if (useTrash) Icon(Icons.Filled.Check, Tr.t("On")) },
-                                onClick = { Prefs.setUseTrash(context, !useTrash) },
-                            )
-                        }
+                            ToggleMenuItem(Tr.t("Move deleted items to Trash"), useTrash) {
+                                Prefs.setUseTrash(context, !useTrash)
+                            }
                         }
                     }
                 },

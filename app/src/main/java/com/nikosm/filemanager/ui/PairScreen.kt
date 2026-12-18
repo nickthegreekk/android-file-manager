@@ -189,7 +189,12 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                 },
                 actions = {
                     if (pair != null) {
-                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, Tr.t("Edit sync pair")) }
+                        MoreMenu { close ->
+                            ActionMenuItem(Tr.t("Edit sync pair"), Icons.Filled.Edit) {
+                                close()
+                                onEdit()
+                            }
+                        }
                     }
                 },
             )

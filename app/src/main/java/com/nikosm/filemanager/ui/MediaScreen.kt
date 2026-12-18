@@ -340,40 +340,28 @@ fun MediaScreen(
                         IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
                         IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
                     } else if (current != null) {
-                        var sortMenu by remember { mutableStateOf(false) }
-                        IconButton({ sortMenu = true }) { Icon(Icons.Filled.Sort, Tr.t("Sort")) }
-                        DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                            MediaSort.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label + if (option == sortBy) "  ✓" else "") },
-                                    onClick = {
-                                        sortBy = option
-                                        sortMenu = false
-                                    },
-                                )
-                            }
-                        }
-                        var albumMenu by remember { mutableStateOf(false) }
-                        IconButton({ albumMenu = true }) { Icon(Icons.Filled.FilterList, Tr.t("Album")) }
-                        DropdownMenu(albumMenu, onDismissRequest = { albumMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("All albums") + if (album == null) "  ✓" else "") },
-                                onClick = {
-                                    album = null
-                                    albumMenu = false
-                                },
-                            )
-                            albums.forEach { b ->
-                                DropdownMenuItem(
-                                    text = { Text(b + if (b == album) "  ✓" else "") },
-                                    onClick = {
-                                        album = b
-                                        albumMenu = false
-                                    },
-                                )
-                            }
-                        }
                         ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
+                        MoreMenu { close ->
+                            MenuHeading(Tr.t("Sort"))
+                            MediaSort.entries.forEach { option ->
+                                CheckMenuItem(option.label, option == sortBy) {
+                                    sortBy = option
+                                    close()
+                                }
+                            }
+                            HorizontalDivider()
+                            MenuHeading(Tr.t("Album"))
+                            CheckMenuItem(Tr.t("All albums"), album == null) {
+                                album = null
+                                close()
+                            }
+                            albums.forEach { b ->
+                                CheckMenuItem(b, b == album) {
+                                    album = b
+                                    close()
+                                }
+                            }
+                        }
                     }
                 },
             )

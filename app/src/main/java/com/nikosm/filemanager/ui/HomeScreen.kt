@@ -199,24 +199,14 @@ fun HomeScreen(
                     actions = {
                         IconButton({ onOpenSearch() }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
                         IconButton({ onOpenTrash() }) { Icon(Icons.Filled.DeleteSweep, Tr.t("Trash")) }
-                        var mainMenu by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton({ mainMenu = true }) { Icon(Icons.Filled.MoreVert, Tr.t("Menu")) }
-                            DropdownMenu(mainMenu, onDismissRequest = { mainMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(Tr.t("Settings")) },
-                                    onClick = {
-                                        mainMenu = false
-                                        onOpenSettings()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(Tr.t("About")) },
-                                    onClick = {
-                                        mainMenu = false
-                                        aboutOpen = true
-                                    },
-                                )
+                        MoreMenu { close ->
+                            ActionMenuItem(Tr.t("Settings")) {
+                                close()
+                                onOpenSettings()
+                            }
+                            ActionMenuItem(Tr.t("About")) {
+                                close()
+                                aboutOpen = true
                             }
                         }
                     },

@@ -74,7 +74,12 @@ fun TrashScreen(onBack: () -> Unit) {
                 },
                 actions = {
                     if (!entries.isNullOrEmpty()) {
-                        IconButton(onClick = { confirmEmpty = true }) { Icon(Icons.Filled.DeleteSweep, Tr.t("Empty trash")) }
+                        MoreMenu { close ->
+                            ActionMenuItem(Tr.t("Empty trash"), Icons.Filled.DeleteSweep) {
+                                close()
+                                confirmEmpty = true
+                            }
+                        }
                     }
                 },
             )
