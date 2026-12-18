@@ -319,6 +319,10 @@ fun BrowserScreen(
         }
         if (entry.isDirectory) {
             onNavigate(entry.path)
+        } else if (onAddToVault != null) {
+            // Add-to-vault picker: a single tap on a file adds it (folders still browse on tap).
+            selected = emptySet()
+            onAddToVault(listOf(entry.path))
         } else {
             val name = entry.path.name
             when {
