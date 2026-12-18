@@ -2201,3 +2201,11 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
    requests POST_NOTIFICATIONS at launch; without it the foreground service still starts and the
    in-app transfer banner (with Cancel) still works. No change.
 - Build + 112 tests green. Not published (version stays 1.0.26).
+
+### 1.0.26 rebuild (same versionCode 28) — timeout-session reset fix included
+- Rebuilt the 1.0.26 release APK on top of the timeout-reset fix (c555f2e, SmbFs/SftpFs drop the
+  cached session on timeout so Retry reconnects). Version unchanged (1.0.26 / 28).
+- Rebuilt APK: Releases/FileManager-1.0.26-release.apk 11,328,576 B md5 f2f5a0a3303eba3b8a94964636cf0d56
+  sha256 dedf457cd4005a01155a38cb7e503196d39a1532ae20e59c83ef471755b23052 (release key, cert
+  0a075e82…), replacing the earlier 1.0.26 build (md5 4c190784…) on the GitHub release. Tag v1.0.26
+  moved to this rebuild.
