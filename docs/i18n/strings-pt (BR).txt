@@ -443,3 +443,11 @@
 0444 = Escolha onde colocar a cópia descriptografada:
 0445 = Copiado para fora do cofre
 0446 = Copiado para fora do cofre. Remover a cópia criptografada?
+0447 = Análise de armazenamento
+0448 = Documentos
+0449 = Arquivos compactados
+0450 = Outros
+0451 = Arquivos APK
+0452 = Arquivos grandes
+0453 = Arquivos maiores que 10 MB
+0454 = Apps e sistema

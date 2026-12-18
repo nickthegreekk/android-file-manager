@@ -33,7 +33,7 @@ data class MediaItem(
  */
 object MediaIndex {
 
-    private fun locate(context: Context, data: String?): Pair<String, FsPath>? {
+    fun locate(context: Context, data: String?): Pair<String, FsPath>? {
         if (data.isNullOrEmpty()) return null
         val primary = Environment.getExternalStorageDirectory().absolutePath
         if (data.startsWith("$primary/")) {

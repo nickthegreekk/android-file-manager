@@ -451,6 +451,14 @@ object Tr {
         "Choose where to put the decrypted copy:" to "Επιλέξτε πού να τοποθετηθεί το αποκρυπτογραφημένο αντίγραφο:",
         "Copied out of vault" to "Αντιγράφηκε εκτός θησαυροφυλακίου",
         "Copied out of the vault. Remove the encrypted copy?" to "Αντιγράφηκε εκτός θησαυροφυλακίου. Να αφαιρεθεί το κρυπτογραφημένο αντίγραφο;",
+        "Storage analysis" to "Ανάλυση αποθήκευσης",
+        "Documents" to "Έγγραφα",
+        "Archives" to "Συμπιεσμένα αρχεία",
+        "Other" to "Άλλα",
+        "APK files" to "Αρχεία APK",
+        "Large files" to "Μεγάλα αρχεία",
+        "Files larger than 10 MB" to "Αρχεία μεγαλύτερα από 10 MB",
+        "Apps & system" to "Εφαρμογές & σύστημα",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -886,6 +894,14 @@ object Tr {
         "Choose where to put the decrypted copy:" to "Elige dónde poner la copia descifrada:",
         "Copied out of vault" to "Copiado fuera de la bóveda",
         "Copied out of the vault. Remove the encrypted copy?" to "Copiado fuera de la bóveda. ¿Eliminar la copia cifrada?",
+        "Storage analysis" to "Análisis de almacenamiento",
+        "Documents" to "Documentos",
+        "Archives" to "Archivos comprimidos",
+        "Other" to "Otros",
+        "APK files" to "Archivos APK",
+        "Large files" to "Archivos grandes",
+        "Files larger than 10 MB" to "Archivos de más de 10 MB",
+        "Apps & system" to "Apps y sistema",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1321,6 +1337,14 @@ object Tr {
         "Choose where to put the decrypted copy:" to "Escolha onde colocar a cópia desencriptada:",
         "Copied out of vault" to "Copiado para fora do cofre",
         "Copied out of the vault. Remove the encrypted copy?" to "Copiado para fora do cofre. Remover a cópia encriptada?",
+        "Storage analysis" to "Análise de armazenamento",
+        "Documents" to "Documentos",
+        "Archives" to "Arquivos compactados",
+        "Other" to "Outros",
+        "APK files" to "Arquivos APK",
+        "Large files" to "Arquivos grandes",
+        "Files larger than 10 MB" to "Arquivos maiores que 10 MB",
+        "Apps & system" to "Apps e sistema",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1754,6 +1778,14 @@ object Tr {
         "Choose where to put the decrypted copy:" to "Escolha onde colocar a cópia descriptografada:",
         "Copied out of vault" to "Copiado para fora do cofre",
         "Copied out of the vault. Remove the encrypted copy?" to "Copiado para fora do cofre. Remover a cópia criptografada?",
+        "Storage analysis" to "Análise de armazenamento",
+        "Documents" to "Documentos",
+        "Archives" to "Arquivos compactados",
+        "Other" to "Outros",
+        "APK files" to "Arquivos APK",
+        "Large files" to "Arquivos grandes",
+        "Files larger than 10 MB" to "Arquivos maiores que 10 MB",
+        "Apps & system" to "Apps e sistema",
     )
 
     private fun current(): String {

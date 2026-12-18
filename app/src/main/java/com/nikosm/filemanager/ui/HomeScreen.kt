@@ -104,6 +104,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
+    onOpenStorageAnalysis: () -> Unit,
     onOpenVault: () -> Unit,
     onOpenStorage: (String) -> Unit,
     onOpenMedia: (MediaKind) -> Unit,
@@ -232,7 +233,7 @@ fun HomeScreen(
                 StorageUsageCard(
                     used = usage.first,
                     total = usage.second,
-                    onClick = { onOpenStorage(LOCAL_STORAGE_ID) },
+                    onClick = onOpenStorageAnalysis,
                     onLongClick = { homeMenu = HomeMenu.PasteTarget(LOCAL_STORAGE_ID, Tr.t("Internal storage")) },
                 )
             }

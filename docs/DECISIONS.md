@@ -1986,3 +1986,40 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   lists System ✓/English/Ελληνικά/Español/Português/Português (BR) and Back closes it staying on
   Settings; Theme dropdown Dark applied then System restored; Vault settings row opens the inline
   unlock screen and Back returns to Settings.
+
+## Unreleased (debug b115) — Storage analysis screen behind the Home Storage card
+- User: on Home "Storage" and "Internal storage" open the same thing; make Storage useful like the
+  other app's Storage Analysis screen on the phone: a pie of what consumes space + bigger files per
+  category (Videos, Music, files …) with the More button going to that category, biggest first.
+- New data/StorageAnalyzer.kt: StorageCategory { VIDEOS("Videos"), PHOTOS("Photos"), MUSIC("Music"),
+  DOCUMENTS, ARCHIVES, APKS("APK files"), OTHER } (label = Tr.t(labelEn) getter); StorageFile(name,
+  size, storageId, path, category) with `folder` ("/Movies", fixed from "//Movies" — FsPath.toString
+  already starts with "/"); StorageAnalysis(used/total/free, categories, topByCategory, largeBytes,
+  largeCount, largeTop). Reads MediaStore.Files.getContentUri(VOLUME_EXTERNAL) (DISPLAY_NAME, SIZE,
+  DATA), skips size<=0 and /Android/data|obb/, maps paths with MediaIndex.locate (now public): one
+  pass gives category totals/counts, top 3 per category, files >= 10 MB (total + top 4); used/free
+  from StatFs. categoryFiles()/largeFiles() re-query and sort by size desc. Extensions: videos /
+  images / audio / documents (incl. subtitles, code) / archives / apk|apks|xapk|apkm / other.
+- New ui/StorageScreen.kt: StorageScreen (top bar "Storage analysis"): overview card with Canvas
+  donut (stroke arcs per category + "Apps & system" grey slice for used minus listed files, centre
+  %) and used/free text; "Storage" card listing slices with colour dot + size + chevron (category
+  rows tap → category screen; Apps & system not clickable); per category a section title
+  "Videos · 4.3 GB" + TopFilesCard (top 3: name, folder, size) with a "More" TextButton; "Large
+  files · X" section ("Files larger than 10 MB", top 4, More). StorageFilesScreen(category?): full
+  list biggest first (category or large files when null), header "size · count", row tap opens
+  the containing folder in the browser tab.
+- HomeScreen: StorageUsageCard onClick now onOpenStorageAnalysis (new param); long-press paste
+  target unchanged; Internal storage card still opens the browser. FileManagerApp: routes
+  "storage" and "storageFiles?category={category}" (Navigation arguments; import StorageCategory).
+- i18n: new ids 0447-0454 (Storage analysis, Documents, Archives, Other, APK files, Large files,
+  Files larger than 10 MB, Apps & system) added to en/gr/es/pt/pt-BR + regenerated Tr.kt
+  (EL 445, ES 440, PT 440, PT_BR 438).
+- Tests: StorageAnalyzerTest (2 tests: extension → category incl. uppercase + tar.gz, unknown /
+  no extension → OTHER). Full suite 109 green. README count 109.
+- Verified Redmi b115: Storage card → analysis: donut 23%, "24.6 GB used of 104.7 GB / 80.1 GB
+  free", categories (Videos 4.3 GB, APK files 260.1 MB, Archives 86.9 MB, Photos 85.5 MB, Music
+  17.9 MB, Other 4.3 MB, Documents 1.8 MB, Apps & system 19.8 GB), folders "/Movies" etc.;
+  Videos row → "4.3 GB · 59" sorted 1.7 GB, 646 MB, 279.7 MB, 189.3 MB, 144.7 MB…; More on another
+  card → Other list 4.2 MB, 138.1 KB, 12 KB…; tapping a file row opened Movies folder in browser;
+  back stack browser root → category list → Storage analysis. Large files section "4.6 GB ·
+  Files larger than 10 MB". (Vault blobs show under Other — they do consume shared storage.)

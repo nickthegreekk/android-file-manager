@@ -443,3 +443,11 @@
 0444 = Choose where to put the decrypted copy:
 0445 = Copied out of vault
 0446 = Copied out of the vault. Remove the encrypted copy?
+0447 = Storage analysis
+0448 = Documents
+0449 = Archives
+0450 = Other
+0451 = APK files
+0452 = Large files
+0453 = Files larger than 10 MB
+0454 = Apps & system

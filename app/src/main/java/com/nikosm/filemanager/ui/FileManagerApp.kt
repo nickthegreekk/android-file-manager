@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.nikosm.filemanager.data.ClipEntry
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.MediaKind
+import com.nikosm.filemanager.data.StorageCategory
 import com.nikosm.filemanager.data.SessionStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
@@ -259,6 +260,7 @@ fun FileManagerApp(
                         tabs.open(id)
                         nav.navigate("browse")
                     },
+                    onOpenStorageAnalysis = { nav.navigate("storage") },
                     onOpenMedia = { kind -> nav.navigate("media?kind=${kind.name}") },
                     onAddStorage = { nav.navigate("addStorage") },
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
@@ -297,6 +299,28 @@ fun FileManagerApp(
                     onOpenImage = { sid, file -> nav.navigate("image?storage=$sid&path=${encodePath(file)}&gallery=1") },
                     onPlay = { sid, file -> nav.navigate("play?storage=$sid&path=${encodePath(file)}") },
                     onBack = { nav.popBackStack() },
+                )
+            }
+            composable("storage") {
+                StorageScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenCategory = { cat -> nav.navigate("storageFiles?category=${cat.name}") },
+                    onOpenLarge = { nav.navigate("storageFiles") },
+                )
+            }
+            composable(
+                route = "storageFiles?category={category}",
+                arguments = listOf(navArgument("category") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
+                val catName = entry.arguments?.getString("category").orEmpty()
+                val cat = StorageCategory.entries.firstOrNull { it.name == catName }
+                StorageFilesScreen(
+                    category = cat,
+                    onBack = { nav.popBackStack() },
+                    onOpenFolder = { storageId, path ->
+                        tabs.open(storageId, path)
+                        nav.navigate("browse")
+                    },
                 )
             }
             composable(
