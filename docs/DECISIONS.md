@@ -1866,3 +1866,6 @@ User decisions (answered point by point), then the implementation choices.
   Password has a space at the start or end, Move out of vault, Choose where to put the decrypted copy:,
   Copied out of vault, Copied out of the vault. Remove the encrypted copy?). compile+tests green.
   NOT built/installed (user still in "don't rebuild yet" mode).
+- Rebuild after round 2 (commit b9e8952): Releases/FileManager-1.0.25-release.apk 11,263,040 B (code 27),
+  md5 b31bf1d6a1d340b3675968e1bf13760d, sha256 fa34399165db8960dc5e0bae48906922bea47259809e7635bcdee55209a32b6f.
+  Debug build installed on Redmi (99a06cb7) too. Not published / not pushed.
