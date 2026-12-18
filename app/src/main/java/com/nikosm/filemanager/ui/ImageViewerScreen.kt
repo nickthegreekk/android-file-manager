@@ -473,7 +473,7 @@ private fun ZoomableImage(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            loading -> CircularProgressIndicator(color = Color.White)
+            loading -> LoadingState(color = Color.White)
             bitmap != null -> Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = path.name,
@@ -485,7 +485,7 @@ private fun ZoomableImage(
                     translationY = offset.y
                 },
             )
-            else -> Text(error ?: Tr.t("Could not open image"), color = Color.White, modifier = Modifier.padding(24.dp))
+            else -> ErrorState(message = error ?: Tr.t("Could not open image"), color = Color.White, titleColor = Color.White)
         }
     }
 }

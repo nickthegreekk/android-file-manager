@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,10 +83,10 @@ private fun VaultTrashContent(mod: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (trashed.isEmpty()) {
-            Text(
+            EmptyState(
                 Tr.t("Trash is empty"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                icon = Icons.Filled.DeleteSweep,
             )
         } else {
             for (e in trashed) {

@@ -459,6 +459,9 @@ object Tr {
         "Large files" to "Μεγάλα αρχεία",
         "Files larger than 10 MB" to "Αρχεία μεγαλύτερα από 10 MB",
         "Apps & system" to "Εφαρμογές & σύστημα",
+        "selected" to "επιλεγμένα",
+        "No files" to "Δεν υπάρχουν αρχεία",
+        "Could not load" to "Δεν ήταν δυνατή η φόρτωση",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -902,6 +905,9 @@ object Tr {
         "Large files" to "Archivos grandes",
         "Files larger than 10 MB" to "Archivos de más de 10 MB",
         "Apps & system" to "Apps y sistema",
+        "selected" to "seleccionados",
+        "No files" to "No hay archivos",
+        "Could not load" to "No se pudo cargar",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1345,6 +1351,9 @@ object Tr {
         "Large files" to "Arquivos grandes",
         "Files larger than 10 MB" to "Arquivos maiores que 10 MB",
         "Apps & system" to "Apps e sistema",
+        "selected" to "selecionados",
+        "No files" to "Nenhum arquivo",
+        "Could not load" to "Não foi possível carregar",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1786,6 +1795,9 @@ object Tr {
         "Large files" to "Arquivos grandes",
         "Files larger than 10 MB" to "Arquivos maiores que 10 MB",
         "Apps & system" to "Apps e sistema",
+        "selected" to "selecionados",
+        "No files" to "Nenhum arquivo",
+        "Could not load" to "Não foi possível carregar",
     )
 
     private fun current(): String {

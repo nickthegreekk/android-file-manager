@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,13 +74,14 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var encoding by remember { mutableStateOf(TextCodec.Encoding.UTF8) }
     var original by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var size by remember { mutableLongStateOf(0L) }
     var confirmDiscard by remember { mutableStateOf(false) }
     val dirty = text != original
 
-    LaunchedEffect(fs, path) {
+    LaunchedEffect(fs, path, reload) {
         if (fs == null) {
             error = Tr.t("Storage not available")
             loading = false
@@ -178,11 +180,14 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
-                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                error != null -> Text(
-                    error ?: "",
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    style = MaterialTheme.typography.bodyMedium,
+                loading -> LoadingState()
+                error != null -> ErrorState(
+                    message = error,
+                    onRetry = {
+                        error = null
+                        loading = true
+                        reload++
+                    },
                 )
                 else -> BasicTextField(
                     value = text,

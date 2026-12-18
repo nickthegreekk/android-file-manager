@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -153,9 +154,9 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             Box(Modifier.fillMaxSize()) {
                 when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    error != null -> Text(error ?: "", modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                    entries.isEmpty() -> Text(Tr.t("Empty archive"), modifier = Modifier.align(Alignment.Center))
+                    loading -> LoadingState()
+                    error != null -> ErrorState(title = Tr.t("Could not open that archive"), message = error)
+                    entries.isEmpty() -> EmptyState(Tr.t("Empty archive"), icon = Icons.Filled.FolderZip)
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(entries) { entry ->
                             Row(

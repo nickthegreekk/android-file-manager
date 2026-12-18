@@ -2057,3 +2057,36 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   60 ↔ 276 apps); Browser Search/View/Refresh/More, ⋮ = Sort heading, Name ↑, Size, Date, Type,
   Show hidden files, Remove bookmark, Move deleted items to Trash; Editor = Save + ⋮(Print);
   Trash = ⋮(Empty trash); Viewer = Info + ⋮(Slideshow, Share, Print, Delete). 109 tests green.
+
+## Unreleased (debug b117) — normalized empty / loading / error states and selection toolbars
+- New ui/StateUi.kt:
+  - `LoadingState(modifier, color)` — centred CircularProgressIndicator, fills the parent;
+  - `EmptyState(title, modifier = fillMaxSize, hint?, icon?, color)` — centred icon (40dp) +
+    bodyLarge title + optional bodySmall hint, all onSurfaceVariant;
+  - `ErrorState(title?, message?, modifier = fillMaxSize, color, titleColor, onRetry?, actions?)` —
+    ErrorOutline icon + titleMedium title + bodySmall message + Retry button (or custom actions);
+  - `SelectionNavIcon(selecting, onBack, onCloseSelection)` — Back arrow / ✕ Close (desc Close
+    while selecting);
+  - `SelectionTitle(count)` — "$count selected" using the new translated word "selected";
+  - `SelectionActions(onShare, onCopy, onCut, onDelete, more?)` — Share · Copy · Cut · Delete then
+    the shared MoreMenu (⋮ rightmost) for screen extras.
+- Screens converted: Browser (loading, error incl. host-key-changed via ErrorState actions,
+  empty/no-match with FolderOpen/SearchOff icons; selection bar = SelectionActions + ⋮ holding
+  Add to vault, Compress (zip), Open with / Add to home screen), Media (Photos/Videos/Music:
+  loading, error, empty with kind icon; selection = SelectionTitle/NavIcon/SelectionActions, no
+  dots icons), Trash (loading/empty with DeleteSweep), Vault trash (empty inside its scroll
+  column), Archive (loading/error "Could not open that archive"/empty FolderZip), Search (new
+  empty state with Search icon + hint; spinner while searching with no hits yet; No matches with
+  SearchOff), Apps (spinner row 120dp tall / No apps with Apps icon), Storage analysis + Storage
+  files (added try/catch + error + Retry on both, LoadingState, No files empty state), PdfViewer
+  (white spinner / ErrorState / Empty PDF), ImageViewer (white spinner, ErrorState), TextEditor
+  (LoadingState / ErrorState with Retry via reload counter), FolderPicker (error via ErrorState
+  with Retry, "No folders here." via EmptyState).
+- i18n: new ids 0455 "selected" (gr επιλεγμένα, es seleccionados, pt/pt_BR selecionados),
+  0456 "No files" (Δεν υπάρχουν αρχεία / No hay archivos / Nenhum arquivo), 0457 "Could not load"
+  (Δεν ήταν δυνατή η φόρτωση / No se pudo cargar / Não foi possível carregar); Tr.kt regenerated.
+- Verified Redmi b117: browser long-press icon → Close (desc) · "1 selected" · Share Copy Cut
+  Delete More; ⋮ = Compress (zip), Add to home screen (folder selected); Media → "1 selected" ·
+  Share/Copy/Cut/Delete only (View/More gone); empty folder empty-test → centred "This folder is
+  empty"; 7-byte broken.zip → "Empty archive" (EmptyState; invalid tiny zip reads as empty);
+  Search screen → "Search all storages" + hint EmptyState. Test files removed. 109 tests green.

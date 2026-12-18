@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -191,17 +193,13 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (String, FsPath, Boolean) -> Unit) 
                 )
             }
             when {
-                query.isBlank() -> Text(
-                    Tr.t("Type part of a file or folder name. It searches internal storage, app files, volumes and your SMB/SFTP storages at the same time."),
-                    modifier = Modifier.padding(24.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                query.isBlank() -> EmptyState(
+                    title = Tr.t("Search all storages"),
+                    hint = Tr.t("Type part of a file or folder name. It searches internal storage, app files, volumes and your SMB/SFTP storages at the same time."),
+                    icon = Icons.Filled.Search,
                 )
-                hits.isEmpty() && !searching -> Text(
-                    Tr.t("No matches"),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                hits.isEmpty() && searching -> LoadingState()
+                hits.isEmpty() -> EmptyState(Tr.t("No matches"), icon = Icons.Filled.SearchOff)
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(hits, key = { it.storageId + ":" + it.path.toString() }) { hit ->
                         Row(

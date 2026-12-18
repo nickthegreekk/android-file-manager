@@ -321,24 +321,25 @@ fun MediaScreen(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text(if (selected.isNotEmpty()) "${selected.size} selected" else kind.label) },
+                title = {
+                    if (selected.isNotEmpty()) SelectionTitle(selected.size) else Text(kind.label)
+                },
                 navigationIcon = {
-                    IconButton({
-                        if (selected.isNotEmpty()) selected = emptySet() else onBack()
-                    }) {
-                        Icon(
-                            if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            Tr.t("Back"),
-                        )
-                    }
+                    SelectionNavIcon(
+                        selecting = selected.isNotEmpty(),
+                        onBack = onBack,
+                        onCloseSelection = { selected = emptySet() },
+                    )
                 },
                 actions = {
                     if (selected.isNotEmpty()) {
                         val chosen = current.orEmpty().filter { mediaKey(it) in selected }
-                        IconButton({ shareItems(chosen) }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
-                        IconButton({ copyItems(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
-                        IconButton({ copyItems(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
-                        IconButton({ pendingDelete = chosen }) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
+                        SelectionActions(
+                            onShare = { shareItems(chosen) },
+                            onCopy = { copyItems(chosen, cut = false) },
+                            onCut = { copyItems(chosen, cut = true) },
+                            onDelete = { pendingDelete = chosen },
+                        )
                     } else if (current != null) {
                         ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
                         MoreMenu { close ->
@@ -370,12 +371,11 @@ fun MediaScreen(
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
                 !granted -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
-                error != null -> Text(error ?: "", modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                shown.isEmpty() -> Text(
-                    if (album != null) "Nothing in \"$album\"" else "No ${kind.label.lowercase()} found on this device",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                error != null -> ErrorState(title = Tr.t("Could not load"), message = error ?: "")
+                current == null -> LoadingState()
+                shown.isEmpty() -> EmptyState(
+                    title = if (album != null) "Nothing in \"$album\"" else "No ${kind.label.lowercase()} found on this device",
+                    icon = mediaIcon(kind),
                 )
                 viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
                     columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +59,7 @@ import com.nikosm.filemanager.data.StorageCategory
 import com.nikosm.filemanager.data.StorageFile
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 private val AppsSystemColor = Color(0xFF90A4AE)
@@ -90,8 +93,17 @@ private fun sliceList(a: StorageAnalysis): List<StorageSlice> {
 fun StorageScreen(onBack: () -> Unit, onOpenCategory: (StorageCategory) -> Unit, onOpenLarge: () -> Unit) {
     val context = LocalContext.current
     var analysis by remember { mutableStateOf<StorageAnalysis?>(null) }
-    LaunchedEffect(Unit) {
-        analysis = withContext(Dispatchers.IO) { StorageAnalyzer.analyze(context) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) {
+        try {
+            analysis = withContext(Dispatchers.IO) { StorageAnalyzer.analyze(context) }
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: e::class.simpleName
+        }
     }
     Scaffold(
         topBar = {
@@ -104,9 +116,19 @@ fun StorageScreen(onBack: () -> Unit, onOpenCategory: (StorageCategory) -> Unit,
         },
     ) { padding ->
         val a = analysis
-        if (a == null) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
+        when {
+            error != null -> ErrorState(
+                title = Tr.t("Could not load"),
+                message = error,
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                onRetry = {
+                    error = null
+                    analysis = null
+                    reload++
+                },
+            )
+            a == null -> LoadingState(Modifier.padding(padding))
+            else -> {
             LazyColumn(
                 Modifier.padding(padding).fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp),
@@ -142,6 +164,7 @@ fun StorageScreen(onBack: () -> Unit, onOpenCategory: (StorageCategory) -> Unit,
                         TopFilesCard(a.largeTop, subtitle = Tr.t("Files larger than 10 MB")) { onOpenLarge() }
                     }
                 }
+            }
             }
         }
     }
@@ -246,10 +269,19 @@ private fun FileRow(f: StorageFile) {
 fun StorageFilesScreen(category: StorageCategory?, onBack: () -> Unit, onOpenFolder: (String, FsPath) -> Unit) {
     val context = LocalContext.current
     var files by remember(category) { mutableStateOf<List<StorageFile>?>(null) }
-    LaunchedEffect(category) {
-        files = withContext(Dispatchers.IO) {
-            if (category == null) StorageAnalyzer.largeFiles(context)
-            else StorageAnalyzer.categoryFiles(context, category)
+    var error by remember(category) { mutableStateOf<String?>(null) }
+    var reload by remember(category) { mutableIntStateOf(0) }
+    LaunchedEffect(category, reload) {
+        try {
+            files = withContext(Dispatchers.IO) {
+                if (category == null) StorageAnalyzer.largeFiles(context)
+                else StorageAnalyzer.categoryFiles(context, category)
+            }
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: e::class.simpleName
         }
     }
     Scaffold(
@@ -263,9 +295,19 @@ fun StorageFilesScreen(category: StorageCategory?, onBack: () -> Unit, onOpenFol
         },
     ) { padding ->
         val list = files
-        if (list == null) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
+        when {
+            error != null -> ErrorState(
+                title = Tr.t("Could not load"),
+                message = error,
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                onRetry = {
+                    error = null
+                    files = null
+                    reload++
+                },
+            )
+            list == null -> LoadingState(Modifier.padding(padding))
+            else -> {
             LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 item {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -281,11 +323,10 @@ fun StorageFilesScreen(category: StorageCategory?, onBack: () -> Unit, onOpenFol
                 }
                 if (list.isEmpty()) {
                     item {
-                        Text(
-                            "—",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
+                        EmptyState(
+                            Tr.t("No files"),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            icon = Icons.Filled.InsertDriveFile,
                         )
                     }
                 }
@@ -305,6 +346,7 @@ fun StorageFilesScreen(category: StorageCategory?, onBack: () -> Unit, onOpenFol
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp))
                 }
+            }
             }
         }
     }

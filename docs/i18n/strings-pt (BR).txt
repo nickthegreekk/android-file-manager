@@ -451,3 +451,6 @@
 0452 = Arquivos grandes
 0453 = Arquivos maiores que 10 MB
 0454 = Apps e sistema
+0455 = selecionados
+0456 = Nenhum arquivo
+0457 = Não foi possível carregar

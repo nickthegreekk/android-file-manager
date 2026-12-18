@@ -219,19 +219,16 @@ fun FolderPickerDialog(
                         }
                         val lErr = listError
                         if (lErr != null) {
-                            Text(
-                                "Could not list this folder: $lErr",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
+                            ErrorState(
+                                message = "Could not list this folder: $lErr",
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                onRetry = { reload++ },
                             )
-                            TextButton(onClick = { reload++ }) { Text(Tr.t("Retry")) }
                         }
                         if (lErr == null && dirs.isEmpty()) {
-                            Text(
+                            EmptyState(
                                 Tr.t("No folders here."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             )
                         }
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {

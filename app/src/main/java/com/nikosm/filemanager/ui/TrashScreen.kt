@@ -88,12 +88,8 @@ fun TrashScreen(onBack: () -> Unit) {
         val list = entries
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
-                list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                list.isEmpty() -> Text(
-                    Tr.t("Trash is empty"),
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                list == null -> LoadingState()
+                list.isEmpty() -> EmptyState(Tr.t("Trash is empty"), icon = Icons.Filled.DeleteSweep)
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(list, key = { it.id }) { entry ->
                         TrashRow(

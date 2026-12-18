@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -233,17 +234,14 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
             }
             item { SectionTitle("Installed apps · ${shown.size}") }
             when {
-                apps == null -> item {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(Tr.t("Loading…"))
-                    }
+                apps == null -> item { LoadingState(Modifier.fillMaxWidth().height(120.dp)) }
+                shown.isEmpty() -> item {
+                    EmptyState(
+                        Tr.t("No apps"),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        icon = Icons.Filled.Apps,
+                    )
                 }
-                shown.isEmpty() -> item { Text(Tr.t("No apps"), Modifier.padding(16.dp)) }
                 else -> items(shown, key = { it.packageName }) { app ->
                     AppRow(
                         app = app,

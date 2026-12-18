@@ -190,15 +190,10 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         val current = renderer
         Box(Modifier.padding(padding).fillMaxSize().background(Color.Black)) {
             when {
-                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-                error != null -> Text(
-                    error ?: "",
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    textAlign = TextAlign.Center,
-                )
-                current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-                pageCount == 0 -> Text(Tr.t("Empty PDF"), color = Color.White, modifier = Modifier.align(Alignment.Center))
+                loading -> LoadingState(color = Color.White)
+                error != null -> ErrorState(message = error, color = Color.White, titleColor = Color.White)
+                current == null -> LoadingState(color = Color.White)
+                pageCount == 0 -> EmptyState(Tr.t("Empty PDF"), color = Color.White)
                 else -> HorizontalPager(
                     state = pagerState,
                     userScrollEnabled = !zoomed,

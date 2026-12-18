@@ -57,7 +57,9 @@ import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ViewList
@@ -469,63 +471,56 @@ fun BrowserScreen(
                     // The folder is shown by the breadcrumb row below; the bar carries only the
                     // selection count while selecting.
                     if (selected.isNotEmpty()) {
-                        Text("${selected.size} selected")
+                        SelectionTitle(selected.size)
                     }
                 },
                 navigationIcon = {
-                    IconButton({
-                        if (selected.isNotEmpty()) {
-                            selected = emptySet()
-                        } else {
+                    SelectionNavIcon(
+                        selecting = selected.isNotEmpty(),
+                        onBack = {
                             val parent = path.parent
                             if (parent != null) onNavigate(parent) else onExit()
-                        }
-                    }) {
-                        Icon(
-                            if (selected.isNotEmpty()) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            Tr.t("Back"),
-                        )
-                    }
+                        },
+                        onCloseSelection = { selected = emptySet() },
+                    )
                 },
                 actions = {
                     if (selected.isNotEmpty()) {
                         val chosen = entries.filter { it.path in selected }
                         val single = selected.size == 1
-                        if (onAddToVault != null) {
-                            IconButton({
-                                onAddToVault(selected.toList())
-                                selected = emptySet()
-                            }) { Icon(Icons.Filled.Lock, Tr.t("Add to vault")) }
-                        }
-                        IconButton({ shareChosen(chosen) }) { Icon(Icons.Filled.Share, Tr.t("Share")) }
-                        IconButton({ copyChosen(chosen, cut = false) }) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
-                        IconButton({ copyChosen(chosen, cut = true) }) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
-                        IconButton({ compressAsk = chosen.map { it.path } }) { Icon(Icons.Filled.Archive, Tr.t("Compress")) }
-                        IconButton({ pendingDelete = selected.toList() }) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
-                        if (single) {
-                            var more by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, Tr.t("More")) }
-                                DropdownMenu(more, onDismissRequest = { more = false }) {
-                                    if (chosen.any { !it.isDirectory }) {
-                                        DropdownMenuItem(
-                                            text = { Text(Tr.t("Open with")) },
-                                            onClick = {
-                                                more = false
-                                                chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
-                                            },
-                                        )
+                        SelectionActions(
+                            onShare = { shareChosen(chosen) },
+                            onCopy = { copyChosen(chosen, cut = false) },
+                            onCut = { copyChosen(chosen, cut = true) },
+                            onDelete = { pendingDelete = selected.toList() },
+                            more = { close ->
+                                if (onAddToVault != null) {
+                                    ActionMenuItem(Tr.t("Add to vault"), Icons.Filled.Lock) {
+                                        close()
+                                        onAddToVault(selected.toList())
+                                        selected = emptySet()
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text(Tr.t("Add to home screen")) },
-                                        onClick = {
-                                            more = false
-                                            chosen.firstOrNull()?.let { addHomeEntry(it) }
-                                        },
-                                    )
+                                    HorizontalDivider()
                                 }
-                            }
-                        }
+                                ActionMenuItem(Tr.t("Compress (zip)"), Icons.Filled.Archive) {
+                                    close()
+                                    compressAsk = chosen.map { it.path }
+                                }
+                                if (single && chosen.any { !it.isDirectory }) {
+                                    HorizontalDivider()
+                                    ActionMenuItem(Tr.t("Open with")) {
+                                        close()
+                                        chosen.firstOrNull { !it.isDirectory }?.let { openWithEntry(it) }
+                                    }
+                                }
+                                if (single) {
+                                    ActionMenuItem(Tr.t("Add to home screen")) {
+                                        close()
+                                        chosen.firstOrNull()?.let { addHomeEntry(it) }
+                                    }
+                                }
+                            },
+                        )
                     } else {
                         if (clip.isNotEmpty()) {
                             IconButton(
@@ -746,45 +741,35 @@ fun BrowserScreen(
             Box(Modifier.fillMaxSize()) {
                 when {
                     needsPermission -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    error != null -> Column(
-                        Modifier.align(Alignment.Center).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (error.orEmpty().contains("HOST_KEY_CHANGED")) {
-                            Text(Tr.t("This server's host key changed"), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "The SSH key ${storage?.host ?: "this server"} presents now is different from the one saved when you first connected. " +
-                                    Tr.t("That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. ") +
-                                    Tr.t("Only trust the new key if you expect this change."),
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center,
+                    loading -> LoadingState()
+                    error != null -> {
+                        val err = error.orEmpty()
+                        if (err.contains("HOST_KEY_CHANGED")) {
+                            ErrorState(
+                                title = "This server's host key changed",
+                                message = "The SSH key ${storage?.host ?: "this server"} presents now is different from the one saved when you first connected. " +
+                                    "That can happen after the server is reinstalled or replaced — or it can mean someone is intercepting the connection. " +
+                                    "Only trust the new key if you expect this change.",
+                                actions = {
+                                    Button(onClick = {
+                                        val s = storage
+                                        if (s != null) {
+                                            PinnedHostKeys.forget(context, s.host, s.port)
+                                            FsSessions.evict(storageId)
+                                            reload++
+                                        }
+                                    }) { Text(Tr.t("Trust the new key")) }
+                                    TextButton({ reload++ }) { Text(Tr.t("Retry")) }
+                                },
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Button(onClick = {
-                                val s = storage
-                                if (s != null) {
-                                    PinnedHostKeys.forget(context, s.host, s.port)
-                                    FsSessions.evict(storageId)
-                                    reload++
-                                }
-                            }) { Text(Tr.t("Trust the new key")) }
-                            TextButton({ reload++ }) { Text(Tr.t("Retry")) }
                         } else {
-                            Text(Tr.t("Could not read this folder"), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(4.dp))
-                            Text(error ?: "", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(12.dp))
-                            Button({ reload++ }) { Text(Tr.t("Retry")) }
+                            ErrorState(title = Tr.t("Could not read this folder"), message = err, onRetry = { reload++ })
                         }
                     }
 
-                    shown.isEmpty() -> Text(
-                        if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else Tr.t("This folder is empty"),
-                        modifier = Modifier.align(Alignment.Center),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    shown.isEmpty() -> EmptyState(
+                        title = if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else Tr.t("This folder is empty"),
+                        icon = if (query.isNotBlank()) Icons.Filled.SearchOff else Icons.Filled.FolderOpen,
                     )
 
                     viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
