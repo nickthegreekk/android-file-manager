@@ -428,3 +428,5 @@
 0429 = Fingerprint unlock, lock now
 0430 = Add to vault
 0431 = Add from storage
+0432 = Add items
+0433 = Move to vault

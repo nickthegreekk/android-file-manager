@@ -191,7 +191,7 @@ private fun FingerprintSection(activity: androidx.fragment.app.FragmentActivity?
 }
 
 @Composable
-private fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked: () -> Unit) {
+fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val meta = remember { VaultManager.readMeta(context) }

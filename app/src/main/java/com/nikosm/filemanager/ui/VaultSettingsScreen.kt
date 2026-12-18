@@ -58,9 +58,9 @@ fun VaultSettingsScreen(onBack: () -> Unit, onOpenVault: () -> Unit) {
         },
     ) { padding ->
         if (!unlocked) {
-            Column(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(Tr.t("Unlock the vault to change its settings."))
-                Button(onClick = onOpenVault) { Text(Tr.t("Open vault")) }
+                UnlockSection(activity = activity, onUnlocked = {})
             }
         } else {
             VaultSettingsContent(Modifier.padding(padding), activity, onBack)

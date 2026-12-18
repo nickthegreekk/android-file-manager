@@ -1,4 +1,6 @@
 package com.nikosm.filemanager.ui
+import androidx.compose.runtime.mutableStateListOf
+import com.nikosm.filemanager.data.FileCopier
 import androidx.compose.runtime.collectAsState
 import com.nikosm.filemanager.i18n.Tr
 
@@ -86,6 +88,8 @@ fun FileManagerApp(
         t
     }
     val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
+    // Items waiting for the vault to be unlocked before they are moved in ("Move to vault").
+    val vaultMoveQueue = remember { mutableStateListOf<ClipEntry>() }
 
     val navRoute = nav.currentBackStackEntryAsState().value?.destination?.route
     // Leaving the vault (any route except the browser/viewers/vault screens) locks it.
@@ -303,6 +307,13 @@ fun FileManagerApp(
                             popUpTo("vault") { inclusive = true }
                             launchSingleTop = true
                         }
+                        if (vaultMoveQueue.isNotEmpty()) {
+                            val entries = vaultMoveQueue.toList()
+                            vaultMoveQueue.clear()
+                            if (!FileCopier.busy) {
+                                FileCopier.start(context, entries, FsFactory.STORAGE_VAULT, FsPath.Root, move = true)
+                            }
+                        }
                     },
                 )
             }
@@ -351,6 +362,18 @@ fun FileManagerApp(
                         tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
                         onVaultTrash = { nav.navigate("vaultTrash") },
                         onAddFromStorage = if (tab.storageId == FsFactory.STORAGE_VAULT) ({ nav.navigate("vaultAdd") }) else null,
+                        onMoveToVault = if (tab.storageId != FsFactory.STORAGE_VAULT) ({ p ->
+                            val entries = listOf(ClipEntry(tab.storageId, p))
+                            if (com.nikosm.filemanager.vault.VaultManager.isUnlocked()) {
+                                if (!FileCopier.busy) {
+                                    FileCopier.start(context, entries, FsFactory.STORAGE_VAULT, FsPath.Root, move = true)
+                                }
+                            } else {
+                                vaultMoveQueue.clear()
+                                vaultMoveQueue.addAll(entries)
+                                nav.navigate("vault")
+                            }
+                        }) else null,
                     )
                 }
             }

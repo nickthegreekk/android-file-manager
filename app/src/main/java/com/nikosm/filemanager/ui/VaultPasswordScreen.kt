@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.i18n.Tr
 import com.nikosm.filemanager.vault.Kdf
 import com.nikosm.filemanager.vault.VaultManager
+import com.nikosm.filemanager.vault.findFragmentActivity
 import com.nikosm.filemanager.vault.WrongPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun VaultPasswordScreen(onBack: () -> Unit, onOpenVault: () -> Unit) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
     val unlocked by VaultManager.unlocked.collectAsState()
 
     Scaffold(
@@ -55,9 +57,9 @@ fun VaultPasswordScreen(onBack: () -> Unit, onOpenVault: () -> Unit) {
         },
     ) { padding ->
         if (!unlocked) {
-            Column(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(Tr.t("Unlock the vault to change its settings."))
-                Button(onClick = onOpenVault) { Text(Tr.t("Open vault")) }
+                UnlockSection(activity = activity, onUnlocked = {})
             }
         } else {
             VaultPasswordContent(Modifier.padding(padding))

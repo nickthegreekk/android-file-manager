@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import com.nikosm.filemanager.i18n.Tr
 
@@ -153,6 +154,7 @@ fun BrowserScreen(
     onVaultTrash: (() -> Unit)? = null,
     onAddFromStorage: (() -> Unit)? = null,
     onAddToVault: ((List<FsPath>) -> Unit)? = null,
+    onMoveToVault: ((FsPath) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -579,25 +581,6 @@ fun BrowserScreen(
                                     },
                                 )
                                 HorizontalDivider()
-                            if (storageId == FsFactory.STORAGE_VAULT) {
-                                DropdownMenuItem(
-                                    text = { Text(Tr.t("New folder")) },
-                                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
-                                    onClick = {
-                                        menu = false
-                                        newFolderOpen = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(Tr.t("New text file")) },
-                                    leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
-                                    onClick = {
-                                        menu = false
-                                        newTextOpen = true
-                                    },
-                                )
-                                HorizontalDivider()
-                            }
                             }
                             SortBy.entries.forEach { option ->
                                 DropdownMenuItem(
@@ -649,31 +632,35 @@ fun BrowserScreen(
         },
         floatingActionButton = {
             if (selected.isEmpty()) {
-                if (storageId == FsFactory.STORAGE_VAULT && onAddFromStorage != null) {
-                    FloatingActionButton(onClick = onAddFromStorage) {
-                        Icon(Icons.Filled.CreateNewFolder, Tr.t("Add from storage"))
+                var fabMenu by remember { mutableStateOf(false) }
+                Box {
+                    FloatingActionButton(onClick = { fabMenu = true }) {
+                        Icon(Icons.Filled.CreateNewFolder, Tr.t("New folder"))
                     }
-                } else {
-                    var fabMenu by remember { mutableStateOf(false) }
-                    Box {
-                        FloatingActionButton(onClick = { fabMenu = true }) {
-                            Icon(Icons.Filled.CreateNewFolder, Tr.t("New folder"))
-                        }
-                        DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
+                    DropdownMenu(fabMenu, onDismissRequest = { fabMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(Tr.t("New folder")) },
+                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                            onClick = {
+                                fabMenu = false
+                                newFolderOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(Tr.t("New text file")) },
+                            leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
+                            onClick = {
+                                fabMenu = false
+                                newTextOpen = true
+                            },
+                        )
+                        if (storageId == FsFactory.STORAGE_VAULT && onAddFromStorage != null) {
                             DropdownMenuItem(
-                                text = { Text(Tr.t("New folder")) },
-                                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                                text = { Text(Tr.t("Add items")) },
+                                leadingIcon = { Icon(Icons.Filled.Add, null) },
                                 onClick = {
                                     fabMenu = false
-                                    newFolderOpen = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Tr.t("New text file")) },
-                                leadingIcon = { Icon(Icons.Filled.NoteAdd, null) },
-                                onClick = {
-                                    fabMenu = false
-                                    newTextOpen = true
+                                    onAddFromStorage()
                                 },
                             )
                         }
@@ -839,6 +826,7 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onMoveToVault = if (onMoveToVault != null) ({ menuPath = null; onMoveToVault(entry.path) }) else null,
                                     onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
                                     onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -895,6 +883,7 @@ fun BrowserScreen(
                                     },
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
+                                    onMoveToVault = if (onMoveToVault != null) ({ menuPath = null; onMoveToVault(entry.path) }) else null,
                                     onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
                                     onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -1406,6 +1395,7 @@ private fun EntryActionMenu(
     onDelete: () -> Unit,
     onSelect: () -> Unit,
     onAddHome: () -> Unit,
+    onMoveToVault: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (!entry.isDirectory) {
@@ -1438,6 +1428,13 @@ private fun EntryActionMenu(
             leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
             onClick = onCut,
         )
+        if (onMoveToVault != null) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Move to vault")) },
+                leadingIcon = { Icon(Icons.Filled.Lock, null) },
+                onClick = onMoveToVault,
+            )
+        }
         DropdownMenuItem(
             text = { Text(Tr.t("Compress (zip)")) },
             leadingIcon = { Icon(Icons.Filled.Archive, null) },
