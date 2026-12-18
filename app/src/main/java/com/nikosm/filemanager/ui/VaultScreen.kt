@@ -149,6 +149,7 @@ private fun CreateSection(onCreated: () -> Unit) {
             color = MaterialTheme.colorScheme.error,
         )
     }
+if (p1.isNotEmpty() && p1 != p1.trim()) Text(Tr.t("Password has a space at the start or end"), color = MaterialTheme.colorScheme.error)
     if (p2.isNotEmpty() && p1 != p2) Text(Tr.t("Passwords do not match"), color = MaterialTheme.colorScheme.error)
     if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
     Button(
@@ -206,6 +207,7 @@ fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked:
         modifier = Modifier.fillMaxWidth(),
     )
     if (msg != null) Text(msg.orEmpty(), color = MaterialTheme.colorScheme.error)
+    if (pw.isNotEmpty() && pw != pw.trim()) Text(Tr.t("Password has a space at the start or end"), color = MaterialTheme.colorScheme.error)
     Button(
         onClick = {
             busy = true

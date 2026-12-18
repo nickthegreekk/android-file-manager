@@ -157,6 +157,8 @@ fun BrowserScreen(
     onAddToVault: ((List<FsPath>) -> Unit)? = null,
     onMoveToVault: ((FsPath) -> Unit)? = null,
     onCopyFinished: ((CopyProgress) -> Unit)? = null,
+    onMoveOutOfVault: ((FsPath) -> Unit)? = null,
+    refreshKey: Int = 0,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -269,7 +271,7 @@ fun BrowserScreen(
         }
     }
 
-    LaunchedEffect(fs, path, reload, needsPermission) {
+    LaunchedEffect(fs, path, reload, needsPermission, refreshKey) {
         if (needsPermission) {
             entries = emptyList()
             error = null
@@ -834,6 +836,7 @@ fun BrowserScreen(
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
                                     onMoveToVault = if (onMoveToVault != null) ({ menuPath = null; onMoveToVault(entry.path) }) else null,
+                                    onMoveOutOfVault = if (onMoveOutOfVault != null) ({ menuPath = null; onMoveOutOfVault(entry.path) }) else null,
                                     onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
                                     onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -891,6 +894,7 @@ fun BrowserScreen(
                                     onCopy = { menuPath = null; copyChosen(listOf(entry), cut = false) },
                                     onCut = { menuPath = null; copyChosen(listOf(entry), cut = true) },
                                     onMoveToVault = if (onMoveToVault != null) ({ menuPath = null; onMoveToVault(entry.path) }) else null,
+                                    onMoveOutOfVault = if (onMoveOutOfVault != null) ({ menuPath = null; onMoveOutOfVault(entry.path) }) else null,
                                     onCompress = { menuPath = null; compressEntries(listOf(entry.path), null) },
                                     onExtract = { menuPath = null; extractEntry(entry.path) },
                                     onRename = { menuPath = null; renameTarget = entry.path },
@@ -1403,6 +1407,7 @@ private fun EntryActionMenu(
     onSelect: () -> Unit,
     onAddHome: () -> Unit,
     onMoveToVault: (() -> Unit)? = null,
+    onMoveOutOfVault: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (!entry.isDirectory) {
@@ -1440,6 +1445,13 @@ private fun EntryActionMenu(
                 text = { Text(Tr.t("Move to vault")) },
                 leadingIcon = { Icon(Icons.Filled.Lock, null) },
                 onClick = onMoveToVault,
+            )
+        }
+        if (onMoveOutOfVault != null) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Move out of vault")) },
+                leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
+                onClick = onMoveOutOfVault,
             )
         }
         DropdownMenuItem(

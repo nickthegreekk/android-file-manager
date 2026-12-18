@@ -1841,3 +1841,28 @@ User decisions (answered point by point), then the implementation choices.
   Dispatchers.IO; No just closes. "Move to vault" (move=true) unchanged, no dialog.
 - New strings 0434–0437 (title, question, Yes, No), blank in other languages. Compile + tests green.
   APK NOT rebuilt (user: "Don't rebuild yet").
+
+## 2026-12-18 — vault round 2: move out of vault, delete confirmations, thumb pruning, space warning, idle auto-lock (NOT built)
+- Move out of vault: vault EntryActionMenu gets "Move out of vault" (onMoveOutOfVault callback →
+  FileManagerApp sets vaultOutPaths + storage chooser AlertDialog (Internal storage/App files/volumes/
+  SMB-SFTP) → FolderPickerDialog (open = FsFactory.openPrivate, allowRoot) → FileCopier copy from
+  STORAGE_VAULT to dest (move=false) and vaultExported = paths → onCopyFinished: if vaultExported and
+  !cs.failed → AlertDialog "Copied out of vault" / "Copied out of the vault. Remove the encrypted copy?"
+  Yes → VaultManager.fs(context).delete(path, recursive) (goes to vault trash) + vaultRefresh++
+  (BrowserScreen new refreshKey param in the listing LaunchedEffect). No → keep.
+- Vault trash confirmations: VaultTrashScreen confirmDelete (per entry) / confirmEmpty dialogs (Yes/No)
+  "Delete forever?" / "Empty trash?" with "This permanently deletes ... cannot be undone." text.
+- Orphan thumbs: Thumbs.vaultThumbName(path, size, mtime) public; VaultManager.saveIndex calls
+  pruneThumbs(context, idx): keeps names for all entries (incl. trashed), deletes other files in
+  .vault/thumbs (FsPath.of(idx.pathOf(e).joinToString("/")) — FsPath.toString is "/a/b").
+- Password space warning: "Password has a space at the start or end" shown in CreateSection (p1),
+  VaultPasswordScreen (newPw), UnlockSection (pw) when value != trim().
+- Idle auto-lock: VAULT_IDLE_LOCK_MS = 3 min; FileManagerApp keeps lastTouch (mutableLongStateOf),
+  NavHost modifier pointerInput updates it on every pointer event; LaunchedEffect(vaultUnlocked)
+  polls 5 s and when now-lastTouch >= 3 min calls goHome() (route effect locks vault) and ends.
+  Note: use goHome not lock() directly to avoid the browse-redirect race.
+- Strings 0438..0446 added (Delete forever?, This permanently deletes the item. This cannot be undone.,
+  Empty trash?, This permanently deletes everything in the vault trash. This cannot be undone.,
+  Password has a space at the start or end, Move out of vault, Choose where to put the decrypted copy:,
+  Copied out of vault, Copied out of the vault. Remove the encrypted copy?). compile+tests green.
+  NOT built/installed (user still in "don't rebuild yet" mode).

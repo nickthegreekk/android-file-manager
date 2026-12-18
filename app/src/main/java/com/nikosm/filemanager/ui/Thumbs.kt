@@ -89,9 +89,13 @@ object Thumbs {
 
     private val rnd = java.security.SecureRandom()
 
+    /** File name of the encrypted thumbnail for a vault entry (path inside the vault). */
+    fun vaultThumbName(path: FsPath, size: Long, mtimeMillis: Long): String =
+        hash(com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT, path, size, mtimeMillis) + ".enc"
+
     private fun vaultFile(context: Context, path: FsPath, size: Long, mtimeMillis: Long): File {
         val dir = com.nikosm.filemanager.vault.VaultManager.thumbsDir(context).apply { mkdirs() }
-        return File(dir, hash(com.nikosm.filemanager.vault.VaultManager.STORAGE_VAULT, path, size, mtimeMillis) + ".enc")
+        return File(dir, vaultThumbName(path, size, mtimeMillis))
     }
 
     private fun decodeVault(file: File): Bitmap? {

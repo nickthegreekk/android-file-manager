@@ -1,4 +1,10 @@
 package com.nikosm.filemanager.ui
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import com.nikosm.filemanager.data.AppStore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +45,7 @@ import kotlinx.coroutines.launch
 
 const val LOCAL_STORAGE_ID = "local"      // shared storage root (needs all-files access)
 const val APP_FILES_ID = "appfiles"        // the app's own external files dir
+private const val VAULT_IDLE_LOCK_MS = 3 * 60 * 1000L   // lock the vault after 3 min without a touch
 
 /** Path in the route as base64url, so folder names with '/', '%', '?' or spaces cannot break it. */
 private fun encodePath(path: FsPath): String =
@@ -99,6 +106,12 @@ fun FileManagerApp(
     // Items copied into the vault from the picker; after a successful copy, ask about the originals.
     var vaultCopied by remember { mutableStateOf<List<ClipEntry>>(emptyList()) }
     var askRemoveOriginals by remember { mutableStateOf<List<ClipEntry>?>(null) }
+    var vaultOutPaths by remember { mutableStateOf<List<FsPath>>(emptyList()) }
+    var vaultOutStorage by remember { mutableStateOf<String?>(null) }
+    var vaultExported by remember { mutableStateOf<List<FsPath>>(emptyList()) }
+    var askRemoveEncrypted by remember { mutableStateOf<List<FsPath>?>(null) }
+    var vaultRefresh by remember { mutableIntStateOf(0) }
+    var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val navRoute = nav.currentBackStackEntryAsState().value?.destination?.route
     // Leaving the vault (any route except the browser/viewers/vault screens) locks it.
@@ -152,6 +165,19 @@ fun FileManagerApp(
     }
     // The "Main" tab chip: back to the Home screen.
     val openMain: () -> Unit = { goHome() }
+
+    // Vault auto-lock after a few minutes without any touch: go Home (leaving the vault locks it).
+    LaunchedEffect(vaultUnlocked) {
+        if (!vaultUnlocked) return@LaunchedEffect
+        lastTouch = System.currentTimeMillis()
+        while (true) {
+            delay(5_000L)
+            if (System.currentTimeMillis() - lastTouch >= VAULT_IDLE_LOCK_MS) {
+                goHome()
+                break
+            }
+        }
+    }
     // A launcher shortcut carries the file to open in the launch intent. Each launch intent has
     // its own token, so a later shortcut / share arriving through onNewIntent is handled again.
     var shortcutHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
@@ -214,7 +240,18 @@ fun FileManagerApp(
         }
     }
     FileManagerTheme {
-        NavHost(navController = nav, startDestination = startDestination) {
+        NavHost(
+            navController = nav,
+            startDestination = startDestination,
+            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent()
+                        lastTouch = System.currentTimeMillis()
+                    }
+                }
+            },
+        ) {
             composable("home") {
                 HomeScreen(
                     onOpenVault = { nav.navigate("vault") },
@@ -389,7 +426,17 @@ fun FileManagerApp(
                                 vaultCopied = emptyList()
                                 if (!cs.failed) askRemoveOriginals = copied
                             }
+                            if (vaultExported.isNotEmpty()) {
+                                val exported = vaultExported
+                                vaultExported = emptyList()
+                                if (!cs.failed) askRemoveEncrypted = exported
+                            }
                         },
+                        onMoveOutOfVault = if (tab.storageId == FsFactory.STORAGE_VAULT) ({ p ->
+                            vaultOutPaths = listOf(p)
+                            vaultOutStorage = null
+                        }) else null,
+                        refreshKey = vaultRefresh,
                     )
                 }
             }
@@ -498,6 +545,85 @@ fun FileManagerApp(
                     onEdit = { nav.navigate("addPair?edit=${entry.arguments?.getString("id") ?: ""}") },
                 )
             }
+        }
+        if (vaultOutPaths.isNotEmpty() && vaultOutStorage == null) {
+            val outStore = remember { AppStore(context) }
+            val choices = buildList {
+                if (FsFactory.hasSharedAccess()) add(FsFactory.STORAGE_LOCAL to Tr.t("Internal storage"))
+                add(FsFactory.STORAGE_APP_FILES to Tr.t("App files"))
+                for (v in FsFactory.removableVolumes(context)) add(v.id to v.label)
+                for (st in outStore.storages()) add(st.id to st.name)
+            }
+            AlertDialog(
+                onDismissRequest = { vaultOutPaths = emptyList() },
+                title = { Text(Tr.t("Move out of vault")) },
+                text = {
+                    Column {
+                        Text(Tr.t("Choose where to put the decrypted copy:"))
+                        for ((id, name) in choices) {
+                            TextButton(onClick = { vaultOutStorage = id }) { Text(name) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { vaultOutPaths = emptyList() }) { Text(Tr.t("Cancel")) } },
+            )
+        }
+        val outSid = vaultOutStorage
+        if (vaultOutPaths.isNotEmpty() && outSid != null) {
+            val outStore = remember { AppStore(context) }
+            val outLabel = when {
+                outSid == FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
+                outSid == FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
+                outSid.startsWith("volume:") -> FsFactory.removableVolumes(context).firstOrNull { it.id == outSid }?.label ?: outSid
+                else -> outStore.storage(outSid)?.name ?: outSid
+            }
+            FolderPickerDialog(
+                title = Tr.t("Move out of vault"),
+                subtitle = outLabel,
+                open = { FsFactory.openPrivate(context, outStore, outSid) ?: error(Tr.t("storage not available")) },
+                start = FsPath.Root,
+                allowRoot = true,
+                onDismiss = {
+                    vaultOutStorage = null
+                    vaultOutPaths = emptyList()
+                },
+                onPicked = { dest ->
+                    val entries = vaultOutPaths.map { ClipEntry(FsFactory.STORAGE_VAULT, it) }
+                    if (entries.isNotEmpty() && !FileCopier.busy) {
+                        FileCopier.start(context, entries, outSid, dest, move = false)
+                        vaultExported = vaultOutPaths
+                    }
+                    vaultOutStorage = null
+                    vaultOutPaths = emptyList()
+                },
+            )
+        }
+        askRemoveEncrypted?.let { paths ->
+            AlertDialog(
+                onDismissRequest = { askRemoveEncrypted = null },
+                title = { Text(Tr.t("Copied out of vault")) },
+                text = { Text(Tr.t("Copied out of the vault. Remove the encrypted copy?")) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askRemoveEncrypted = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                val vfs = com.nikosm.filemanager.vault.VaultManager.fs(context)
+                                if (vfs != null) {
+                                    for (path in paths) {
+                                        runCatching {
+                                            val st = vfs.stat(path)
+                                            vfs.delete(path, recursive = st.isDirectory)
+                                        }
+                                    }
+                                }
+                            }
+                            vaultRefresh++
+                        }
+                    }) { Text(Tr.t("Yes")) }
+                },
+                dismissButton = { TextButton(onClick = { askRemoveEncrypted = null }) { Text(Tr.t("No")) } },
+            )
         }
         askRemoveOriginals?.let { items ->
             AlertDialog(

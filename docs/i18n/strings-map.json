@@ -1738,5 +1738,41 @@
  "0437": {
   "en": "No",
   "src": "FileManagerApp.kt"
+ },
+ "0438": {
+  "en": "Delete forever?",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0439": {
+  "en": "This permanently deletes the item. This cannot be undone.",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0440": {
+  "en": "Empty trash?",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0441": {
+  "en": "This permanently deletes everything in the vault trash. This cannot be undone.",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0442": {
+  "en": "Password has a space at the start or end",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0443": {
+  "en": "Move out of vault",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0444": {
+  "en": "Choose where to put the decrypted copy:",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0445": {
+  "en": "Copied out of vault",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
+ },
+ "0446": {
+  "en": "Copied out of the vault. Remove the encrypted copy?",
+  "src": "VaultTrashScreen.kt/VaultScreen.kt/FileManagerApp.kt"
  }
 }

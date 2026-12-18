@@ -97,6 +97,19 @@ object VaultManager {
         val ct = AesGcm.seal(key, nonce, idx.encode(), INDEX_AAD.toByteArray(Charsets.US_ASCII))
         metaDir(context).mkdirs()
         atomicWrite(indexFile(context), nonce + ct)
+        pruneThumbs(context, idx)
+    }
+
+    /** Deletes cached encrypted thumbnails that no longer belong to any entry (renamed, replaced, deleted). */
+    private fun pruneThumbs(context: Context, idx: VaultIndex) {
+        runCatching {
+            val keep = HashSet<String>()
+            for (e in idx.all()) {
+                val p = com.nikosm.filemanager.fs.FsPath.of(idx.pathOf(e).joinToString("/"))
+                keep += com.nikosm.filemanager.ui.Thumbs.vaultThumbName(p, e.size, e.mtime)
+            }
+            thumbsDir(context).listFiles()?.forEach { f -> if (f.isFile && f.name !in keep) f.delete() }
+        }
     }
 
     fun unlockPassword(context: Context, password: String) {

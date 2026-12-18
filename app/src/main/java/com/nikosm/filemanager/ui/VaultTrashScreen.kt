@@ -2,6 +2,8 @@
 
 package com.nikosm.filemanager.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,6 +69,8 @@ fun VaultTrashScreen(onBack: () -> Unit, onOpenVault: () -> Unit) {
 private fun VaultTrashContent(mod: Modifier) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    var confirmEmpty by remember { mutableStateOf(false) }
     val index = remember(tick) { VaultManager.indexOrNull() }
     val trashed = remember(tick) {
         index?.let { idx ->
@@ -95,19 +99,46 @@ private fun VaultTrashContent(mod: Modifier) {
                         VaultManager.saveIndex(context)
                         tick++
                     }) { Text(Tr.t("Restore")) }
-                    TextButton(onClick = {
-                        VaultManager.deleteForever(context, e.id)
-                        tick++
-                    }) { Text(Tr.t("Delete forever")) }
+                    TextButton(onClick = { confirmDelete = e.id }) { Text(Tr.t("Delete forever")) }
                 }
             }
             OutlinedButton(
-                onClick = {
-                    VaultManager.emptyTrash(context)
-                    tick++
-                },
+                onClick = { confirmEmpty = true },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(Tr.t("Empty trash")) }
         }
+    }
+    if (confirmDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(Tr.t("Delete forever?")) },
+            text = { Text(Tr.t("This permanently deletes the item. This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = confirmDelete
+                    confirmDelete = null
+                    if (id != null) {
+                        VaultManager.deleteForever(context, id)
+                        tick++
+                    }
+                }) { Text(Tr.t("Yes")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(Tr.t("No")) } },
+        )
+    }
+    if (confirmEmpty) {
+        AlertDialog(
+            onDismissRequest = { confirmEmpty = false },
+            title = { Text(Tr.t("Empty trash?")) },
+            text = { Text(Tr.t("This permanently deletes everything in the vault trash. This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEmpty = false
+                    VaultManager.emptyTrash(context)
+                    tick++
+                }) { Text(Tr.t("Yes")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(Tr.t("No")) } },
+        )
     }
 }

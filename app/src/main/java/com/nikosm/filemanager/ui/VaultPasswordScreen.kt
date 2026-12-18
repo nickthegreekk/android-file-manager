@@ -107,6 +107,7 @@ private fun VaultPasswordContent(mod: Modifier) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        if (newPw.isNotEmpty() && newPw != newPw.trim()) Text(Tr.t("Password has a space at the start or end"), color = MaterialTheme.colorScheme.error)
         if (newPw2.isNotEmpty() && newPw != newPw2) Text(Tr.t("Passwords do not match"), color = MaterialTheme.colorScheme.error)
         if (pwMsg != null) {
             Text(pwMsg.orEmpty(), color = if (pwOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)

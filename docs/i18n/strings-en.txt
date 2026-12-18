@@ -434,3 +434,12 @@
 0435 = Copied to the vault. Remove the original (unencrypted) file?
 0436 = Yes
 0437 = No
+0438 = Delete forever?
+0439 = This permanently deletes the item. This cannot be undone.
+0440 = Empty trash?
+0441 = This permanently deletes everything in the vault trash. This cannot be undone.
+0442 = Password has a space at the start or end
+0443 = Move out of vault
+0444 = Choose where to put the decrypted copy:
+0445 = Copied out of vault
+0446 = Copied out of the vault. Remove the encrypted copy?
