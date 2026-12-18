@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.data.CopyProgress
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import com.nikosm.filemanager.i18n.Tr
@@ -155,6 +156,7 @@ fun BrowserScreen(
     onAddFromStorage: (() -> Unit)? = null,
     onAddToVault: ((List<FsPath>) -> Unit)? = null,
     onMoveToVault: ((FsPath) -> Unit)? = null,
+    onCopyFinished: ((CopyProgress) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -260,6 +262,7 @@ fun BrowserScreen(
         if (cs != null && !cs.running) {
             reload++
             if (cs.clearClip) FileClipboard.clear()
+            onCopyFinished?.invoke(cs)
             val msg = cs.finished ?: Tr.t("Copy finished")
             snack.showSnackbar(msg)
             FileCopier.clear()

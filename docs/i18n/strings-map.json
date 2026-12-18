@@ -1722,5 +1722,21 @@
  "0433": {
   "en": "Move to vault",
   "src": "BrowserScreen.kt"
+ },
+ "0434": {
+  "en": "Copied to vault",
+  "src": "FileManagerApp.kt"
+ },
+ "0435": {
+  "en": "Copied to the vault. Remove the original (unencrypted) file?",
+  "src": "FileManagerApp.kt"
+ },
+ "0436": {
+  "en": "Yes",
+  "src": "FileManagerApp.kt"
+ },
+ "0437": {
+  "en": "No",
+  "src": "FileManagerApp.kt"
  }
 }

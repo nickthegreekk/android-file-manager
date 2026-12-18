@@ -1,4 +1,10 @@
 package com.nikosm.filemanager.ui
+import com.nikosm.filemanager.data.AppStore
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateListOf
 import com.nikosm.filemanager.data.FileCopier
 import androidx.compose.runtime.collectAsState
@@ -90,6 +96,9 @@ fun FileManagerApp(
     val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
     // Items waiting for the vault to be unlocked before they are moved in ("Move to vault").
     val vaultMoveQueue = remember { mutableStateListOf<ClipEntry>() }
+    // Items copied into the vault from the picker; after a successful copy, ask about the originals.
+    var vaultCopied by remember { mutableStateOf<List<ClipEntry>>(emptyList()) }
+    var askRemoveOriginals by remember { mutableStateOf<List<ClipEntry>?>(null) }
 
     val navRoute = nav.currentBackStackEntryAsState().value?.destination?.route
     // Leaving the vault (any route except the browser/viewers/vault screens) locks it.
@@ -284,7 +293,7 @@ fun FileManagerApp(
                 VaultTrashScreen(onBack = { nav.popBackStack() }, onOpenVault = { nav.navigate("vault") })
             }
             composable("vaultAdd") {
-                VaultAddScreen(onDone = { nav.popBackStack() })
+                VaultAddScreen(onDone = { nav.popBackStack() }, onAdded = { vaultCopied = it })
             }
             composable("search") {
                 SearchScreen(
@@ -374,6 +383,13 @@ fun FileManagerApp(
                                 nav.navigate("vault")
                             }
                         }) else null,
+                        onCopyFinished = { cs ->
+                            if (vaultCopied.isNotEmpty()) {
+                                val copied = vaultCopied
+                                vaultCopied = emptyList()
+                                if (!cs.failed) askRemoveOriginals = copied
+                            }
+                        },
                     )
                 }
             }
@@ -482,6 +498,39 @@ fun FileManagerApp(
                     onEdit = { nav.navigate("addPair?edit=${entry.arguments?.getString("id") ?: ""}") },
                 )
             }
+        }
+        askRemoveOriginals?.let { items ->
+            AlertDialog(
+                onDismissRequest = { askRemoveOriginals = null },
+                title = { Text(Tr.t("Copied to vault")) },
+                text = { Text(Tr.t("Copied to the vault. Remove the original (unencrypted) file?")) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askRemoveOriginals = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                val appStore = AppStore(context)
+                                for (e in items) {
+                                    runCatching {
+                                        val fs = FsFactory.openPrivate(context, appStore, e.storageId)
+                                        try {
+                                            if (fs != null) {
+                                                val st = fs.stat(e.path)
+                                                fs.delete(e.path, recursive = st.isDirectory)
+                                            }
+                                        } finally {
+                                            FsFactory.close(fs)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }) { Text(Tr.t("Yes")) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { askRemoveOriginals = null }) { Text(Tr.t("No")) }
+                },
+            )
         }
     }
 }

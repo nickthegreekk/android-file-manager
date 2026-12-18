@@ -36,7 +36,7 @@ import com.nikosm.filemanager.i18n.Tr
 
 /** Pick a storage, then files/folders to copy into the vault (encrypted on the way in). */
 @Composable
-fun VaultAddScreen(onDone: () -> Unit) {
+fun VaultAddScreen(onDone: () -> Unit, onAdded: (List<ClipEntry>) -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     var picked by remember { mutableStateOf<String?>(null) }
@@ -95,6 +95,7 @@ fun VaultAddScreen(onDone: () -> Unit) {
                 val entries = chosen.map { ClipEntry(sid, it) }
                 if (entries.isNotEmpty() && !FileCopier.busy) {
                     FileCopier.start(context, entries, FsFactory.STORAGE_VAULT, FsPath.Root, move = false)
+                    onAdded(entries)
                 }
                 onDone()
             },

@@ -1831,3 +1831,13 @@ User decisions (answered point by point), then the implementation choices.
   several items. Verified Redmi: vault FAB → Add items → Internal storage → Download → tap
   zz_tap_test.txt → vault lists it, picker closed, Download copy kept. Release APK same code 27:
   md5 6109cdca1108240e400baab1ea51e57f, sha256 4ffa9e15149f9785bc4803a609b740034c7b9f78d9fb887a061b6ed81d5055f7.
+
+## 2026-12-18 — after "Add to vault": ask whether to remove the original (not built yet)
+- VaultAddScreen(onAdded) reports the ClipEntry list it started copying; BrowserScreen gets an
+  optional onCopyFinished(CopyProgress) called in its copyState effect on finish (before snackbar);
+  FileManagerApp keeps `vaultCopied` and on success (!cs.failed) shows an AlertDialog
+  "Copied to vault" / "Copied to the vault. Remove the original (unencrypted) file?" Yes / No.
+  Yes → deletes each source (FsFactory.openPrivate → stat → delete recursive=isDirectory) in
+  Dispatchers.IO; No just closes. "Move to vault" (move=true) unchanged, no dialog.
+- New strings 0434–0437 (title, question, Yes, No), blank in other languages. Compile + tests green.
+  APK NOT rebuilt (user: "Don't rebuild yet").

@@ -430,3 +430,7 @@
 0431 = Add from storage
 0432 = Add items
 0433 = Move to vault
+0434 = Copied to vault
+0435 = Copied to the vault. Remove the original (unencrypted) file?
+0436 = Yes
+0437 = No
