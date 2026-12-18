@@ -2108,3 +2108,39 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   walked the cache directory on the caller's thread = main once per 60 s); decodeCached() helper.
 - Verified Redmi b118: Photos first and second open list identical dates; Picture info on PNG
   (Dimensions) and a Camera JPEG (Date taken, Camera, Exposure via ExifHead). 110 tests green.
+
+## Unreleased (debug b119) — robustness sweep: vault lock during transfers, timeouts, memoized listings, rotation/back checks
+- Vault auto-lock during an operation: FileCopier exposes `vaultTransfer: StateFlow<Boolean>`
+  (true while the running copy/move reads from or writes to the vault; set in start(), cleared
+  in the job's finally). FileManagerApp: all VaultManager.lock() calls (leaving the vault route,
+  tab switch away from the vault, vault tab onExit) go through `lockVault()`: while a vault
+  transfer is running the lock is only remembered (pendingVaultLock) and applied by a
+  LaunchedEffect as soon as vaultTransfer turns false — locking mid-transfer used to make
+  FileCopier's VaultFs calls throw "vault locked" and fail the copy, leaving .part cleanup.
+  The 3-minute idle loop also skips (continues) while a vault transfer is running, so the timer
+  does not restart and the vault locks right after the transfer ends if it was already idle.
+- SMB timeouts: SmbFs creates SMBClient(SmbConfig.builder().withTimeout(15s).withSoTimeout(30s));
+  SftpFs sets SSHClient connectTimeout=15000 ms, timeout (SO_TIMEOUT)=30000 ms. New
+  FsException.Timeout(path) ("connection timed out: <path>") + Throwable.isTimeout() helper in
+  core/fs (walks causes for SocketTimeoutException / TimeoutException). SmbFs/SftpFs map timeouts
+  to it and do NOT retry on a fresh connection when the first attempt timed out (the retry used to
+  double the wait); other transport failures still retry once. FsErrorTest 2 tests.
+- Large listings: BrowserScreen's filtered/sorted `shown` and MediaScreen's `albums`/`shown` were
+  recomputed on every recomposition (selection taps etc.); now `remember(entries, showHidden,
+  query, sort, ascending)` and `remember(current, album, sortBy)`.
+- Orientation: MainActivity declares configChanges orientation|screenSize|screenLayout|
+  smallestScreenSize|keyboardHidden, so rotation keeps Compose state (no recreation). Verified
+  Redmi b119: Storage analysis open, user_rotation 1 → landscape still on the same screen with
+  data (Storage analysis title + Internal storage card); restored user_rotation 0 and
+  accelerometer_rotation 1.
+- Back: verified on Redmi b119: Browser Download → back → parent (Internal storage root);
+  selection mode → back clears selection (stays in folder); root → back → Home; Home → back leaves
+  the app (top activity becomes the previous app). BackHandlers already present: Browser (climb/
+  exit), Media (clear selection/back), VaultScreen (Home), VaultAddScreen (onDone), TextEditor
+  (dirty → discard dialog). AlertDialogs/DropdownMenus dismiss with back via their own
+  onDismissRequest. Manifest keeps android:enableOnBackInvokedCallback="true".
+- Very large listing: created /sdcard/Download/bigfolder with 2000 files on the Redmi, opened it in
+  the browser: entries visible in ~2.25 s including ~2 s of uiautomator-dump latency; sorted list
+  shown (f1, f10, …). Folder removed afterwards.
+- Not device-tested: real SMB/SFTP timeout and the idle-lock-during-transfer path (would need an
+  unreachable server / a 3-minute idle vault copy); covered by code review + FsErrorTest.

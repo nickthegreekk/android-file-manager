@@ -275,17 +275,21 @@ fun MediaScreen(
     }
 
     val current = items
-    val albums = current.orEmpty().mapNotNull { it.bucket }.distinct().sorted()
-    val shown = current.orEmpty()
-        .filter { album == null || it.bucket == album }
-        .let { list ->
-            when (sortBy) {
-                MediaSort.DATE_DESC -> list.sortedByDescending { it.dateMillis }
-                MediaSort.DATE_ASC -> list.sortedBy { it.dateMillis }
-                MediaSort.SIZE_DESC -> list.sortedByDescending { it.size }
-                MediaSort.NAME -> list.sortedBy { it.name.lowercase() }
+    // Filtering/sorting is memoized: a large library is not re-sorted on every recomposition
+    // (selection taps, menu state …).
+    val albums = remember(current) { current.orEmpty().mapNotNull { it.bucket }.distinct().sorted() }
+    val shown = remember(current, album, sortBy) {
+        current.orEmpty()
+            .filter { album == null || it.bucket == album }
+            .let { list ->
+                when (sortBy) {
+                    MediaSort.DATE_DESC -> list.sortedByDescending { it.dateMillis }
+                    MediaSort.DATE_ASC -> list.sortedBy { it.dateMillis }
+                    MediaSort.SIZE_DESC -> list.sortedByDescending { it.size }
+                    MediaSort.NAME -> list.sortedBy { it.name.lowercase() }
+                }
             }
-        }
+    }
     // The viewer pages through this list when a photo is opened from here (see PhotoGallery).
     LaunchedEffect(kind, shown) {
         if (kind == MediaKind.IMAGE) {

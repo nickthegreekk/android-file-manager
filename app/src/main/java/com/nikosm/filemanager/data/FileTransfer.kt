@@ -84,6 +84,11 @@ object FileCopier {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     val busy: Boolean get() = job?.isActive == true
+
+    private val _vaultTransfer = MutableStateFlow(false)
+
+    /** True while the running copy/move reads from or writes to the vault (locking waits for it). */
+    val vaultTransfer: StateFlow<Boolean> = _vaultTransfer
     private var appContext: Context? = null
 
     private val _hidden = MutableStateFlow(false)
@@ -119,6 +124,8 @@ object FileCopier {
         if (entries.isEmpty() || busy) return
         val app = context.applicationContext
         appContext = app
+        _vaultTransfer.value = destStorageId == FsFactory.STORAGE_VAULT ||
+            entries.any { it.storageId == FsFactory.STORAGE_VAULT }
         _hidden.value = false
         _state.value = CopyProgress(running = true, moved = move)
         TransferService.start(app)
@@ -271,6 +278,7 @@ object FileCopier {
                     failed = true,
                 )
             } finally {
+                _vaultTransfer.value = false
                 for (f in opened.values) FsFactory.close(f)
             }
         }

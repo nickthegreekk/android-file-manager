@@ -113,6 +113,22 @@ fun FileManagerApp(
     var askRemoveEncrypted by remember { mutableStateOf<List<FsPath>?>(null) }
     var vaultRefresh by remember { mutableIntStateOf(0) }
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var pendingVaultLock by remember { mutableStateOf(false) }
+    val vaultTransfer by FileCopier.vaultTransfer.collectAsState()
+
+    // Leaving the vault (or the idle timer) asks to lock it. While a copy/move that touches the
+    // vault is running the lock waits: locking mid-transfer would make FileCopier's vault
+    // reads/writes fail with "vault locked". The lock happens as soon as the transfer ends.
+    fun lockVault() {
+        if (FileCopier.vaultTransfer.value) pendingVaultLock = true
+        else com.nikosm.filemanager.vault.VaultManager.lock()
+    }
+    LaunchedEffect(vaultTransfer, pendingVaultLock) {
+        if (pendingVaultLock && !vaultTransfer) {
+            pendingVaultLock = false
+            com.nikosm.filemanager.vault.VaultManager.lock()
+        }
+    }
 
     val navRoute = nav.currentBackStackEntryAsState().value?.destination?.route
     // Leaving the vault (any route except the browser/viewers/vault screens) locks it.
@@ -121,7 +137,7 @@ fun FileManagerApp(
         val keepsVault = r.startsWith("browse") || r.startsWith("image") || r.startsWith("text") || r.startsWith("pdf") ||
             r.startsWith("play") || r.startsWith("archive") || r.startsWith("vault")
         if (!keepsVault && com.nikosm.filemanager.vault.VaultManager.isUnlocked()) {
-            com.nikosm.filemanager.vault.VaultManager.lock()
+            lockVault()
         }
     }
     val vaultUnlocked by com.nikosm.filemanager.vault.VaultManager.unlocked.collectAsState()
@@ -129,7 +145,7 @@ fun FileManagerApp(
     // Lock the vault as soon as the active tab is not the vault (tab switch, back to Home, close).
     LaunchedEffect(activeTabStorage, tabs.tabs.size) {
         if (activeTabStorage != FsFactory.STORAGE_VAULT && com.nikosm.filemanager.vault.VaultManager.isUnlocked()) {
-            com.nikosm.filemanager.vault.VaultManager.lock()
+            lockVault()
         }
     }
     // Persist tabs + clipboard on every change.
@@ -174,6 +190,8 @@ fun FileManagerApp(
         while (true) {
             delay(5_000L)
             if (System.currentTimeMillis() - lastTouch >= VAULT_IDLE_LOCK_MS) {
+                // Wait for a vault transfer to finish instead of breaking it (see lockVault).
+                if (FileCopier.vaultTransfer.value) continue
                 goHome()
                 break
             }
@@ -417,7 +435,7 @@ fun FileManagerApp(
                         },
                         onExit = {
                             if (tab.storageId == FsFactory.STORAGE_VAULT) {
-                                com.nikosm.filemanager.vault.VaultManager.lock()
+                                lockVault()
                                 goHome()
                             } else {
                                 leaveBrowser()

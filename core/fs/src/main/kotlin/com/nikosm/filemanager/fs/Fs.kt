@@ -22,9 +22,22 @@ data class FsStat(
 sealed class FsException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class NotFound(path: FsPath, cause: Throwable? = null) : FsException("no such file: $path", cause)
     class AccessDenied(path: FsPath, cause: Throwable? = null) : FsException("access denied: $path", cause)
+    class Timeout(path: FsPath, cause: Throwable? = null) : FsException("connection timed out: $path", cause)
     class Unsupported(what: String, path: FsPath) : FsException("$what is not supported by ${path}'s backend")
     class Other(path: FsPath, cause: Throwable) :
         FsException("$path: ${cause.message ?: cause::class.simpleName}", cause)
+}
+
+/** True when this throwable or one of its causes is a socket or operation timeout. */
+fun Throwable.isTimeout(): Boolean {
+    var t: Throwable? = this
+    var depth = 0
+    while (t != null && depth < 16) {
+        if (t is java.net.SocketTimeoutException || t is java.util.concurrent.TimeoutException) return true
+        t = t.cause
+        depth++
+    }
+    return false
 }
 
 /** How a write stream starts. */

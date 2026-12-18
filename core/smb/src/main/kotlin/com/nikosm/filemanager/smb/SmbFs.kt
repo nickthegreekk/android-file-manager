@@ -12,6 +12,7 @@ import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
+import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File
@@ -19,6 +20,7 @@ import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.FsStat
+import com.nikosm.filemanager.fs.isTimeout
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +30,7 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 
 /**
  * An SMB2/3 share as an [Fs], over smbj.
@@ -40,6 +43,10 @@ import java.io.OutputStream
  * writes at an offset for resumed transfers (smbj's File.write(buffer, offset) is there, the
  * bookkeeping is not), and verification of [setMtime] against Samba — see docs/DECISIONS.md.
  */
+/** TCP connect / negotiate timeout and socket read timeout for every SMB session. */
+private const val CONNECT_TIMEOUT_SECONDS = 15L
+private const val IO_TIMEOUT_SECONDS = 30L
+
 class SmbFs(
     private val target: SmbTarget,
     private val password: String,
@@ -53,7 +60,12 @@ class SmbFs(
 
     private fun share(): DiskShare = synchronized(lock) {
         diskShare ?: run {
-            val newClient = SMBClient()
+            val newClient = SMBClient(
+                SmbConfig.builder()
+                    .withTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withSoTimeout(IO_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .build(),
+            )
             try {
                 val connection = newClient.connect(target.host, target.port)
                 val session = connection.authenticate(
@@ -68,9 +80,10 @@ class SmbFs(
                 connected.also { diskShare = it }
             } catch (e: Exception) {
                 runCatching { newClient.close() }
-                throw when (e) {
-                    is FsException -> e
-                    is SMBApiException -> e.translate(FsPath.Root)
+                throw when {
+                    e is FsException -> e
+                    e is SMBApiException -> e.translate(FsPath.Root)
+                    e.isTimeout() -> FsException.Timeout(FsPath.Root, e)
                     else -> FsException.Other(FsPath.Root, e)
                 }
             } catch (t: Throwable) {
@@ -117,6 +130,9 @@ class SmbFs(
             } catch (e: FsException) {
                 throw e
             } catch (e: Exception) {
+                // A timeout means the server is not answering: report it at once (a retry would
+                // only double the wait). Other connection-level failures get one fresh attempt.
+                if (e.isTimeout()) throw FsException.Timeout(on, e)
                 reset()
                 try {
                     share().block()
@@ -125,7 +141,7 @@ class SmbFs(
                 } catch (e2: FsException) {
                     throw e2
                 } catch (e2: Exception) {
-                    throw FsException.Other(on, e2)
+                    throw if (e2.isTimeout()) FsException.Timeout(on, e2) else FsException.Other(on, e2)
                 }
             }
         }

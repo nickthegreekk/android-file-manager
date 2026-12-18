@@ -3,6 +3,7 @@ package com.nikosm.filemanager.sftp
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.fs.FsPath
+import com.nikosm.filemanager.fs.isTimeout
 import com.nikosm.filemanager.fs.FsStat
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,10 @@ import java.io.OutputStream
  *   `rename(..., replace = false)` checks the target first and refuses; a race window remains that
  *   no v3 server can close.
  */
+/** TCP connect timeout and socket read timeout (ms) for every SFTP connection. */
+private const val CONNECT_TIMEOUT_MS = 15_000
+private const val IO_TIMEOUT_MS = 30_000
+
 class SftpFs(
     private val target: SftpTarget,
     private val String: String,
@@ -61,6 +66,8 @@ class SftpFs(
         sftp ?: run {
             ensureBundledBouncyCastle()
             val newSsh = SSHClient()
+            newSsh.connectTimeout = CONNECT_TIMEOUT_MS
+            newSsh.timeout = IO_TIMEOUT_MS
             var keyRejected = false
             try {
                 newSsh.addHostKeyVerifier(object : HostKeyVerifier {
@@ -95,6 +102,7 @@ class SftpFs(
                 throw when {
                     keyRejected -> FsException.Other(FsPath.Root, HostKeyChangedException(e))
                     e is SFTPException -> e.translate(FsPath.Root)
+                    e.isTimeout() -> FsException.Timeout(FsPath.Root, e)
                     else -> FsException.Other(FsPath.Root, e)
                 }
             }
@@ -125,6 +133,9 @@ class SftpFs(
         } catch (e: FsException) {
             throw e
         } catch (e: Exception) {
+            // A timeout means the server is not answering: report it at once (a retry would only
+            // double the wait). Other transport failures get one fresh connection.
+            if (e.isTimeout()) throw FsException.Timeout(on, e)
             reset()
             try {
                 client().block()
@@ -133,7 +144,7 @@ class SftpFs(
             } catch (e2: FsException) {
                 throw e2
             } catch (e2: Exception) {
-                throw FsException.Other(on, e2)
+                throw if (e2.isTimeout()) FsException.Timeout(on, e2) else FsException.Other(on, e2)
             }
         }
     }

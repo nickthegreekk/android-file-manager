@@ -304,10 +304,14 @@ fun BrowserScreen(
         SortBy.DATE -> compareBy { it.mtimeMillis }
         SortBy.TYPE -> compareBy { it.path.name.substringAfterLast('.', "").lowercase() }
     }
-    val shown = entries
-        .filter { showHidden || !it.path.name.startsWith(".") }
-        .filter { query.isBlank() || it.path.name.contains(query.trim(), ignoreCase = true) }
-        .sortedWith(compareBy<FsStat> { !it.isDirectory }.then(if (ascending) comparator else comparator.reversed()))
+    // Sorted/filtered once per list or option change, not on every recomposition (selection
+    // taps, banner updates …): a folder with thousands of entries must stay smooth.
+    val shown = remember(entries, showHidden, query, sort, ascending) {
+        entries
+            .filter { showHidden || !it.path.name.startsWith(".") }
+            .filter { query.isBlank() || it.path.name.contains(query.trim(), ignoreCase = true) }
+            .sortedWith(compareBy<FsStat> { !it.isDirectory }.then(if (ascending) comparator else comparator.reversed()))
+    }
 
     val cutHere: Set<FsPath> = if (FileClipboard.cut && clip.isNotEmpty()) {
         clip.filter { it.storageId == storageId }.map { it.path }.toSet()
