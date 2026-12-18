@@ -1826,3 +1826,8 @@ User decisions (answered point by point), then the implementation choices.
   (15 B)", vault lists it, Download copy gone.
   Releases/FileManager-1.0.25-release.apk same code 27: md5 8ffdea5c67cce04abfa10d4e50d9dc9c,
   sha256 769846a12a11b87346fc654da605667e816b4db3a4d67de71e9e28c072f2dc40 (11,246,656 B).
+- 1.0.25 rebuild #4 (commit 8a8594c): Add-to-vault picker single-tap: openEntry() with onAddToVault != null
+  adds a file immediately (folders still navigate); long-press Select → Add to vault still works for
+  several items. Verified Redmi: vault FAB → Add items → Internal storage → Download → tap
+  zz_tap_test.txt → vault lists it, picker closed, Download copy kept. Release APK same code 27:
+  md5 6109cdca1108240e400baab1ea51e57f, sha256 4ffa9e15149f9785bc4803a609b740034c7b9f78d9fb887a061b6ed81d5055f7.
