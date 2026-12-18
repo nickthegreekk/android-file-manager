@@ -1927,3 +1927,33 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   - Entry menu → Print on the BOM file opened the Android print dialog (Save as PDF, Page 1 of 1),
     so the Print.kt TextCodec.decode path works too.
   Test files deleted from Download afterwards.
+
+## Unreleased (release build 1.0.25/fix) — Photos/Videos sort by capture date, not copy date
+- User (daily driver duchamp 8HHIR4CEKFOJDAO7): copied older pics/videos; Photos → Newest first
+  listed them by the copied date. Cause: MediaIndex.list read DATE_MODIFIED only.
+- Device findings: MediaStore DATE_TAKEN is populated for most copied photos/videos (e.g.
+  PXL_20240816 → 1723804853330); NULL for 38 images (WhatsApp, screenshots, downloads, some camera
+  JPGs) and 47 videos (YouTube downloads + 2024-09-04-145502939.mp4). The NULL camera JPG had EXIF
+  DateTime 2024:01:20 12:33:08 (no DateTimeOriginal). One old video has mvhd creation 0 and no
+  metadata date at all → its name carries 2024-09-04.
+- New data/MediaDates.kt (pure JVM): fromExif ("yyyy:MM:dd HH:mm:ss", local), fromVideoTag
+  ("yyyyMMdd'T'HHmmss.SSS'Z'" / ISO, UTC), fromName (first plausible 20xx date in the name,
+  optional HHmmss time: IMG_20240120_123308, Screenshot_20251219-171926, 20250106_165933,
+  2024-09-04-145502939, IMG-20260115-WA0000, PXL_20240816_104053330 → date-only when the digits
+  after are 9-long ms). Dates before 1980 are rejected: the retriever reports 19700101T000000.000Z
+  when the video creation time is 0 — first test on the daily driver showed Velkira rows with an
+  empty date ("60.4 MB ·  · bucket · 4:16") because formatDate(0)=="".
+- MediaIndex.list: columns now include DATE_TAKEN (index 5; DURATION moves to 6). dateMillis =
+  DATE_TAKEN>0 ?: for IMAGE: ExifInterface(path) DATETIME_ORIGINAL then DATETIME;
+  for VIDEO: MediaMetadataRetriever METADATA_KEY_DATE; then MediaDates.fromName(name); last resort
+  DATE_MODIFIED*1000. AUDIO skips the file reads.
+- MediaDatesTest (4 tests: exif local, video tag UTC incl. 1970 rejection, camera/screenshot/
+  messenger name patterns, garbage names, pre-1980). Full suite 107 tests (all modules incl.
+  :core:vault:test) green. README: media line + 108 tests.
+- Daily driver (release-signed build with keystore.properties, installed -r over 1.0.25 code 27 —
+  same version, same key), UI is Greek: Photos list top = Dec 18 items then PXL_20261218 09:58…
+  scrolling found PXL_20241012 → 12 Οκτ 2024 11:25, IMG_20240904_113303 (NULL taken, EXIF) →
+  4 Σεπ 2024 11:33, PXL_20240816 → 16 Αυγ 2024 13:40, IMG_20240120_123350/123308 (EXIF) →
+  20 Ιαν 2024 12:33. Videos after the 1970 fix: Velkira-OMFG rows show dates again; scroll found
+  2024-09-04-145502939.mp4 → 4 Σεπ 2024, 00:00 (name), bottom of list. Daily driver now runs this
+  unreleased build (same version string 1.0.25).

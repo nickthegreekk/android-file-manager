@@ -116,7 +116,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
 - **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort, the same
   **View** button (List, Detail list, Three icons, Four icons) for lists and thumbnail grids,
-  multi-select, and the same entry actions as the browser.
+  multi-select, and the same entry actions as the browser. Newest/Oldest first sort by the **date
+  the photo or video was taken** — MediaStore DATE_TAKEN, else EXIF, video metadata or a date in the
+  file name — so copied files keep their real dates instead of showing the copy date.
 
 ### Settings
 - Appearance: System / Light / Dark theme; **Material You** wallpaper colours or eight accent colours.
@@ -150,7 +152,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (103 tests, core + app).
+settled runs under JUnit with no device, network or Android runtime (107 tests, core + app).
 
 ## Build
 
