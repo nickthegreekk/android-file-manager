@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.25** (versionCode 27). No ads, no analytics, no cloud, no root.
+**Status: 1.0.26** (versionCode 28). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -22,12 +22,23 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   bookmarks, sync pairs, search, trash, settings). One tab per storage/folder; long-press a chip to
   name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
   the app is killed.
+- **Home**: "On this device" cards (Storage usage, Videos/Photos/Music tiles, Internal storage,
+  Vault, App files, Installed apps, removable volumes) and collapsible **Bookmarks**, **Storages**
+  and **Sync pairs** sections — a header with the item count and a chevron opens or closes each
+  list.
+- **Storage analysis** (tap the Storage card on Home): a donut of what fills the shared storage by
+  category (Videos, Photos, Music, Documents, Archives, APK files, Other, plus Apps & system), the
+  used/free summary, the category list, the **biggest files of each category** and the files over
+  10 MB. Every section has a **More** button that opens the full list, **biggest file first**; a
+  file row opens its folder in the browser.
 - **Browser**: four view modes — **List** (compact single-line rows), **Detail list** (default: icon, name,
-  size and date), **Three icons** and **Four icons** grids — picked from the **View** button; sort,
-  breadcrumbs, hidden-files toggle, search (local and remote). The top bar ends (from the right)
-  with the three-dot menu, **Refresh**, then View. The floating folder button opens the Create
-  menu: **New folder** and **New text file** (a `.txt` created empty and opened in the editor).
-  Hold an icon to start multi-selection, hold a name for the entry menu.
+  size and date), **Three icons** and **Four icons** grids — picked from the **View** button;
+  breadcrumbs, search (local and remote). The top bar ends (from the right) with the **⋮** menu
+  (Sort, Show hidden files, Bookmark this folder, Move deleted items to Trash), **Refresh**, then
+  View. The floating folder button opens the Create menu: **New folder** and **New text file**
+  (a `.txt` created empty and opened in the editor). Hold an icon to start multi-selection, hold a
+  name for the entry menu. The selection toolbar is the same everywhere: ✕ · "N selected" ·
+  Share · Copy · Cut · Delete · ⋮ (Compress (zip), Add to vault, Open with, Add to home screen).
   Actions: copy, cut (move), paste, rename, delete, share, Open with,
   **Compress (zip)** (hold a name, or select several items and pick a name → a `<name>.zip` in the
   same folder, never overwriting), **Extract here** on archives (hold a zip/tar/gz name), Properties
@@ -44,7 +55,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot
   before an app's name shows its backup state: **gray** = the installed version is backed up,
   **red** = a newer version was installed after the backup, **no dot** = no backup (legend on
-  screen).
+  screen). Sort by name / size and the Show system apps toggle are in the top-bar **⋮** menu.
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
   action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
   own line, and can be hidden or cancelled.
@@ -69,9 +80,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   - The vault has its own **Vault trash** (restore, delete forever, empty — all with
     confirmations) — separate from the normal Trash. Search never enters the vault.
   - Leaving the vault, switching tabs, backgrounding the app, or **3 minutes without a touch**
-    locks it; a locked vault asks for the password/fingerprint first. Settings → Security has
-    separate **Change vault password**, **Vault trash** and **Vault settings** (fingerprint,
-    lock now) screens, each able to unlock in place.
+    locks it; a locked vault asks for the password/fingerprint first. The lock waits while a
+    copy/move that reads or writes the vault is running, then locks as soon as the transfer ends.
+    Settings → Security has **Change vault password**, **Vault settings** (fingerprint, lock now),
+    **Vault trash** and **Backup & restore** rows, each opening its screen with inline unlock.
 - **Encrypted backup** (Settings → Security → **Backup & restore**): exports a password-protected
   file via the SAF picker containing settings, servers and their passwords, SFTP keys, sync pairs,
   bookmarks and SSH host-key pins (AES-256-GCM, PBKDF2 600 000 iterations). Restore merges by id;
@@ -97,7 +109,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Engine**: change detection is (size, mtime) per side against a SQLite index; writes go to
   `name.part` and are renamed into place; an interrupted transfer resumes from the leftover `.part`
   plus a sidecar that pins the source version; an unreadable listing aborts the run rather than
-  treating files as deleted. Manual and scheduled runs share a per-pair lock.
+  treating files as deleted, and every folder that could not be listed is reported. The index is
+  rebuildable — a database from a newer build is recreated and the next run re-compares everything.
+  Manual and scheduled runs share a per-pair lock.
 
 ### Viewers, editors, printing
 - **Photos**: full-screen viewer with swipe paging, pinch/double-tap zoom and pan, EXIF rotation,
@@ -112,26 +126,43 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   controls, gestures, subtitles (embedded tracks and external `.srt`, rendered as white
   medium-weight text with a dark outline and no background box), and an arm64 FFmpeg audio
   extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play.
-- **Text editor** (save, discard guard) and **PDF viewer** (pager, pinch/double-tap zoom).
+- **Text editor** (save, discard guard; keeps the file's encoding — UTF-8, UTF-16 with BOM, or
+  Latin-1 as a fallback — so non-UTF-8 text is neither garbled on open nor corrupted on save) and
+  **PDF viewer** (pager, pinch/double-tap zoom). Print is in the **⋮** menu on both.
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
-- **Photos / Videos / Music** screens from Home: MediaStore lists, album filter, sort, the same
-  **View** button (List, Detail list, Three icons, Four icons) for lists and thumbnail grids,
-  multi-select, and the same entry actions as the browser. Newest/Oldest first sort by the **date
-  the photo or video was taken** — MediaStore DATE_TAKEN, else EXIF, video metadata or a date in the
-  file name — so copied files keep their real dates instead of showing the copy date.
+- **Photos / Videos / Music** screens from Home: MediaStore lists, the same **View** button (List,
+  Detail list, Three icons, Four icons) for lists and thumbnail grids, multi-select, and the same
+  entry actions as the browser. Sort (Newest / Oldest / Largest / Name) and the album filter are in
+  the top-bar **⋮** menu. Newest/Oldest first sort by the **date the photo or video was taken** —
+  MediaStore DATE_TAKEN, else EXIF, video metadata or a date in the file name (cached per file
+  version) — so copied files keep their real dates instead of showing the copy date.
 
 ### Settings
-- Appearance: System / Light / Dark theme; **Material You** wallpaper colours or eight accent colours.
-- Language: System / English / Ελληνικά / Español / Português / Português (BR).
-- Security: **Change vault password**, **Vault trash**, **Vault settings** (fingerprint unlock,
-  lock now), **Backup & restore**.
-- Sync: Wi-Fi-only sync, list of sync pairs (opens the pair screen).
-- Workspace tabs: rename the open tabs.
+Every section is a titled card of rows: **Language** and **Theme** dropdowns, switches, and
+navigation rows with a chevron.
+- Appearance: Language (System / English / Ελληνικά / Español / Português / Português (BR));
+  Theme (System / Light / Dark); **Material You** wallpaper colours or eight accent colours.
 - Files: show hidden files, move deleted local items to Trash.
+- Sync: Wi-Fi-only sync. **Sync pairs**: your pairs (opens the pair screen).
+- Workspace tabs: rename the open tabs.
+- Security: **Change vault password**, **Vault settings** (fingerprint unlock, lock now),
+  **Vault trash**, **Backup & restore**.
 - Home menu (⋮): Settings, About. About shows the version, links to the GitHub repository and
   checks GitHub releases for a newer version (Download APK / Release page when one exists). The
-  check also runs silently at most once a day, and its last answer is cached so About opens with
-  it already filled in.
+  check also runs silently at most once a day; its last answer is cached per installed version, so
+  it checks again right after an app update.
+
+### Robustness
+- **Network timeouts**: SMB and SFTP sessions use a 15 s connect timeout and a 30 s socket read
+  timeout. A timeout is reported as "connection timed out" without a hidden retry; other
+  connection failures reconnect once.
+- **Thumbnails & metadata**: at most four thumbnails are generated at once; EXIF (orientation and
+  Picture info) is read from the first 256 KB of a file instead of the whole photo, and the
+  photo/video date extraction is cached per file version.
+- **Large folders**: filtering and sorting are memoized, so a folder with thousands of files opens
+  right away and stays responsive while selecting.
+- **Uniform states**: every list screen shows the same centred loading spinner, the same empty
+  state (icon, title, optional hint) and the same error block with **Retry**.
 
 ## Known limits
 - Android 11+ (minSdk 30), arm64 only. UI languages: English, Greek, Spanish, Portuguese (pt + BR).
@@ -147,6 +178,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `core/smb/` | `SmbFs`, the SMB2/3 backend over smbj. **Plain JVM** module |
 | `core/sftp/` | `SftpFs`, the SFTP backend over sshj (host-key trust is an interface; the app passes the pinner). **Plain JVM** module |
 | `core/sync/` | `SyncPlanner` (pure decisions), `SyncExecutor`, `SyncIndex`. **Plain JVM** module |
+| `core/vault/` | Vault crypto: AES-256-GCM chunked files, PBKDF2 KDF, metadata and encrypted index. **Plain JVM** module |
 | `docs/` | `DECISIONS.md`, `SCOPE.md`, `PROVENANCE.md` |
 | `Releases/` | Built release APKs (gitignored; kept on disk per version) |
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
@@ -163,7 +195,7 @@ target, and the FFmpeg static libraries under `app/src/main/jni/ffmpeg/` (gitign
 ```sh
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/
 ./gradlew :app:assembleRelease      # minified; signed with keystore.properties (gitignored)
-./gradlew :core:fs:test :core:sync:test :core:sftp:test :core:smb:test
+./gradlew :core:fs:test :core:sync:test :core:sftp:test :core:smb:test :core:vault:test :app:testDebugUnitTest
 ```
 
 Release APKs are copied to `Releases/FileManager-<version>-release.apk` (`*.apk` is gitignored).

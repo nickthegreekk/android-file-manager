@@ -2144,3 +2144,31 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   shown (f1, f10, …). Folder removed afterwards.
 - Not device-tested: real SMB/SFTP timeout and the idle-lock-during-transfer path (would need an
   unreachable server / a 3-minute idle vault copy); covered by code review + FsErrorTest.
+
+## 1.0.26 (code 28) — release: storage analysis, consistent ⋮ menu, unified states, polish & robustness
+- Publishes the whole post-1.0.25 polish series (9 local commits):
+  - 996cfae: sync listing gaps all reported; TextCodec (UTF-8/UTF-16 BOM/Latin-1) for editor + print;
+    vault meta atomic write hardened; sync index recreated on unknown schema.
+  - f1841b4: Photos/Videos/Music sort by capture date (DATE_TAKEN → EXIF / video metadata / file
+    name → modified) instead of copy date.
+  - f0a7657: Settings rebuilt as titled cards (Language & Theme dropdowns, switches, nav rows);
+    Home Bookmarks / Storages / Sync pairs collapsible with counts; shared SectionTitle.
+  - b4bd955: Storage analysis screen behind the Home Storage card (donut, categories, biggest files
+    per category + More, large files >10 MB, category lists biggest-first).
+  - aa5bd39: one ⋮ overflow menu everywhere (shared MoreMenu + MenuHeading / CheckMenuItem /
+    ToggleMenuItem / ActionMenuItem); media Sort+Album, app sort/system toggles, trash, pair, pdf,
+    editor print, player share, viewer, browser, home on it.
+  - a78b1ec: normalized loading / empty / error states (StateUi.kt: LoadingState, EmptyState,
+    ErrorState with Retry) and selection toolbar (SelectionTitle / SelectionNavIcon /
+    SelectionActions) across all screens.
+  - c02da60: performance — capture-date cache per path+size+mtime (LruMap), EXIF read from the
+    first 256 KB (ExifHead, thumbs + PhotoExif), thumbnails limited to 4 concurrent, prune on IO.
+  - 0679d5b: robustness — vault lock deferred while a vault copy/move runs (FileCopier.vaultTransfer,
+    pendingVaultLock), SMB 15s/30s + SFTP 15s/30s timeouts with FsException.Timeout (no retry on
+    timeout), memoized browser/media listing sorts.
+  - docs commits 5ae11e7, README updates.
+- New translated strings through 0457 (selected, No files, Could not load added with the rest).
+  112 tests green (core fs/sync/sftp/smb/vault + app). README updated to 1.0.26, 112 tests.
+- Release: Releases/FileManager-1.0.26-release.apk 11,328,576 B md5 4c1907843ee7d468a0ccbcfa58e6b8c1
+  sha256 b635bc3c7fbe42e6684207efc573f88b89c11017383a08b3c8943a0b45e4732c (signed with the release
+  key, cert 0a075e82…).
