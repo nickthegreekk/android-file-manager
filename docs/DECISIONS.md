@@ -2172,3 +2172,32 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
 - Release: Releases/FileManager-1.0.26-release.apk 11,328,576 B md5 4c1907843ee7d468a0ccbcfa58e6b8c1
   sha256 b635bc3c7fbe42e6684207efc573f88b89c11017383a08b3c8943a0b45e4732c (signed with the release
   key, cert 0a075e82…).
+
+## Unreleased (after 1.0.26) — triage of the second scan report (Gemini/Cline)
+1. SmbFs share() close-masks-error — dismissed: `runCatching { newClient.close() }` swallows any
+   close failure and the original mapped error is rethrown; `catch (t: Throwable)` covers Errors too.
+   `client`/`diskShare` are only assigned on success, so a failed attempt caches nothing.
+2. SftpFs host-key `keyRejected` state — dismissed: `keyRejected` is a local per attempt; on any
+   failure `newSsh.close()` runs and `ssh`/`sftp` stay null, so the next call makes a fresh
+   connection and verifies again (still rejected → same HostKeyChanged error).
+3. VaultFs orphan blobs — dismissed: the new blob is the file's blob and is registered in the index
+   on close(); only an old blob with the same name is replaced/deleted. If close() fails the new
+   blob is deleted. (Vault trash keeps blobs by design until purged.)
+4. Incoming saveIncoming .part+rename — dismissed: rename is the atomic commit (same `.part` rule as
+   everywhere); a crash leaves only the temp `.part`, the target is never half-written; the catch
+   deletes the `.part`. No separate compensation is needed.
+5. FileCopier.cancel() with SupervisorJob — wrong premise: cancelling the launched job cancels that
+   coroutine regardless of SupervisorJob (SupervisorJob only stops child-failure propagation). The
+   copy loop calls currentCoroutineContext().ensureActive() per chunk and removes the `.part` under
+   NonCancellable.
+6. SmbFs onShare timeout — premise outdated (timeouts no longer reset+retry since 1.0.26) but the
+   core concern was real: on timeout the cached session was NOT dropped, so a half-dead session
+   stayed cached and Retry reused it. FIXED: SmbFs.onShare and SftpFs.onSftp now call reset() on a
+   timeout before throwing FsException.Timeout (both the first attempt and the one retry), so the
+   next attempt dials a fresh connection; still no immediate retry (avoids doubling the wait).
+7. TransferService scope.cancel()/SupervisorJob — wrong premise: scope.cancel() cancels the
+   SupervisorJob and all its children (watching), and onStartCommand cancels the previous watcher.
+8. TransferService.notify() silently returns without POST_NOTIFICATIONS — intended: MainActivity
+   requests POST_NOTIFICATIONS at launch; without it the foreground service still starts and the
+   in-app transfer banner (with Cancel) still works. No change.
+- Build + 112 tests green. Not published (version stays 1.0.26).

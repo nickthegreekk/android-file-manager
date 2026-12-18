@@ -134,8 +134,13 @@ class SftpFs(
             throw e
         } catch (e: Exception) {
             // A timeout means the server is not answering: report it at once (a retry would only
-            // double the wait). Other transport failures get one fresh connection.
-            if (e.isTimeout()) throw FsException.Timeout(on, e)
+            // double the wait). The client is dropped anyway — after a timeout the transport can
+            // be half-dead, and the next attempt (Retry) should open a fresh connection.
+            // Other transport failures get one fresh connection.
+            if (e.isTimeout()) {
+                reset()
+                throw FsException.Timeout(on, e)
+            }
             reset()
             try {
                 client().block()
@@ -144,7 +149,11 @@ class SftpFs(
             } catch (e2: FsException) {
                 throw e2
             } catch (e2: Exception) {
-                throw if (e2.isTimeout()) FsException.Timeout(on, e2) else FsException.Other(on, e2)
+                if (e2.isTimeout()) {
+                    reset()
+                    throw FsException.Timeout(on, e2)
+                }
+                throw FsException.Other(on, e2)
             }
         }
     }

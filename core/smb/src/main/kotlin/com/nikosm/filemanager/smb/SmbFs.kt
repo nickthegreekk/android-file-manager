@@ -131,8 +131,13 @@ class SmbFs(
                 throw e
             } catch (e: Exception) {
                 // A timeout means the server is not answering: report it at once (a retry would
-                // only double the wait). Other connection-level failures get one fresh attempt.
-                if (e.isTimeout()) throw FsException.Timeout(on, e)
+                // only double the wait). The session is dropped anyway — after a timeout it can be
+                // half-dead, and the next attempt (Retry) should dial a fresh connection.
+                // Other connection-level failures get one fresh attempt.
+                if (e.isTimeout()) {
+                    reset()
+                    throw FsException.Timeout(on, e)
+                }
                 reset()
                 try {
                     share().block()
@@ -141,7 +146,11 @@ class SmbFs(
                 } catch (e2: FsException) {
                     throw e2
                 } catch (e2: Exception) {
-                    throw if (e2.isTimeout()) FsException.Timeout(on, e2) else FsException.Other(on, e2)
+                    if (e2.isTimeout()) {
+                        reset()
+                        throw FsException.Timeout(on, e2)
+                    }
+                    throw FsException.Other(on, e2)
                 }
             }
         }
