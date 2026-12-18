@@ -51,18 +51,27 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 
 ### Vault & encrypted backup
 - **Vault** (`Internal storage/Vault`): an encrypted folder on the phone. Create it with a password
-  (at least 6 characters, one capital letter; **no password recovery**) and optionally
-  fingerprint unlock (Android Keystore; re-enable after fingerprints change). Files and folders
-  are stored as encrypted blobs (AES-256-GCM, PBKDF2-HMAC-SHA256 key); the encrypted index holds
-  the real names and a separate encrypted thumbnail cache sits in `.vault/thumbs`.
-  - In the vault, the floating folder button opens **Add to vault**: pick a storage (internal,
-    app files, removable volume, SMB or SFTP), browse, select files/folders and tap **Add to
-    vault** — they are copied in encrypted, originals stay. **New folder** and **New text file**
-    are in the ⋮ menu.
-  - The vault has its own **Vault trash** (restore, delete forever, empty) — separate from the
-    normal Trash. Search never enters the vault.
-  - Leaving the vault, switching tabs or backgrounding the app locks it; a locked vault asks
-    for the password/fingerprint first.
+  (at least 6 characters, one capital letter; **no password recovery**; a warning appears if the
+  password starts or ends with a space) and optionally fingerprint unlock (Android Keystore;
+  re-enable after fingerprints change). Files and folders are stored as encrypted blobs
+  (AES-256-GCM, PBKDF2-HMAC-SHA256 key); the encrypted index holds the real names and a separate
+  encrypted thumbnail cache sits in `.vault/thumbs`.
+  - **Adding files**: in the vault the floating folder button opens a menu — **New folder**,
+    **New text file** and **Add items**. Add items picks a storage (internal, app files, removable
+    volume, SMB or SFTP); browse the folders and **single-tap a file to add it** (long-press →
+    Select → **Add to vault** for several). After the copy it asks *Copied to the vault. Remove the
+    original (unencrypted) file?* Yes/No.
+  - **Move to vault**: the entry (long-press) menu on every other storage has **Move to vault** —
+    copies the item in encrypted and removes the original (unlocks the vault first if locked).
+  - **Move out of vault**: the vault entry menu has **Move out of vault** — choose a storage and a
+    destination folder; it decrypts a copy there and then asks *Remove the encrypted copy?*
+    (Yes moves the vault item to the vault trash).
+  - The vault has its own **Vault trash** (restore, delete forever, empty — all with
+    confirmations) — separate from the normal Trash. Search never enters the vault.
+  - Leaving the vault, switching tabs, backgrounding the app, or **3 minutes without a touch**
+    locks it; a locked vault asks for the password/fingerprint first. Settings → Security has
+    separate **Change vault password**, **Vault trash** and **Vault settings** (fingerprint,
+    lock now) screens, each able to unlock in place.
 - **Encrypted backup** (Settings → Security → **Backup & restore**): exports a password-protected
   file via the SAF picker containing settings, servers and their passwords, SFTP keys, sync pairs,
   bookmarks and SSH host-key pins (AES-256-GCM, PBKDF2 600 000 iterations). Restore merges by id;
