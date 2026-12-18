@@ -1817,3 +1817,12 @@ User decisions (answered point by point), then the implementation choices.
 - Rebuilt after fix 1207329 (vault Main-chip bounce): same versionCode 27 / 1.0.25, new checksum
   md5 9c735fd2663defdd22ca3f00952bda30, sha256 2ec4be31aa267dca59902a259f02ec31e4748496ae844d24e976ad2dafc0adfe
   (11,246,656 B; supersedes the earlier 1.0.25 file).
+- 1.0.25 rebuild #3 (commit 8486587): vault FAB menu = New folder / New text file / Add items (picker);
+  inline UnlockSection on Vault settings / vault password / vault trash screens (no more "Open vault");
+  entry menu "Move to vault" for all non-vault storages (queued via vaultMoveQueue; after unlock
+  FileCopier move=true into vault root); strings 0432 "Add items", 0433 "Move to vault".
+  Verified Redmi: Vault settings inline unlock shows Fingerprint unlock + Lock vault now; vault FAB
+  menu 3 items, Add items → picker; Download/zz_move_test.txt → Move to vault → unlock → "Moved 1 file
+  (15 B)", vault lists it, Download copy gone.
+  Releases/FileManager-1.0.25-release.apk same code 27: md5 8ffdea5c67cce04abfa10d4e50d9dc9c,
+  sha256 769846a12a11b87346fc654da605667e816b4db3a4d67de71e9e28c072f2dc40 (11,246,656 B).
