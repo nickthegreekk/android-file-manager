@@ -1915,6 +1915,15 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
 - Test count correction: README said 97 (stale count; notes said 82 — both had skipped `core:vault`'s 10 tests); full suite is
   now **103 tests (85 core + 18 app), all green** (modules: fs, sync, sftp, smb, vault, app).
   README updated to 103.
-- b111 installed on the Redmi; on-device editor smoke test NOT run — the phone was showing the
-  vault Unlock dialog (user activity), left untouched. TextCodec covered by unit tests; editor
-  change compiles.
+- b111 installed on the Redmi. On-device test (2026-12-17, after the user asked to test it):
+  closed the vault Unlock dialog with Cancel, pushed three files into Download —
+  - latin1-test.txt (ISO-8859-1 bytes, 18 B: "café naïve résumé\n") → editor showed the text
+    correctly (no replacement chars); appended "Xok" and saved → 21 B on disk, still Latin-1
+    (é = 0xE9, not valid UTF-8).
+  - utf16-test.txt (FF FE + UTF-16LE "hello UTF-16 ✓\n", 32 B) → editor showed the text; appended
+    "Z", saved → 34 B, BOM FF FE kept, decodes to "hello UTF-16 ✓\nZ".
+  - bom-test.txt (EF BB BF + "bom utf8 ✓\n", 16 B) → editor showed the text with no stray BOM;
+    appended "B", saved → 17 B, BOM still first (efbbbf...).
+  - Entry menu → Print on the BOM file opened the Android print dialog (Save as PDF, Page 1 of 1),
+    so the Print.kt TextCodec.decode path works too.
+  Test files deleted from Download afterwards.
