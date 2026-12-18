@@ -274,6 +274,29 @@ class SyncExecutorTest {
     }
 
     @Test
+    fun `every unreadable directory is reported, on both sides`(): Unit = runBlocking {
+        val (local, remote) = newRoots()
+        local.writeAllBytes(FsPath.of("one/a.txt"), "a".toByteArray())
+        local.writeAllBytes(FsPath.of("two/b.txt"), "b".toByteArray())
+        remote.writeAllBytes(FsPath.of("three/c.txt"), "c".toByteArray())
+        val index = InMemorySyncIndex()
+
+        val localFake = object : Fs by local {
+            override suspend fun list(path: FsPath): List<FsStat> =
+                if (path == FsPath.of("one")) throw FsException.AccessDenied(path) else local.list(path)
+        }
+        val remoteFake = object : Fs by remote {
+            override suspend fun list(path: FsPath): List<FsStat> =
+                if (path == FsPath.of("three")) throw FsException.AccessDenied(path) else remote.list(path)
+        }
+
+        val report = executor.run(pair(localFake, remoteFake, propagateDeletes = true), index)
+
+        assertNotNull(report.aborted)
+        assertEquals(setOf(FsPath.of("one"), FsPath.of("three")), report.failures.map { it.path }.toSet())
+    }
+
+    @Test
     fun `ask policy leaves both versions alone and reports the conflict`(): Unit = runBlocking {
         val (local, remote) = newRoots()
         val index = InMemorySyncIndex()

@@ -1878,3 +1878,43 @@ User decisions (answered point by point), then the implementation choices.
   https://github.com/nickthegreekk/android-file-manager/releases/tag/v1.0.25) with asset
   FileManager-1.0.25-release.apk 11,295,808 B (md5 4646edfad07a43e648d70450015a1378,
   sha256 f9e48725c882174c9568b9e5d27311071976576d217586e223b14d32b822fa16), uploaded via GitHub API.
+
+## Unreleased (debug b111) — triage of the pasted "Bugs and Logic Errors Scan Report"
+Verdicts after reading the code (fixed / dismissed, with reasons):
+1. TransferService.kt `Dispatchers.Main.immediate` — **not a bug** (dismissed): the scope only
+   collects `FileCopier.state` (a StateFlow) and rebuilds the notification; all copying runs in
+   FileCopier's own scope on IO threads. Left unchanged.
+2. SyncExecutor only first unreadable dir — **real, reporting gap** (FIXED): runs already aborted
+   safely, but only one gap was listed. Now `gaps = localWalk.failures + remoteWalk.failures`;
+   `failures` lists every gap on both sides, `aborted` still names the first. New test
+   `every unreadable directory is reported, on both sides` (SyncExecutorTest now 19 tests).
+3. TextEditor UTF-8 only — **real** (FIXED): invalid UTF-8 became U+FFFD and a save would have
+   corrupted such files. New `data/TextCodec.kt`: decode honours UTF-8 / UTF-16 LE / UTF-16 BE
+   byte-order marks, tries strict UTF-8, else falls back to ISO-8859-1; encode writes back the
+   same encoding incl. the BOM, and a Latin-1 file that gained non-Latin-1 characters is saved as
+   UTF-8 (the editor's `encoding` state follows). TextEditorScreen load/save use it. 5 new
+   TextCodecTest tests (plain UTF-8, UTF-8 BOM kept, UTF-16 LE/BE round trip, Latin-1 not
+   replaced, Latin-1 → UTF-8 upgrade).
+4. Print.kt text read — **same fix**: `TextCodec.decode(fs.openRead(path)...).text`.
+5. SqliteSyncIndex onUpgrade — VERSION is 2 and v1→v2 is handled; nothing exists to migrate for
+   v3 yet. Added a comment where a future step goes and `onDowngrade` drops/recreates the table
+   (the index is rebuildable).
+6. VaultManager.atomicWrite — **hardened**: stream + `fd.sync()`, `Files.move(..., ATOMIC_MOVE,
+   REPLACE_EXISTING)` with the direct-write fallback, and the `.tmp` file is always deleted in
+   `finally`.
+7. "FileCopier.kt:368 emits every 120 ms" — no such file; the code is `data/FileTransfer.kt:368`.
+   8 tiny StateFlow updates per second (speed sampling is separately gated ≥250 ms) is not a
+   problem. Left unchanged.
+8. UTF-8 for paths (FsMediaUri, FileManagerApp) — correct on Android. Unchanged.
+9. freeConflictCopy "infinite loop" — advances the stamp by 1 ms per try and only continues while
+   a name exists (stat errors propagate); would need every consecutive millisecond stamp taken.
+   Left unchanged.
+10. SyncWorker password lookup — false: secrets are in EncryptedSharedPreferences under
+    `pw_<storageId>` and the id is the app-generated storage id; any characters are a valid
+    SharedPreferences key. Unchanged.
+- Test count correction: README said 97 (stale count; notes said 82 — both had skipped `core:vault`'s 10 tests); full suite is
+  now **103 tests (85 core + 18 app), all green** (modules: fs, sync, sftp, smb, vault, app).
+  README updated to 103.
+- b111 installed on the Redmi; on-device editor smoke test NOT run — the phone was showing the
+  vault Unlock dialog (user activity), left untouched. TextCodec covered by unit tests; editor
+  change compiles.

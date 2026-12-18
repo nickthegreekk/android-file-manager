@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.TextCodec
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.CancellationException
@@ -69,6 +70,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val snack = remember { SnackbarHostState() }
 
     var text by remember { mutableStateOf("") }
+    var encoding by remember { mutableStateOf(TextCodec.Encoding.UTF8) }
     var original by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -91,7 +93,9 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             if (loaded == null) {
                 error = Tr.t("Too large to edit here (limit 2 MB)")
             } else {
-                text = loaded.toString(Charsets.UTF_8)
+                val decoded = TextCodec.decode(loaded)
+                text = decoded.text
+                encoding = decoded.encoding
                 original = text
                 size = loaded.size.toLong()
             }
@@ -111,12 +115,15 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         saving = true
         scope.launch {
             try {
+                var savedEncoding = encoding
                 val newSize = withContext(Dispatchers.IO) {
-                    val bytes = content.toByteArray(Charsets.UTF_8)
-                    f.openWrite(part, WriteMode.Truncate).use { it.write(bytes) }
+                    val enc = TextCodec.encode(content, encoding)
+                    f.openWrite(part, WriteMode.Truncate).use { it.write(enc.bytes) }
                     f.rename(part, path, replace = true)
-                    bytes.size.toLong()
+                    savedEncoding = enc.encoding
+                    enc.bytes.size.toLong()
                 }
+                encoding = savedEncoding
                 size = newSize
                 original = content
                 snack.showSnackbar("Saved ${formatBytes(newSize)}")

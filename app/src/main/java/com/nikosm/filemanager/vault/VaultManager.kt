@@ -8,7 +8,10 @@ import com.nikosm.filemanager.vault.VaultMeta
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 
 /**
@@ -59,10 +62,21 @@ object VaultManager {
 
     private fun atomicWrite(target: File, bytes: ByteArray) {
         val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(target)) {
-            target.writeBytes(bytes)
-            tmp.delete()
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            try {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: Exception) {
+                // No atomic move on this filesystem/Java runtime: replace the target directly;
+                // the temp file is removed in the finally block either way (also after a crash
+                // the leftover .tmp is simply written again next time).
+                target.writeBytes(bytes)
+            }
+        } finally {
+            if (tmp.exists()) tmp.delete()
         }
     }
 

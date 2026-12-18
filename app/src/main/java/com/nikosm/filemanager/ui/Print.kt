@@ -20,6 +20,7 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.TextCodec
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +67,7 @@ suspend fun launchPrint(
             val fs = FsFactory.resolve(context, AppStore(context), storageId)
                 ?: error(Tr.t("Storage not available"))
             launchPrintText(context, displayName) {
-                fs.openRead(path).use { it.readBytes().toString(Charsets.UTF_8) }
+                TextCodec.decode(fs.openRead(path).use { it.readBytes() }).text
             }.getOrThrow()
         }
         else -> error(Tr.t("This file type can't be printed"))

@@ -70,6 +70,14 @@ class SqliteSyncIndex(
             )
             db.execSQL("DROP TABLE ${TABLE}_v1")
         }
+        // A future v3 adds its own `if (oldVersion < 3) { ... }` step here, in order.
+    }
+
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // The index is rebuildable: a database written by a newer build is simply recreated and
+        // the next sync re-compares everything instead of crashing on missing columns.
+        db.execSQL("DROP TABLE IF EXISTS $TABLE")
+        createSchema(db)
     }
 
     override fun entries(): Collection<SyncIndexEntry> {

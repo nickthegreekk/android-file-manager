@@ -81,14 +81,17 @@ class SyncExecutor(
         val localWalk = pair.local.listRecursive(pair.localRoot, ::isPartial)
         val remoteWalk = pair.remote.listRecursive(pair.remoteRoot, ::isPartial)
 
-        val unreadable = localWalk.failures.firstOrNull() ?: remoteWalk.failures.firstOrNull()
+        // Every gap on either side is reported, not just the first one: the user should see all
+        // the directories that need fixing, while the run still aborts as a whole.
+        val gaps = localWalk.failures + remoteWalk.failures
+        val unreadable = gaps.firstOrNull()
         if (unreadable != null) {
             return SyncReport(
                 actions = emptyList(),
                 transferredFiles = 0,
                 transferredBytes = 0,
                 conflicts = emptyList(),
-                failures = listOf(SyncReport.Failure(unreadable.path, unreadable.error)),
+                failures = gaps.map { SyncReport.Failure(it.path, it.error) },
                 aborted = "could not list ${unreadable.path}: ${unreadable.error.message}",
             )
         }

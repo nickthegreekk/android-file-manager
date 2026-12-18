@@ -150,7 +150,7 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 | `tools/` | `build-ffmpeg.sh` — builds the FFmpeg static libs the audio extension links against |
 
 The core modules are plain JVM on purpose: the code that decides what to copy and how conflicts are
-settled runs under JUnit with no device, network or Android runtime (97 tests, core + app).
+settled runs under JUnit with no device, network or Android runtime (103 tests, core + app).
 
 ## Build
 
