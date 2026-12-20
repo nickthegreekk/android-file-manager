@@ -89,6 +89,7 @@ object FsFactory {
     fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
         localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
+        if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
         val storage = store.storage(storageId) ?: return null
         return open(context, storage, store.String(storage.id))
     }
@@ -97,6 +98,7 @@ object FsFactory {
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
         localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
+        if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
         return store.storage(storageId)?.let { FsSessions.get(store, it) }
     }
 

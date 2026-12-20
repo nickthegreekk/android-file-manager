@@ -462,6 +462,15 @@ object Tr {
         "selected" to "επιλεγμένα",
         "No files" to "Δεν υπάρχουν αρχεία",
         "Could not load" to "Δεν ήταν δυνατή η φόρτωση",
+        "Server address" to "Διεύθυνση διακομιστή",
+        "Sign in" to "Σύνδεση",
+        "Sign out" to "Αποσύνδεση",
+        "Sign in to your Immich server to browse its photos and videos (read-only)." to "Συνδεθείτε στον διακομιστή Immich για να δείτε τις φωτογραφίες και τα βίντεό του (μόνο προβολή).",
+        "Photos and videos from your Immich server — sign in to browse" to "Φωτογραφίες και βίντεο από τον διακομιστή Immich — συνδεθείτε για προβολή",
+        "Connection timed out" to "Έληξε το χρονικό όριο σύνδεσης",
+        "Cannot connect to the server" to "Αδύνατη η σύνδεση με τον διακομιστή",
+        "Cannot find the server" to "Δεν βρέθηκε ο διακομιστής",
+        "No photos or videos on this server" to "Δεν υπάρχουν φωτογραφίες ή βίντεο σε αυτόν τον διακομιστή",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -908,6 +917,16 @@ object Tr {
         "selected" to "seleccionados",
         "No files" to "No hay archivos",
         "Could not load" to "No se pudo cargar",
+        "Server address" to "Dirección del servidor",
+        "Email" to "Correo electrónico",
+        "Sign in" to "Iniciar sesión",
+        "Sign out" to "Cerrar sesión",
+        "Sign in to your Immich server to browse its photos and videos (read-only)." to "Inicia sesión en tu servidor Immich para ver sus fotos y videos (solo lectura).",
+        "Photos and videos from your Immich server — sign in to browse" to "Fotos y videos de tu servidor Immich: inicia sesión para verlos",
+        "Connection timed out" to "Tiempo de conexión agotado",
+        "Cannot connect to the server" to "No se puede conectar al servidor",
+        "Cannot find the server" to "No se encuentra el servidor",
+        "No photos or videos on this server" to "No hay fotos ni videos en este servidor",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1354,6 +1373,16 @@ object Tr {
         "selected" to "selecionados",
         "No files" to "Nenhum arquivo",
         "Could not load" to "Não foi possível carregar",
+        "Server address" to "Endereço do servidor",
+        "Email" to "E-mail",
+        "Sign in" to "Entrar",
+        "Sign out" to "Sair",
+        "Sign in to your Immich server to browse its photos and videos (read-only)." to "Entre no seu servidor Immich para ver as fotos e vídeos (somente leitura).",
+        "Photos and videos from your Immich server — sign in to browse" to "Fotos e vídeos do seu servidor Immich — entre para ver",
+        "Connection timed out" to "Tempo de conexão esgotado",
+        "Cannot connect to the server" to "Não foi possível conectar ao servidor",
+        "Cannot find the server" to "Não foi encontrado o servidor",
+        "No photos or videos on this server" to "Sem fotos ou vídeos neste servidor",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1798,6 +1827,16 @@ object Tr {
         "selected" to "selecionados",
         "No files" to "Nenhum arquivo",
         "Could not load" to "Não foi possível carregar",
+        "Server address" to "Endereço do servidor",
+        "Email" to "E-mail",
+        "Sign in" to "Entrar",
+        "Sign out" to "Sair",
+        "Sign in to your Immich server to browse its photos and videos (read-only)." to "Entre no seu servidor Immich para ver as fotos e vídeos (somente leitura).",
+        "Photos and videos from your Immich server — sign in to browse" to "Fotos e vídeos do seu servidor Immich — entre para ver",
+        "Connection timed out" to "Tempo de conexão esgotado",
+        "Cannot connect to the server" to "Não foi possível conectar ao servidor",
+        "Cannot find the server" to "Não foi encontrado o servidor",
+        "No photos or videos on this server" to "Sem fotos ou vídeos neste servidor",
     )
 
     private fun current(): String {

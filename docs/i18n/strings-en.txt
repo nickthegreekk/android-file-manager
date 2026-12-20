@@ -454,3 +454,14 @@
 0455 = selected
 0456 = No files
 0457 = Could not load
+0458 = Immich
+0459 = Server address
+0460 = Email
+0461 = Sign in
+0462 = Sign out
+0463 = Sign in to your Immich server to browse its photos and videos (read-only).
+0464 = Photos and videos from your Immich server — sign in to browse
+0465 = Connection timed out
+0466 = Cannot connect to the server
+0467 = Cannot find the server
+0468 = No photos or videos on this server

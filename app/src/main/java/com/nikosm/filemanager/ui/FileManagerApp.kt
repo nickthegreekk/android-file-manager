@@ -40,6 +40,7 @@ import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.StorageCategory
 import com.nikosm.filemanager.data.SessionStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.ImmichApi
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
 import kotlinx.coroutines.launch
@@ -274,6 +275,7 @@ fun FileManagerApp(
             composable("home") {
                 HomeScreen(
                     onOpenVault = { nav.navigate("vault") },
+                    onOpenImmich = { nav.navigate("immich") },
                     onOpenStorage = { id ->
                         tabs.open(id)
                         nav.navigate("browse")
@@ -385,6 +387,13 @@ fun FileManagerApp(
             }
             composable("trash") {
                 TrashScreen(onBack = { nav.popBackStack() })
+            }
+            composable("immich") {
+                ImmichScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenImage = { file -> nav.navigate("image?storage=${ImmichApi.STORAGE_ID}&path=${encodePath(file)}") },
+                    onOpenVideo = { file -> nav.navigate("play?storage=${ImmichApi.STORAGE_ID}&path=${encodePath(file)}") },
+                )
             }
             composable("vault") {
                 VaultScreen(

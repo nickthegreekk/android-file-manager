@@ -102,6 +102,13 @@ class AppStore(context: Context) {
         prefs.edit().putString(key, value).apply()
     }
 
+    /** One saved secret by key, or null when unset (used for the Immich session). */
+    fun secret(key: String): String? = prefs.getString(key, null)
+
+    fun removeSecret(key: String) {
+        prefs.edit().remove(key).apply()
+    }
+
     /** Inserts a bookmark keeping its id (restore path; [addBookmark] always mints a new id). */
     fun saveBookmark(bookmark: Bookmark) {
         val values = ContentValues().apply {

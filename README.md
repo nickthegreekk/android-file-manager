@@ -89,6 +89,14 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   bookmarks and SSH host-key pins (AES-256-GCM, PBKDF2 600 000 iterations). Restore merges by id;
   the vault and Trash are not included.
 
+### Immich (read-only)
+- **Immich**: sign in with your server address, email and password (the session is kept in the
+  app's encrypted preferences and refreshes its token by signing in again). Browse the library by
+  month with thumbnails; a photo opens in the image viewer (zoom, slideshow, Picture info, share,
+  print) and a video in the player, streaming the original from the server. Read-only — uploading,
+  deleting and renaming stay in the Immich app. Plain `http://` LAN addresses and `https://` both
+  work; nothing is hardcoded, you type the address.
+
 ### Sync (the point of the app)
 - A **pair** is one local folder ⇄ one folder on a server. The local folder can be inside the app's
   private files folder or **any folder on phone storage** (Download, DCIM, Documents, … — needs

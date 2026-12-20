@@ -2209,3 +2209,50 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
   sha256 dedf457cd4005a01155a38cb7e503196d39a1532ae20e59c83ef471755b23052 (release key, cert
   0a075e82…), replacing the earlier 1.0.26 build (md5 4c190784…) on the GitHub release. Tag v1.0.26
   moved to this rebuild.
+
+## Unreleased (after 1.0.26) — Immich read-only integration (email + password)
+- User: "is it difficult to integrate an immich account login?" → email/password auth, read-only
+  view-only first; test server 192.168.2.45:2283 (LAN) and 100.124.12.59:2283 (Tailscale), nothing
+  hardcoded in the app. Stayed on the current Immich (no v4 update).
+- API facts (probed the server + immich main OpenAPI): POST /api/auth/login {email,password} →
+  accessToken; GET /api/timeline/buckets?size=MONTH → [{timeBucket, count}]; GET
+  /api/timeline/bucket?size=MONTH&timeBucket=… → columnar TimeBucketAssetResponseDto (arrays
+  id[], isImage[], fileCreatedAt[] — NO file names; timestamps zone-less "2026-07-30T10:34:12.832"
+  = UTC); GET /api/assets/{id}/thumbnail?size=thumbnail; GET /api/assets/{id}/original (Range ok);
+  old array / {assets:[…]} shapes still parsed. Login validation is zod (v2-era server).
+- data/ImmichApi.kt: session in AppStore EncryptedSharedPreferences via new AppStore.secret(key) /
+  removeSecret(key): immich_server/email/password/access_token/name. normalizeServer adds http://
+  when missing. login() → POST auth/login, saves secrets; 401 on any later call → relogin() once
+  with saved email/password and repeat; connect 15 s / read 20 s; netMessage → "Connection timed
+  out" / "Cannot find the server" / "Cannot connect to the server" (Tr); errorMessage from JSON
+  message. buckets(), bucketAssets() (parseBucket: columnar → ImmichAsset with synthesized names
+  IMG_yyyyMMdd_HHmmss.jpg / VID_…mp4 from fileCreatedAt, legacy array & {assets} accepted),
+  thumbnail(), originalSize() via Range bytes=0-0 Content-Range, openOriginal(offset) with Range +
+  200-skip fallback (FilterInputStream disconnects on close). parseIso accepts epoch ms/s, offset
+  ISO and zone-less LocalDateTime as UTC.
+- data/ImmichFs.kt: read-only Fs for storage id "immich": "/" = month buckets (cache of bucket
+  name→timeBucket), bucket = assets (ImmichFs.uniqueNames + remember path→asset), stat size from
+  listing or lazily originalSize, openRead streams original at offset; write ops →
+  FsException.Unsupported. FsFactory.resolve/openPrivate return ImmichFs while signed in → the
+  existing ImageViewer (decodeSampled via fs, PhotoExif EXIF, share, print), siblings swipe list,
+  and PlayerScreen (FsUriDataSource stat + openRead Range) all work on Immich assets.
+- ui/ImmichScreen.kt: login form (Server address, Email, Password, Sign in button with spinner,
+  error line) → library: account line "Name · server", per-month blocks (month label + count,
+  lazy per-bucket load with small error+Retry), 3-column thumbnail grid via ImmichApi.thumbnail
+  (memory LRU 160 + filesDir/immich_thumbs cache + Semaphore(4)), video badge; tap photo →
+  image?storage=immich&path=…, video → play?storage=immich&path=…; Refresh + ⋮ Sign out.
+  ErrorState/LoadingState/EmptyState reused. Home card "Immich" after Vault; route "immich".
+- AndroidManifest: android:usesCleartextTraffic="true" (proper attribute inside <application> —
+  the first edit mistakenly put it after the tag's '>'; verified in the APK with aapt2).
+- i18n: ids 0458-0468 (Immich, Server address, Email, Sign in, Sign out, login intro, card
+  subtitle, Connection timed out, Cannot connect to the server, Cannot find the server, No photos
+  or videos on this server) added en/gr/es/pt/pt-BR; gen_tr regenerated.
+- Device (Redmi): dummy credentials → "Incorrect email or password" (server reachable);
+  user signed in on the phone → "Nick · http://192.168.2.45:2283"; month headers with counts;
+  thumbnails render; tapping IMG_20261218_151852.jpg opened the viewer with the picture drawn,
+  Picture info showed Dimensions/Date taken/Camera/Exposure/Aperture/ISO; swipe → next photo
+  IMG_20261218_095850.jpg; VID_20261020_095531.mp4 opened the landscape player (ExoPlayer init,
+  frame drawn, no errors in logcat). 112 tests still green (no new unit tests).
+- Known limits for now: asset names are synthesized from the timestamp (bucket DTO has no
+  names); read-only (delete from the viewer ends in a "Delete failed: … unsupported" toast);
+  no albums / search / upload; grid fixed at 3 columns; sign-out not exercised on the device.
