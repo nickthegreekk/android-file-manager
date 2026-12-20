@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.26** (versionCode 28). No ads, no analytics, no cloud, no root.
+**Status: 1.0.27** (versionCode 29). No ads, no analytics, no cloud, no root.
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features

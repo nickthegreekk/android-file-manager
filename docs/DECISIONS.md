@@ -2256,3 +2256,11 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
 - Known limits for now: asset names are synthesized from the timestamp (bucket DTO has no
   names); read-only (delete from the viewer ends in a "Delete failed: … unsupported" toast);
   no albums / search / upload; grid fixed at 3 columns; sign-out not exercised on the device.
+
+## 1.0.27 (code 29) — release: read-only Immich integration (email + password)
+- Publishes 381ef6f (unreleased section above): ImmichApi + ImmichFs + ImmichScreen, Home Immich
+  card, immich route, manifest usesCleartextTraffic, strings 0458-0468. README status 1.0.27 and
+  new "Immich (read-only)" section. 112 tests green.
+- Release: Releases/FileManager-1.0.27-release.apk 11,377,760 B md5 8185645be0a0fb7970ccfdcffa3b8fc7
+  sha256 c0fe9bd17a7a5ce9bcaa9bc62906d22a52e883743935f55a6888d083a0f28181 (release key, cert
+  0a075e82…).
