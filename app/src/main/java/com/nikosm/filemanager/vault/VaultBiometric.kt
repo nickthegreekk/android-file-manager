@@ -35,9 +35,12 @@ fun Context.findFragmentActivity(): FragmentActivity? {
 object VaultBiometric {
     private const val ALIAS = "filemanager_vault_bio"
 
-    fun isAvailable(context: Context): Boolean =
+    /** BiometricManager result: SUCCESS, ERROR_NONE_ENROLLED, or ERROR_HW_UNAVAILABLE (incl. lockout). */
+    fun status(context: Context): Int =
         BiometricManager.from(context)
-            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+
+    fun isAvailable(context: Context): Boolean = status(context) == BiometricManager.BIOMETRIC_SUCCESS
 
     private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
@@ -87,13 +90,25 @@ object VaultBiometric {
         prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
 
+    /** A new encryption cipher over the Keystore key; an invalidated old key is replaced. */
+    private fun encryptCipher(): Cipher {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        return try {
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            cipher
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            reset()
+            val fresh = Cipher.getInstance("AES/GCM/NoPadding")
+            fresh.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            fresh
+        }
+    }
+
     /** Wraps the (unlocked) vault key with the Keystore key after a fingerprint prompt. */
     fun enroll(activity: FragmentActivity, onDone: () -> Unit, onErr: (String) -> Unit) {
         try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
             auth(
-                activity, cipher, Tr.t("Enable fingerprint unlock"),
+                activity, encryptCipher(), Tr.t("Enable fingerprint unlock"),
                 onOk = { c ->
                     try {
                         val ct = c.doFinal(VaultManager.key())
@@ -120,20 +135,25 @@ object VaultBiometric {
             onErr(Tr.t("Fingerprint unlock is not set up"))
             return
         }
+        val resetMsg = "Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again"
         val key = existingKey()
         if (key == null) {
-            VaultManager.writeMeta(activity, meta.withoutBiometric())
+            // Keep the wish for fingerprint (resetBiometric): the next password unlock re-enrolls it.
+            VaultManager.writeMeta(activity, meta.resetBiometric())
             reset()
-            onErr(Tr.t("Fingerprint unlock is not set up"))
+            onErr(Tr.t(resetMsg))
             return
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         try {
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce))
         } catch (e: KeyPermanentlyInvalidatedException) {
-            VaultManager.writeMeta(activity, meta.withoutBiometric())
+            // A burst of failed reads (dust, sensor lockout) or changed fingerprints can invalidate
+            // the Keystore key. The wrap is dead; keep the wish and re-arm on the next password
+            // unlock with one fingerprint instead of silently turning fingerprint unlock off.
+            VaultManager.writeMeta(activity, meta.resetBiometric())
             reset()
-            onErr(Tr.t("Fingerprint changed — unlock with the password"))
+            onErr(Tr.t(resetMsg))
             return
         }
         auth(
@@ -143,6 +163,10 @@ object VaultBiometric {
                     val k = c.doFinal(wrap)
                     VaultManager.unlockWithKey(activity, k)
                     onDone()
+                } catch (e: KeyPermanentlyInvalidatedException) {
+                    VaultManager.writeMeta(activity, meta.resetBiometric())
+                    reset()
+                    onErr(Tr.t(resetMsg))
                 } catch (e: Exception) {
                     onErr(e.message ?: "failed")
                 }

@@ -29,6 +29,12 @@ data class VaultMeta(
     val biometricWrap: ByteArray? = null,
     val failedAttempts: Int = 0,
     val lockedUntil: Long = 0L,
+    /**
+     * The user wants fingerprint unlock (it was enrolled). Kept when the Keystore key is invalidated
+     * so the next password unlock can re-enroll with one fingerprint; cleared only when the user
+     * turns fingerprint unlock off.
+     */
+    val biometricWanted: Boolean = false,
 ) {
     fun isLocked(now: Long): Boolean = lockedUntil > now
 
@@ -61,9 +67,18 @@ data class VaultMeta(
     }
 
     fun withBiometric(nonce: ByteArray, wrap: ByteArray): VaultMeta =
-        copy(biometricNonce = nonce, biometricWrap = wrap)
+        copy(biometricNonce = nonce, biometricWrap = wrap, biometricWanted = true)
 
-    fun withoutBiometric(): VaultMeta = copy(biometricNonce = null, biometricWrap = null)
+    /** User turned fingerprint unlock off: drop the wrap and the wish. */
+    fun withoutBiometric(): VaultMeta =
+        copy(biometricNonce = null, biometricWrap = null, biometricWanted = false)
+
+    /**
+     * The Keystore key was invalidated (sensor lockout after many failed reads, or changed
+     * fingerprints): the wrap is dead, but the wish is kept so a password unlock re-enrolls it.
+     */
+    fun resetBiometric(): VaultMeta =
+        copy(biometricNonce = null, biometricWrap = null, biometricWanted = true)
 
     fun encode(): String {
         val p = Properties()
@@ -74,6 +89,7 @@ data class VaultMeta(
         p["passwordWrap"] = b64(passwordWrap)
         if (biometricNonce != null) p["biometricNonce"] = b64(biometricNonce)
         if (biometricWrap != null) p["biometricWrap"] = b64(biometricWrap)
+        p["biometricWanted"] = biometricWanted.toString()
         p["failedAttempts"] = failedAttempts.toString()
         p["lockedUntil"] = lockedUntil.toString()
         val sw = StringWriter()
@@ -111,14 +127,17 @@ data class VaultMeta(
                 throw IOException("bad vault meta", e)
             }
             fun need(key: String): String = p.getProperty(key) ?: throw IOException("vault meta: missing $key")
+            val bioNonce = p.getProperty("biometricNonce")?.let(::unb64)
+            val bioWrap = p.getProperty("biometricWrap")?.let(::unb64)
             return VaultMeta(
                 version = (p.getProperty("version") ?: "1").toInt(),
                 iterations = need("iterations").toInt(),
                 salt = unb64(need("salt")),
                 passwordNonce = unb64(need("passwordNonce")),
                 passwordWrap = unb64(need("passwordWrap")),
-                biometricNonce = p.getProperty("biometricNonce")?.let(::unb64),
-                biometricWrap = p.getProperty("biometricWrap")?.let(::unb64),
+                biometricNonce = bioNonce,
+                biometricWrap = bioWrap,
+                biometricWanted = p.getProperty("biometricWanted")?.toBoolean() ?: (bioNonce != null && bioWrap != null),
                 failedAttempts = (p.getProperty("failedAttempts") ?: "0").toInt(),
                 lockedUntil = (p.getProperty("lockedUntil") ?: "0").toLong(),
             )

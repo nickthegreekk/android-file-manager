@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.biometric.BiometricManager
 import androidx.fragment.app.FragmentActivity
 import com.nikosm.filemanager.i18n.Tr
 import com.nikosm.filemanager.vault.VaultBiometric
@@ -76,7 +77,8 @@ private fun VaultSettingsContent(mod: Modifier, activity: FragmentActivity?, onL
 
     Column(mod.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) {
         var bioMsg by remember { mutableStateOf<String?>(null) }
-        val bioAvailable = VaultBiometric.isAvailable(context)
+        val bioStatus = VaultBiometric.status(context)
+        val bioAvailable = bioStatus == BiometricManager.BIOMETRIC_SUCCESS
         val bioOn = meta?.hasBiometric() == true
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -89,7 +91,19 @@ private fun VaultSettingsContent(mod: Modifier, activity: FragmentActivity?, onL
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (!bioAvailable) Text(Tr.t("No fingerprint is set up on this phone."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!bioAvailable) Text(
+                    Tr.t(
+                        if (bioStatus == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) "No fingerprint is set up on this phone."
+                        else "Fingerprint sensor is temporarily unavailable — try again later.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (meta?.biometricWanted == true && !bioOn) Text(
+                    Tr.t("Fingerprint unlock was reset — it will be enabled again after the next password unlock."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
                 if (bioMsg != null) Text(bioMsg.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.width(12.dp))

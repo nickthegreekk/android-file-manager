@@ -195,7 +195,7 @@ private fun FingerprintSection(activity: androidx.fragment.app.FragmentActivity?
 fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val meta = remember { VaultManager.readMeta(context) }
+    var meta by remember { mutableStateOf(VaultManager.readMeta(context)) }
     var pw by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -227,7 +227,17 @@ fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked:
                 }
                 busy = false
                 when (res) {
-                    null -> onUnlocked()
+                    null -> {
+                        val m = VaultManager.readMeta(context)
+                        if (m != null && m.biometricWanted && !m.hasBiometric() && activity != null) {
+                            // Fingerprint unlock was reset earlier (Keystore key invalidated by a
+                            // sensor lockout or new fingerprints): the vault is unlocked now, so one
+                            // fingerprint touch re-wraps the vault key and turns it back on.
+                            VaultBiometric.enroll(activity, onDone = onUnlocked, onErr = { onUnlocked() })
+                        } else {
+                            onUnlocked()
+                        }
+                    }
                     "wrong" -> msg = Tr.t("Wrong password")
                     "locked" -> msg = Tr.t("Too many wrong attempts — try again in a few minutes")
                     else -> msg = res
@@ -237,9 +247,20 @@ fun UnlockSection(activity: androidx.fragment.app.FragmentActivity?, onUnlocked:
         enabled = !busy && pw.isNotEmpty(),
         modifier = Modifier.fillMaxWidth(),
     ) { Text(Tr.t("Unlock")) }
-    if (meta != null && meta.hasBiometric() && activity != null && VaultBiometric.isAvailable(context)) {
+    // Shown whenever fingerprint is enrolled — even while the sensor is locked out for too many
+    // failed reads (canAuthenticate is not SUCCESS then); the prompt itself tells the user to wait.
+    if (meta?.hasBiometric() == true && activity != null) {
         OutlinedButton(
-            onClick = { VaultBiometric.unlock(activity, onDone = onUnlocked, onErr = { msg = it }) },
+            onClick = {
+                VaultBiometric.unlock(
+                    activity,
+                    onDone = onUnlocked,
+                    onErr = {
+                        msg = it
+                        meta = VaultManager.readMeta(context)
+                    },
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(Tr.t("Unlock with fingerprint")) }
     }

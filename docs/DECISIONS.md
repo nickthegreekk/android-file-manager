@@ -2366,3 +2366,36 @@ User: "yes and while you're doing that i'll add magisk on redmi note 9 pro."
   0492 Root access, 0493 new desc (with the Magisk manual-grant note), 0494 Enable root access?,
   0495 new warning (same note + then try again), 0499 Root shell not available, 0500 hint above;
   Tr.kt regenerated. 121 tests green.
+
+## Unreleased (after 1.0.27) — vault fingerprint unlock survives sensor lockouts / invalidated Keystore key
+
+User report (daily driver, 2026-12-21): "many failed attempts (dust in the sensor or misaligned) caused
+the app to revoke the fingerprint on vault". Diagnosis on the device: `/sdcard/Vault/.vault/meta`
+(timestamp 07:19) has NO biometricNonce/biometricWrap — `VaultBiometric.unlock()` writes
+`withoutBiometric()` + `reset()` when the Keystore key is missing or `KeyPermanentlyInvalidatedException`
+is thrown at `cipher.init`. Also the "Unlock with fingerprint" button required
+`VaultBiometric.isAvailable(context)` (canAuthenticate == SUCCESS), which is false during a sensor
+lockout (BIOMETRIC_ERROR_HW_UNAVAILABLE) — so the button vanished, looking like a revoke.
+Fix:
+- `VaultMeta` gains `biometricWanted: Boolean` (encoded as "biometricWanted"; decode falls back to
+  `hasBiometric()` for metas written before the flag). `withBiometric()` sets it; `withoutBiometric()`
+  (user switch off) clears wrap + wish; new `resetBiometric()` drops the dead wrap but keeps the wish.
+- `VaultBiometric.unlock()`: missing key or KeyPermanentlyInvalidatedException (init, doFinal) →
+  `resetBiometric()` + `reset()` + message "Fingerprint unlock was reset — unlock with the password
+  and verify your fingerprint to turn it on again" (replaces "Fingerprint changed — unlock with the
+  password", id 0425). `enroll()` uses `encryptCipher()` which replaces an invalidated old key;
+  `.withBiometric()` keeps biometricWanted=true.
+- `UnlockSection`: fingerprint button shown whenever `meta.hasBiometric()` (no isAvailable check) so
+  a lockout shows the prompt's own "too many attempts" message instead of hiding the button; meta is
+  state and re-read on unlock error. After a successful password unlock, if
+  `biometricWanted && !hasBiometric()` → `VaultBiometric.enroll()` once (BiometricPrompt) to re-wrap
+  the vault key; cancel/err just opens the vault and retries on the next password unlock.
+- `VaultSettingsScreen`: status() distinguishes ERROR_NONE_ENROLLED ("No fingerprint is set up on this
+  phone.") from other non-success (new 0501 "Fingerprint sensor is temporarily unavailable — try
+  again later."); note (0502) when wanted && !bioOn: "Fingerprint unlock was reset — it will be
+  enabled again after the next password unlock."
+- i18n: 0425 reworded, 0501 + 0502 added, ×5 langs. Test: VaultCryptoTest
+  biometricWishSurvivesKeyInvalidation + roundtrip assertions. 122 tests green.
+- Installed the release-signed build (same cert 0a075e82…, product versionName still 1.0.27) on the
+  daily driver over 1.0.27; the existing meta predates the flag, so the user must unlock with the
+  password and turn fingerprint unlock on once in Vault settings.

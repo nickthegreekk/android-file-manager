@@ -92,6 +92,29 @@ class VaultCryptoTest {
         assertFalse(meta.hasBiometric())
         assertArrayEquals(key, back.unwrapVaultKey("Secret1"))
         assertFalse(back.withoutBiometric().hasBiometric())
+        assertTrue(back.biometricWanted)
+        assertFalse(back.withoutBiometric().biometricWanted)
+    }
+
+    @Test
+    fun biometricWishSurvivesKeyInvalidation() {
+        val (meta, _) = VaultMeta.newVault("Secret1", iterations = 1000)
+        assertFalse(meta.biometricWanted)
+        val withBio = meta.withBiometric(ByteArray(12) { 1 }, ByteArray(48) { 2 })
+        assertTrue(withBio.biometricWanted)
+        val reset = withBio.resetBiometric()
+        assertFalse(reset.hasBiometric())
+        assertTrue(reset.biometricWanted)
+        val back = VaultMeta.decode(reset.encode())
+        assertFalse(back.hasBiometric())
+        assertTrue(back.biometricWanted)
+        // A meta file from before the flag existed: a wrap means fingerprint was wanted.
+        val legacy = withBio.encode().lineSequence().filterNot { it.startsWith("biometricWanted") }.joinToString("\n")
+        val old = VaultMeta.decode(legacy)
+        assertTrue(old.hasBiometric())
+        assertTrue(old.biometricWanted)
+        val legacyOff = meta.encode().lineSequence().filterNot { it.startsWith("biometricWanted") }.joinToString("\n")
+        assertFalse(VaultMeta.decode(legacyOff).biometricWanted)
     }
 
     @Test

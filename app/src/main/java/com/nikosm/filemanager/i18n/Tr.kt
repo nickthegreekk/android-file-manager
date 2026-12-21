@@ -429,7 +429,7 @@ object Tr {
         "Vault trash" to "Κάδος θησαυροφυλακίου",
         "Authentication failed" to "Ο έλεγχος ταυτότητας απέτυχε",
         "Fingerprint unlock is not set up" to "Το ξεκλείδωμα με αποτύπωμα δεν έχει ρυθμιστεί",
-        "Fingerprint changed — unlock with the password" to "Το αποτύπωμα άλλαξε — ξεκλειδώστε με τον κωδικό",
+        "Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again" to "Το ξεκλείδωμα με αποτύπωμα επαναφέρθηκε — ξεκλειδώστε με τον κωδικό και επαληθεύστε το αποτύπωμά σας για να ενεργοποιηθεί ξανά",
         "Change vault password" to "Αλλαγή κωδικού θησαυροφυλακίου",
         "Change the password that unlocks the vault" to "Αλλαγή του κωδικού που ξεκλειδώνει το θησαυροφυλάκιο",
         "Deleted vault items — restore or delete them for good" to "Διαγραμμένα στοιχεία θησαυροφυλακίου — επαναφορά ή οριστική διαγραφή",
@@ -502,6 +502,8 @@ object Tr {
         "Root not granted" to "Το root δεν δόθηκε",
         "Root shell not available" to "Το κέλυφος root δεν είναι διαθέσιμο",
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Το root δεν δόθηκε — δώστε άδεια σε αυτή την εφαρμογή από το Magisk (Superuser → Grant Superuser) και ενεργοποιήστε ξανά",
+        "Fingerprint sensor is temporarily unavailable — try again later." to "Ο αισθητήρας αποτυπωμάτων δεν είναι διαθέσιμος προσωρινά — δοκιμάστε ξανά αργότερα.",
+        "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "Το ξεκλείδωμα με αποτύπωμα επαναφέρθηκε — θα ενεργοποιηθεί ξανά μετά το επόμενο ξεκλείδωμα με κωδικό.",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -916,7 +918,7 @@ object Tr {
         "Vault trash" to "Papelera de la bóveda",
         "Authentication failed" to "Error de autenticación",
         "Fingerprint unlock is not set up" to "El desbloqueo con huella no está configurado",
-        "Fingerprint changed — unlock with the password" to "La huella cambió — desbloquea con la contraseña",
+        "Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again" to "El desbloqueo con huella se restableció — desbloquea con la contraseña y verifica tu huella para activarlo de nuevo",
         "Change vault password" to "Cambiar contraseña de la bóveda",
         "Change the password that unlocks the vault" to "Cambiar la contraseña que desbloquea la bóveda",
         "Deleted vault items — restore or delete them for good" to "Elementos eliminados de la bóveda — restáuralos o elimínalos para siempre",
@@ -988,6 +990,8 @@ object Tr {
         "Root not granted" to "Root no concedido",
         "Root shell not available" to "Shell root no disponible",
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root no concedido — concede permiso a esta app en Magisk (Superuser → Grant Superuser) y vuelve a activar",
+        "Fingerprint sensor is temporarily unavailable — try again later." to "El sensor de huellas no está disponible temporalmente — inténtalo de nuevo más tarde.",
+        "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "El desbloqueo con huella se restableció — se activará de nuevo tras el próximo desbloqueo con contraseña.",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1401,7 +1405,7 @@ object Tr {
         "Vault trash" to "Lixo do cofre",
         "Authentication failed" to "Falha na autenticação",
         "Fingerprint unlock is not set up" to "O desbloqueio por impressão digital não está configurado",
-        "Fingerprint changed — unlock with the password" to "A impressão digital mudou — desbloqueie com a palavra-passe",
+        "Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again" to "O desbloqueio com impressão digital foi reposto — desbloqueie com a palavra-passe e verifique a sua impressão digital para o ativar novamente",
         "Change vault password" to "Alterar palavra-passe do cofre",
         "Change the password that unlocks the vault" to "Alterar a palavra-passe que desbloqueia o cofre",
         "Deleted vault items — restore or delete them for good" to "Itens eliminados do cofre — restaure ou elimine-os para sempre",
@@ -1474,6 +1478,8 @@ object Tr {
         "Root not granted" to "Root não concedido",
         "Root shell not available" to "Shell root indisponível",
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda esta aplicação no Magisk (Superuser → Grant Superuser) e ative novamente",
+        "Fingerprint sensor is temporarily unavailable — try again later." to "O sensor de impressão digital está temporariamente indisponível — tente novamente mais tarde.",
+        "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "O desbloqueio com impressão digital foi reposto — será ativado novamente após o próximo desbloqueio com palavra-passe.",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1885,7 +1891,7 @@ object Tr {
         "Vault trash" to "Lixeira do cofre",
         "Authentication failed" to "Falha na autenticação",
         "Fingerprint unlock is not set up" to "O desbloqueio por impressão digital não está configurado",
-        "Fingerprint changed — unlock with the password" to "A impressão digital mudou — desbloqueie com a senha",
+        "Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again" to "O desbloqueio com impressão digital foi redefinido — desbloqueie com a senha e verifique sua digital para ativá-lo novamente",
         "Change vault password" to "Alterar senha do cofre",
         "Change the password that unlocks the vault" to "Alterar a senha que desbloqueia o cofre",
         "Deleted vault items — restore or delete them for good" to "Itens excluídos do cofre — restaure ou exclua de vez",
@@ -1958,6 +1964,8 @@ object Tr {
         "Root not granted" to "Root não concedido",
         "Root shell not available" to "Shell root indisponível",
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda este app no Magisk (Superuser → Grant Superuser) e ative novamente",
+        "Fingerprint sensor is temporarily unavailable — try again later." to "O sensor de digital está temporariamente indisponível — tente novamente mais tarde.",
+        "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "O desbloqueio com impressão digital foi redefinido — será ativado novamente após o próximo desbloqueio com senha.",
     )
 
     private fun current(): String {

@@ -421,7 +421,7 @@
 0422 = Lixeira do cofre
 0423 = Falha na autenticação
 0424 = O desbloqueio por impressão digital não está configurado
-0425 = A impressão digital mudou — desbloqueie com a senha
+0425 = O desbloqueio com impressão digital foi redefinido — desbloqueie com a senha e verifique sua digital para ativá-lo novamente
 0426 = Alterar senha do cofre
 0427 = Alterar a senha que desbloqueia o cofre
 0428 = Itens excluídos do cofre — restaure ou exclua de vez
@@ -497,3 +497,5 @@
 0498 = Root não concedido
 0499 = Shell root indisponível
 0500 = Root não concedido — conceda este app no Magisk (Superuser → Grant Superuser) e ative novamente
+0501 = O sensor de digital está temporariamente indisponível — tente novamente mais tarde.
+0502 = O desbloqueio com impressão digital foi redefinido — será ativado novamente após o próximo desbloqueio com senha.

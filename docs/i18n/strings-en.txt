@@ -421,7 +421,7 @@
 0422 = Vault trash
 0423 = Authentication failed
 0424 = Fingerprint unlock is not set up
-0425 = Fingerprint changed — unlock with the password
+0425 = Fingerprint unlock was reset — unlock with the password and verify your fingerprint to turn it on again
 0426 = Change vault password
 0427 = Change the password that unlocks the vault
 0428 = Deleted vault items — restore or delete them for good
@@ -497,3 +497,5 @@
 0498 = Root not granted
 0499 = Root shell not available
 0500 = Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again
+0501 = Fingerprint sensor is temporarily unavailable — try again later.
+0502 = Fingerprint unlock was reset — it will be enabled again after the next password unlock.

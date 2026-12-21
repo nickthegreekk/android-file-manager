@@ -421,7 +421,7 @@
 0422 = Papelera de la bóveda
 0423 = Error de autenticación
 0424 = El desbloqueo con huella no está configurado
-0425 = La huella cambió — desbloquea con la contraseña
+0425 = El desbloqueo con huella se restableció — desbloquea con la contraseña y verifica tu huella para activarlo de nuevo
 0426 = Cambiar contraseña de la bóveda
 0427 = Cambiar la contraseña que desbloquea la bóveda
 0428 = Elementos eliminados de la bóveda — restáuralos o elimínalos para siempre
@@ -497,3 +497,5 @@
 0498 = Root no concedido
 0499 = Shell root no disponible
 0500 = Root no concedido — concede permiso a esta app en Magisk (Superuser → Grant Superuser) y vuelve a activar
+0501 = El sensor de huellas no está disponible temporalmente — inténtalo de nuevo más tarde.
+0502 = El desbloqueo con huella se restableció — se activará de nuevo tras el próximo desbloqueo con contraseña.
