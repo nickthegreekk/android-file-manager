@@ -4,7 +4,8 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.27** (versionCode 29). No ads, no analytics, no cloud, no root.
+**Status: 1.0.28** (versionCode 30). No ads, no analytics, no cloud; root is optional and off by default
+(only System storage uses it, when you turn it on in Settings).
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
 ## Features
@@ -23,22 +24,25 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   name it, ✕ closes, + opens a tab picker. Tabs, the active tab and the clipboard are restored after
   the app is killed.
 - **Home**: "On this device" cards (Storage usage, Videos/Photos/Music tiles, Internal storage,
-  Vault, App files, Installed apps, removable volumes) and collapsible **Bookmarks**, **Storages**
+  Vault, Immich, App files, System storage, Installed apps, removable volumes) and collapsible **Bookmarks**, **Storages**
   and **Sync pairs** sections — a header with the item count and a chevron opens or closes each
   list.
 - **Storage analysis** (tap the Storage card on Home): a donut of what fills the shared storage by
   category (Videos, Photos, Music, Documents, Archives, APK files, Other, plus Apps & system), the
   used/free summary, the category list, the **biggest files of each category** and the files over
   10 MB. Every section has a **More** button that opens the full list, **biggest file first**; a
-  file row opens its folder in the browser.
+  file row opens its folder in the browser. A **System storage** card shows the system
+  partition's used/total and opens the root browser.
 - **Browser**: four view modes — **List** (compact single-line rows), **Detail list** (default: icon, name,
   size and date), **Three icons** and **Four icons** grids — picked from the **View** button;
   breadcrumbs, search (local and remote). The top bar ends (from the right) with the **⋮** menu
-  (Sort, Show hidden files, Bookmark this folder, Move deleted items to Trash), **Refresh**, then
+  (Sort, Show hidden files, Select all, Bookmark this folder, Move deleted items to Trash), **Refresh**, then
   View. The floating folder button opens the Create menu: **New folder** and **New text file**
   (a `.txt` created empty and opened in the editor). Hold an icon to start multi-selection, hold a
   name for the entry menu. The selection toolbar is the same everywhere: ✕ · "N selected" ·
-  Share · Copy · Cut · Delete · ⋮ (Compress (zip), Add to vault, Open with, Add to home screen).
+  Share · Copy · Cut · Delete · ⋮ (Add to vault, Select all, Compress (zip), Open with, Add to home screen).
+  **Select all** (in the normal and the selection ⋮ menu) selects everything currently shown, the
+  search and hidden-file filter included; the Photos/Videos/Music screens have the same.
   Actions: copy, cut (move), paste, rename, delete, share, Open with,
   **Compress (zip)** (hold a name, or select several items and pick a name → a `<name>.zip` in the
   same folder, never overwriting), **Extract here** on archives (hold a zip/tar/gz name), Properties
@@ -48,6 +52,15 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
     or **Skip existing**.
   - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
     storages delete permanently with explicit wording.
+- **System storage (root)**: the System storage card on Home and in Storage analysis opens the
+  phone's filesystem read-only without root: a virtual `/` listing of the top-level directories an
+  app may read (`system`, `vendor`, `product`, `system_ext`, `odm`, `etc`, `mnt`), each browsable
+  normally (write actions are hidden). With **Settings → Root → Root access** on (off by default;
+  asks for confirmation first) System storage becomes the real filesystem through a root shell
+  (`su`, Magisk): the real `/` including `/data`, read and write where the filesystem allows it —
+  a read-only system partition still refuses writes ("Read-only file system"). Magisk 31+ no longer
+  prompts for root: grant File Manager once in Magisk → Superuser → **Grant Superuser**. The app
+  probes `su` only when you enable the switch and when System storage is opened.
 - **Archives**: browse and extract zip, tar, tar.gz/tgz, plain .gz (commons-compress), streamed over
   any storage, with zip-slip protection. RAR/7z are out of scope.
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
@@ -63,8 +76,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 ### Vault & encrypted backup
 - **Vault** (`Internal storage/Vault`): an encrypted folder on the phone. Create it with a password
   (at least 6 characters, one capital letter; **no password recovery**; a warning appears if the
-  password starts or ends with a space) and optionally fingerprint unlock (Android Keystore;
-  re-enable after fingerprints change). Files and folders are stored as encrypted blobs
+  password starts or ends with a space) and optionally fingerprint unlock (Android Keystore).
+  Failed reads or a sensor lockout never turn fingerprint unlock off; if the Keystore key is
+  invalidated (fingerprints changed, or a lockout), unlocking with the password re-enables it with
+  one fingerprint prompt (if you cancel, the next password unlock asks again). Files and folders are stored as encrypted blobs
   (AES-256-GCM, PBKDF2-HMAC-SHA256 key); the encrypted index holds the real names and a separate
   encrypted thumbnail cache sits in `.vault/thumbs`.
   - **Adding files**: in the vault the floating folder button opens a menu — **New folder**,
@@ -133,7 +148,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Video & audio** (media3/ExoPlayer, background playback via `MediaSessionService`): fullscreen
   controls, gestures, subtitles (embedded tracks and external `.srt`, rendered as white
   medium-weight text with a dark outline and no background box), and an arm64 FFmpeg audio
-  extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play.
+  extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play. An **(i) Info**
+  button (top bar for audio, controls row for video) opens **Video info** / **Audio info**: size,
+  duration, resolution, video codec, frame rate, video bitrate, audio codec, channels, sample
+  rate, audio bitrate, container and total bitrate.
 - **Text editor** (save, discard guard; keeps the file's encoding — UTF-8, UTF-16 with BOM, or
   Latin-1 as a fallback — so non-UTF-8 text is neither garbled on open nor corrupted on save) and
   **PDF viewer** (pager, pinch/double-tap zoom). Print is in the **⋮** menu on both.
@@ -151,6 +169,8 @@ navigation rows with a chevron.
 - Appearance: Language (System / English / Ελληνικά / Español / Português / Português (BR));
   Theme (System / Light / Dark); **Material You** wallpaper colours or eight accent colours.
 - Files: show hidden files, move deleted local items to Trash.
+- Root: **Root access** switch (off by default) — System storage browses the real filesystem
+  through su (Magisk); the confirmation dialog warns about banking apps / Play Integrity.
 - Sync: Wi-Fi-only sync. **Sync pairs**: your pairs (opens the pair screen).
 - Workspace tabs: rename the open tabs.
 - Security: **Change vault password**, **Vault settings** (fingerprint unlock, lock now),
@@ -175,7 +195,8 @@ navigation rows with a chevron.
 ## Known limits
 - Android 11+ (minSdk 30), arm64 only. UI languages: English, Greek, Spanish, Portuguese (pt + BR).
 - Remote storages have no Trash; "Replace existing" on a folder merges into it.
-- No FTP, no cloud providers, no root, no app lock — deliberate.
+- No FTP, no cloud providers, no app lock — deliberate. Root is opt-in and only used for System
+  storage when turned on.
 
 ## Layout
 

@@ -2399,3 +2399,12 @@ Fix:
 - Installed the release-signed build (same cert 0a075e82…, product versionName still 1.0.27) on the
   daily driver over 1.0.27; the existing meta predates the flag, so the user must unlock with the
   password and turn fingerprint unlock on once in Vault settings.
+
+## 1.0.28 (code 30) — release: System storage (+ optional root), Video/Audio info, Select all, vault fingerprint reset fix
+
+Ships the four unreleased commits after 1.0.27: System storage (virtual root view, read-only;
+de48776), optional root mode via su/Magisk with the Settings toggle + Magisk 31 manual-grant
+guidance (938f8fd, c28a0d3) and the vault fingerprint fix (4641b1a; biometricWanted flag, button
+visible during lockout, auto re-enroll after password unlock). README status 1.0.28 + sections for
+System storage/root, Video/Audio info, Select all, vault fingerprint behaviour, Root settings row,
+Known limits updated. 122 tests green. Version 1.0.28 (30).
