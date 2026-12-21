@@ -41,6 +41,8 @@ data class StorageAnalysis(
     val usedBytes: Long,
     val totalBytes: Long,
     val freeBytes: Long,
+    val systemUsedBytes: Long,
+    val systemTotalBytes: Long,
     val categories: List<StorageCategoryUsage>,
     val topByCategory: Map<StorageCategory, List<StorageFile>>,
     val largeBytes: Long,
@@ -118,6 +120,15 @@ object StorageAnalyzer {
         val stat = StatFs(Environment.getExternalStorageDirectory().path)
         val total = stat.totalBytes
         val free = stat.availableBytes
+        // The read-only system partition (/system, or / on system-as-root devices), shown apart
+        // from the shared-storage numbers: it is not part of the user data partition.
+        val (systemUsed, systemTotal) = try {
+            val sys = StatFs(Environment.getRootDirectory().path)
+            val sysTotal = sys.totalBytes
+            (sysTotal - sys.availableBytes).coerceAtLeast(0) to sysTotal
+        } catch (e: Exception) {
+            0L to 0L
+        }
         val files = allFiles(context)
         val groups = files.groupBy { it.category }
         val usage = groups.map { (cat, list) -> StorageCategoryUsage(cat, list.sumOf { it.size }, list.size) }
@@ -128,6 +139,8 @@ object StorageAnalyzer {
             usedBytes = (total - free).coerceAtLeast(0),
             totalBytes = total,
             freeBytes = free,
+            systemUsedBytes = systemUsed,
+            systemTotalBytes = systemTotal,
             categories = usage,
             topByCategory = topByCategory,
             largeBytes = large.sumOf { it.size },

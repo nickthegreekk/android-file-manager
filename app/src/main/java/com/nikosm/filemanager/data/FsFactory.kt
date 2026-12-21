@@ -50,6 +50,7 @@ object FsFactory {
     const val STORAGE_LOCAL = "local"
     const val STORAGE_VAULT = "vault"
     const val STORAGE_APP_FILES = "appfiles"
+    const val STORAGE_SYSTEM = "system"
 
     /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
     fun hasSharedAccess(): Boolean = Environment.isExternalStorageManager()
@@ -58,6 +59,7 @@ object FsFactory {
     fun localRootFor(context: Context, storageId: String): java.io.File? = when {
         storageId == STORAGE_APP_FILES -> context.getExternalFilesDir(null)
         storageId == STORAGE_LOCAL -> if (hasSharedAccess()) Environment.getExternalStorageDirectory() else null
+        storageId == STORAGE_SYSTEM -> File("/")
         storageId.startsWith("volume:") -> {
             val uuid = storageId.removePrefix("volume:")
             val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
@@ -87,16 +89,23 @@ object FsFactory {
      * backend session. Local storages are plain LocalFs instances (nothing to close).
      */
     fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
-        localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
         val storage = store.storage(storageId) ?: return null
         return open(context, storage, store.String(storage.id))
     }
 
+    // What an app without root may list at "/": SELinux denies listing the root directory itself,
+    // while these top-level directories are readable. The System storage shows them under "/".
+    private val SYSTEM_ROOT_ENTRIES = listOf("system", "vendor", "product", "system_ext", "odm", "etc", "mnt")
+
+    private fun localFs(storageId: String, root: File): LocalFs =
+        LocalFs(root.toPath(), if (storageId == STORAGE_SYSTEM) SYSTEM_ROOT_ENTRIES else null)
+
     /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
-        localRootFor(context, storageId)?.let { return LocalFs(it.toPath()) }
+        localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
         return store.storage(storageId)?.let { FsSessions.get(store, it) }

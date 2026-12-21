@@ -24,7 +24,13 @@ import java.nio.file.attribute.FileTime
  * Used for the app's own directories (cache, staging area for downloads) and, with
  * MANAGE_EXTERNAL_STORAGE, for the shared storage tree.
  */
-class LocalFs(private val root: Path) : Fs {
+/**
+ * A filesystem on the JVM's local disk, rooted at [root]. [rootEntries], when set, replaces the
+ * directory listing of the root itself with a fixed set of child names (each still read from the
+ * real [root]): Android's SELinux policy denies an app the listing of "/", while individual
+ * top-level directories such as /system and /vendor are readable, so the root can still show them.
+ */
+class LocalFs(private val root: Path, private val rootEntries: List<String>? = null) : Fs {
 
     override val scheme: String = "file"
 
@@ -59,6 +65,16 @@ class LocalFs(private val root: Path) : Fs {
     }
 
     override suspend fun list(path: FsPath): List<FsStat> = io(path) {
+        if (path.isRoot && rootEntries != null) {
+            return@io rootEntries.mapNotNull { name ->
+                val attrs = try {
+                    Files.readAttributes(root.resolve(name), BasicFileAttributes::class.java)
+                } catch (e: java.io.IOException) {
+                    null
+                } ?: return@mapNotNull null
+                stat(path.child(name), attrs)
+            }.sortedWith(compareBy({ !it.isDirectory }, { it.path.name.lowercase() }))
+        }
         Files.newDirectoryStream(path(path)).use { stream ->
             stream.mapNotNull { child ->
                 val attrs = try {

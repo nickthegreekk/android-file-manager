@@ -326,6 +326,10 @@ fun FileManagerApp(
                     onBack = { nav.popBackStack() },
                     onOpenCategory = { cat -> nav.navigate("storageFiles?category=${cat.name}") },
                     onOpenLarge = { nav.navigate("storageFiles") },
+                    onOpenSystem = {
+                        tabs.open(FsFactory.STORAGE_SYSTEM)
+                        nav.navigate("browse")
+                    },
                 )
             }
             composable(

@@ -2264,3 +2264,42 @@ Verdicts after reading the code (fixed / dismissed, with reasons):
 - Release: Releases/FileManager-1.0.27-release.apk 11,377,760 B md5 8185645be0a0fb7970ccfdcffa3b8fc7
   sha256 c0fe9bd17a7a5ce9bcaa9bc62906d22a52e883743935f55a6888d083a0f28181 (release key, cert
   0a075e82…).
+
+## Unreleased (after 1.0.27) — System storage, Video/Audio info, Select all
+
+**System storage (root option).** Android's SELinux policy denies an app the listing of "/" itself
+(access denied, no root in this app), while /system, /vendor, /product, /system_ext, /odm, /etc and
+/mnt are readable. So a new read-only storage id `system` is rooted at "/" and LocalFs gained an
+optional `rootEntries` list: the listing of the root shows those seven real directories (stat from
+"/", paths are real, everything below navigates normally; /system/vendor etc. follow the symlinks).
+Home gets a "System storage" card and Storage analysis a "System storage" card (used of total of the
+system partition via StatFs(Environment.getRootDirectory())) that opens the same root browser.
+Writes are hidden for this storage: no FAB, no Paste, selection toolbar drops Cut/Delete
+(SelectionActions canModify = false), entry menu drops Cut/Compress/Extract/Rename/Delete; Copy,
+Share, Open with, Print, Details stay. StorageLabel("system") = "System storage".
+Files: LocalFs.kt (rootEntries, default null), FsFactory.kt (STORAGE_SYSTEM, SYSTEM_ROOT_ENTRIES,
+localFs()), StorageLabel.kt, StorageAnalyzer.kt (systemUsedBytes/systemTotalBytes),
+StorageScreen.kt (onOpenSystem), HomeScreen.kt, FileManagerApp.kt, StateUi.kt, BrowserScreen.kt.
+Cost: a fixed short list at "/" rather than a real listing; the literal root stays unlistable
+without root (out of scope).
+
+**Video info / Audio info (like Picture info).** PlayerScreen gets an Info (i) button: in the audio
+Scaffold top bar before the CC button, and in the video controls overlay row before CC. The dialog
+(title "Video info" or "Audio info") lists Size, Duration, Resolution, Video codec (+ codecs
+string), Frame rate, Video bitrate, Audio codec, Channels (Mono/Stereo/N channels), Sample rate,
+Audio bitrate, Container (MP4/MKV/WebM/MOV/3GP/MP3/FLAC/Ogg/WAV), Total bitrate = size*8/duration
+(always computable, covers MKV where the player reports no track bitrate). Track formats come from
+the player's selected tracks (MediaInfo.selection on the main thread at tap time), the file size
+from Fs.stat on IO — works for SMB/SFTP/Immich too since it is the same Fs. Known: .mov with
+Dolby Vision showed codecs "dvhe.08.04"; mapped video/dolby-vision to "Dolby Vision". MKV from
+ExoPlayer had no frame-rate/track-bitrate rows (Total bitrate still shown).
+Files: data/MediaInfo.kt (new), ui/PlayerScreen.kt (openInfo, MediaInfoDialog). 3 unit tests.
+
+**Select all.** Browser: in the normal ⋮ menu (after Show hidden files) and at the top of the
+selection ⋮ menu, selects all currently shown entries (respects search/hidden filter): sets
+selected = shown paths. Media screen: same in the normal ⋮ menu (after the album list) and in the
+selection ⋮ menu (SelectionActions more), selects shown items (album filter applied). Device
+checked on Redmi: browser 18 selected at internal root; Videos 58 selected.
+
+**i18n** strings 0469-0490 (22 strings) in en/gr/es/pt/pt-BR; tools/gen_tr.py run.
+**Tests** 116 green (112 + 3 MediaInfoTest + 1 LocalFsTest virtual-root).

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,7 +91,12 @@ private fun sliceList(a: StorageAnalysis): List<StorageSlice> {
  * and the "More" button open the full list, biggest file first.
  */
 @Composable
-fun StorageScreen(onBack: () -> Unit, onOpenCategory: (StorageCategory) -> Unit, onOpenLarge: () -> Unit) {
+fun StorageScreen(
+    onBack: () -> Unit,
+    onOpenCategory: (StorageCategory) -> Unit,
+    onOpenLarge: () -> Unit,
+    onOpenSystem: () -> Unit,
+) {
     val context = LocalContext.current
     var analysis by remember { mutableStateOf<StorageAnalysis?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -134,6 +140,28 @@ fun StorageScreen(onBack: () -> Unit, onOpenCategory: (StorageCategory) -> Unit,
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
                 item { StorageOverviewCard(a) }
+                if (a.systemTotalBytes > 0) {
+                    item {
+                        Card(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clickable { onOpenSystem() },
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.SdStorage, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(Tr.t("System storage"), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "${formatBytes(a.systemUsedBytes)} " + "of " + formatBytes(a.systemTotalBytes) + " · " + Tr.t("read-only"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
                 item { SectionTitle(Tr.t("Storage")) }
                 item {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {

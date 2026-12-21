@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.NoteAdd
@@ -179,6 +180,7 @@ fun BrowserScreen(
         if (storageId == FsFactory.STORAGE_LOCAL || storageId == FsFactory.STORAGE_APP_FILES) null else store.storage(storageId)
     }
     val rootLabel = storageLabel(context, storageId)
+    val readOnlyStorage = storageId == FsFactory.STORAGE_SYSTEM
     val fs: Fs? = remember(storageId, granted) { FsFactory.resolve(context, store, storageId) }
 
     var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
@@ -497,6 +499,7 @@ fun BrowserScreen(
                             onCopy = { copyChosen(chosen, cut = false) },
                             onCut = { copyChosen(chosen, cut = true) },
                             onDelete = { pendingDelete = selected.toList() },
+                            canModify = !readOnlyStorage,
                             more = { close ->
                                 if (onAddToVault != null) {
                                     ActionMenuItem(Tr.t("Add to vault"), Icons.Filled.Lock) {
@@ -506,9 +509,18 @@ fun BrowserScreen(
                                     }
                                     HorizontalDivider()
                                 }
-                                ActionMenuItem(Tr.t("Compress (zip)"), Icons.Filled.Archive) {
-                                    close()
-                                    compressAsk = chosen.map { it.path }
+                                if (shown.isNotEmpty()) {
+                                    ActionMenuItem(Tr.t("Select all"), Icons.Filled.SelectAll) {
+                                        close()
+                                        selected = shown.map { it.path }.toSet()
+                                    }
+                                    HorizontalDivider()
+                                }
+                                if (!readOnlyStorage) {
+                                    ActionMenuItem(Tr.t("Compress (zip)"), Icons.Filled.Archive) {
+                                        close()
+                                        compressAsk = chosen.map { it.path }
+                                    }
                                 }
                                 if (single && chosen.any { !it.isDirectory }) {
                                     HorizontalDivider()
@@ -526,7 +538,7 @@ fun BrowserScreen(
                             },
                         )
                     } else {
-                        if (clip.isNotEmpty()) {
+                        if (clip.isNotEmpty() && !readOnlyStorage) {
                             IconButton(
                                 enabled = copyState?.running != true,
                                 onClick = {
@@ -601,6 +613,13 @@ fun BrowserScreen(
                                 Prefs.setShowHidden(context, !showHidden)
                             }
                             HorizontalDivider()
+                            if (shown.isNotEmpty()) {
+                                ActionMenuItem(Tr.t("Select all"), Icons.Filled.SelectAll) {
+                                    close()
+                                    selected = shown.map { it.path }.toSet()
+                                }
+                                HorizontalDivider()
+                            }
                             ActionMenuItem(if (bookmarkHere != null) Tr.t("Remove bookmark") else Tr.t("Bookmark this folder")) {
                                 close()
                                 val had = bookmarkHere
@@ -625,7 +644,7 @@ fun BrowserScreen(
             }
         },
         floatingActionButton = {
-            if (selected.isEmpty()) {
+            if (selected.isEmpty() && !readOnlyStorage) {
                 var fabMenu by remember { mutableStateOf(false) }
                 Box {
                     FloatingActionButton(onClick = { fabMenu = true }) {
@@ -797,6 +816,7 @@ fun BrowserScreen(
                                 EntryActionMenu(
                                     entry = entry,
                                     expanded = menuPath == entry.path,
+                                    readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
@@ -855,6 +875,7 @@ fun BrowserScreen(
                                 EntryActionMenu(
                                     entry = entry,
                                     expanded = menuPath == entry.path,
+                                    readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
@@ -1383,6 +1404,7 @@ private fun EntryActionMenu(
     onAddHome: () -> Unit,
     onMoveToVault: (() -> Unit)? = null,
     onMoveOutOfVault: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (!entry.isDirectory) {
@@ -1410,11 +1432,13 @@ private fun EntryActionMenu(
             leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
             onClick = onCopy,
         )
-        DropdownMenuItem(
-            text = { Text(Tr.t("Cut")) },
-            leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
-            onClick = onCut,
-        )
+        if (!readOnly) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Cut")) },
+                leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
+                onClick = onCut,
+            )
+        }
         if (onMoveToVault != null) {
             DropdownMenuItem(
                 text = { Text(Tr.t("Move to vault")) },
@@ -1429,28 +1453,32 @@ private fun EntryActionMenu(
                 onClick = onMoveOutOfVault,
             )
         }
-        DropdownMenuItem(
-            text = { Text(Tr.t("Compress (zip)")) },
-            leadingIcon = { Icon(Icons.Filled.Archive, null) },
-            onClick = onCompress,
-        )
-        if (!entry.isDirectory && isArchive(entry.path.name)) {
+        if (!readOnly) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Compress (zip)")) },
+                leadingIcon = { Icon(Icons.Filled.Archive, null) },
+                onClick = onCompress,
+            )
+        }
+        if (!readOnly && !entry.isDirectory && isArchive(entry.path.name)) {
             DropdownMenuItem(
                 text = { Text(Tr.t("Extract here")) },
                 leadingIcon = { Icon(Icons.Filled.Unarchive, null) },
                 onClick = onExtract,
             )
         }
-        DropdownMenuItem(
-            text = { Text(Tr.t("Rename")) },
-            leadingIcon = { Icon(Icons.Filled.Edit, null) },
-            onClick = onRename,
-        )
-        DropdownMenuItem(
-            text = { Text(Tr.t("Delete")) },
-            leadingIcon = { Icon(Icons.Filled.Delete, null) },
-            onClick = onDelete,
-        )
+        if (!readOnly) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Rename")) },
+                leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                onClick = onRename,
+            )
+            DropdownMenuItem(
+                text = { Text(Tr.t("Delete")) },
+                leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                onClick = onDelete,
+            )
+        }
         HorizontalDivider()
         DropdownMenuItem(
             text = { Text(Tr.t("Select")) },

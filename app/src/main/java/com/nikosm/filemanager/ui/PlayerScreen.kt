@@ -20,8 +20,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +36,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FitScreen
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +73,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -86,6 +95,9 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.MediaInfo
 import com.nikosm.filemanager.data.PlaybackPositions
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.playback.AudioRenderersFactory
@@ -95,7 +107,10 @@ import com.nikosm.filemanager.playback.PlaybackService
 import com.nikosm.filemanager.playback.externalSubtitles
 import com.nikosm.filemanager.playback.fsMediaUri
 import com.nikosm.filemanager.playback.subtitleLanguageName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -124,6 +139,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val store = remember { AppStore(context) }
     val video = isVideo(path.name)
     var controller by remember { mutableStateOf<Player?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -138,6 +154,9 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var controlsVisible by remember { mutableStateOf(video) }
     var gestureLabel by remember { mutableStateOf<String?>(null) }
     var fillScreen by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
+    var infoRows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var infoError by remember { mutableStateOf<String?>(null) }
 
     val externalSubs by produceState<List<MediaItem.SubtitleConfiguration>?>(initialValue = null, storageId, path) {
         value = externalSubtitles(context, storageId, path)
@@ -226,6 +245,32 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         val pos = c.currentPosition
         if (pos <= 0) return
         PlaybackPositions.save(context, storageId, path, pos, c.duration)
+    }
+
+    // Video/audio info: the tracks the player picked (codec, resolution, bitrates …) come from the
+    // player on the main thread; the file size streams from the storage on IO.
+    fun openInfo() {
+        val c = controller
+        val selection = MediaInfo.selection(
+            c?.currentTracks,
+            (c?.duration ?: 0L).takeIf { it > 0 } ?: durationMs,
+        )
+        infoRows = null
+        infoError = null
+        showInfo = true
+        scope.launch {
+            try {
+                infoRows = withContext(Dispatchers.IO) {
+                    val fs = FsFactory.resolve(context, store, storageId)
+                    val size = try { fs?.stat(path)?.size ?: -1L } catch (e: Exception) { -1L }
+                    MediaInfo.rows(selection, size)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                infoError = e.message ?: e::class.simpleName
+            }
+        }
     }
 
     DisposableEffect(storageId, path, externalSubs) {
@@ -345,6 +390,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                     },
                     actions = {
+                        IconButton(onClick = { openInfo() }) { Icon(Icons.Filled.Info, Tr.t("Info")) }
                         SubtitleAction(textTracks, controller)
                         MoreMenu { close ->
                             ActionMenuItem(Tr.t("Share"), Icons.Filled.Share) {
@@ -459,6 +505,9 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                         )
+                        IconButton(onClick = { openInfo() }) {
+                            Icon(Icons.Filled.Info, contentDescription = Tr.t("Info"), tint = Color.White)
+                        }
                         SubtitleAction(textTracks, controller, tint = Color.White)
                     }
                     Column(
@@ -540,6 +589,59 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             }
         }
     }
+
+    if (showInfo) {
+        MediaInfoDialog(
+            title = if (video) Tr.t("Video info") else Tr.t("Audio info"),
+            rows = infoRows,
+            error = infoError,
+            onDismiss = { showInfo = false },
+        )
+    }
+}
+
+/** Label/value rows dialog like Picture info; [rows] is null while loading. */
+@Composable
+private fun MediaInfoDialog(
+    title: String,
+    rows: List<Pair<String, String>>?,
+    error: String?,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp)
+                when {
+                    error != null -> Text(
+                        Tr.t("Could not read the media info:") + " " + error,
+                        style = small,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    rows == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(Tr.t("Reading…"), style = small)
+                    }
+                    rows.isEmpty() -> Text(Tr.t("No information found for this file."), style = small)
+                    else -> rows.forEach { (label, value) ->
+                        Row(Modifier.padding(vertical = 2.dp)) {
+                            Text(
+                                label,
+                                style = small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(104.dp),
+                            )
+                            Text(value, style = small)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(Tr.t("Close")) } },
+    )
 }
 
 /** CC button + track menu, shared by the audio top bar and the video controls overlay. */

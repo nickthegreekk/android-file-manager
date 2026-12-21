@@ -9,6 +9,7 @@ import com.nikosm.filemanager.data.FsFactory
 fun storageLabel(context: Context, storageId: String): String = when {
     storageId == FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
     storageId == FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
+    storageId == FsFactory.STORAGE_SYSTEM -> Tr.t("System storage")
     storageId.startsWith("volume:") ->
         FsFactory.removableVolumes(context).firstOrNull { it.id == storageId }?.label ?: Tr.t("Removable")
     else -> AppStore(context).storage(storageId)?.name ?: storageId

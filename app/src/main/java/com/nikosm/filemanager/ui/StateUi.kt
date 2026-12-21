@@ -134,11 +134,14 @@ fun SelectionActions(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onDelete: () -> Unit,
+    canModify: Boolean = true,
     more: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     IconButton(onClick = onShare) { Icon(Icons.Filled.Share, Tr.t("Share")) }
     IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, Tr.t("Copy")) }
-    IconButton(onClick = onCut) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
-    IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
+    if (canModify) {
+        IconButton(onClick = onCut) { Icon(Icons.Filled.ContentCut, Tr.t("Cut")) }
+        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, Tr.t("Delete")) }
+    }
     if (more != null) MoreMenu(content = more)
 }

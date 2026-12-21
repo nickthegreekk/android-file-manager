@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -343,6 +344,14 @@ fun MediaScreen(
                             onCopy = { copyItems(chosen, cut = false) },
                             onCut = { copyItems(chosen, cut = true) },
                             onDelete = { pendingDelete = chosen },
+                            more = { close ->
+                                if (shown.isNotEmpty()) {
+                                    ActionMenuItem(Tr.t("Select all"), Icons.Filled.SelectAll) {
+                                        close()
+                                        selected = shown.map { mediaKey(it) }.toSet()
+                                    }
+                                }
+                            },
                         )
                     } else if (current != null) {
                         ViewModeButton(viewMode) { Prefs.setViewMode(context, it) }
@@ -364,6 +373,13 @@ fun MediaScreen(
                                 CheckMenuItem(b, b == album) {
                                     album = b
                                     close()
+                                }
+                            }
+                            if (shown.isNotEmpty()) {
+                                HorizontalDivider()
+                                ActionMenuItem(Tr.t("Select all"), Icons.Filled.SelectAll) {
+                                    close()
+                                    selected = shown.map { mediaKey(it) }.toSet()
                                 }
                             }
                         }

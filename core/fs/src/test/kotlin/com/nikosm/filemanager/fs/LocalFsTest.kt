@@ -165,4 +165,16 @@ class LocalFsTest {
 
         assertEquals(listOf("real.txt"), fs.list(FsPath.Root).map { it.path.name })
     }
+
+    @Test
+    fun `a virtual root lists the given entries and skips missing ones`(): Unit = runBlocking {
+        val root = tmp.newFolder().toPath()
+        Files.createDirectories(root.resolve("system"))
+        Files.createDirectories(root.resolve("vendor"))
+        Files.createDirectories(root.resolve("hidden"))
+        val fs = LocalFs(root, listOf("system", "missing", "vendor"))
+
+        assertEquals(listOf("system", "vendor"), fs.list(FsPath.Root).map { it.path.name })
+        assertTrue(fs.list(FsPath.of("system")).isEmpty())
+    }
 }
