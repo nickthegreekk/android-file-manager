@@ -2339,3 +2339,30 @@ User: "yes and while you're doing that i'll add magisk on redmi note 9 pro."
 - Device: debug installed on Redmi; Settings → Root → switch shows the confirmation; Enable with no
   su installed closes with the switch staying off (root_enabled false in prefs), no crash. Root-on
   path awaits Magisk install by the user.
+
+### Root mode verified on the Redmi (Magisk 31.1, LineageOS 13)
+- Magisk 31.1: su lives at /product/bin/su (on the app PATH: /product/bin first). A fresh install
+  did NOT prompt when the app ran su -c: `su -c "id -u"` (also from adb shell / run-as) returned
+  "Permission denied" (exit 13) immediately, Magisk Logs empty, Superuser list empty. Granting is
+  manual in Magisk 31: Superuser tab -> FAB "Grant Superuser" -> app picker (filter) -> tap the app
+  row; the row then shows in the Superuser list (detail screen has "Revoke"). (An off-target tap
+  granted Gboard; revoked it via the Revoke dialog OK.) After granting File Manager,
+  run-as com.nikosm.filemanager su -c 'id -u' returned 0.
+- App flow: Settings -> Root -> switch -> Enable with Permission denied now shows the hint
+  "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable
+  again" (new id 0500) and leaves the switch off. After the manual grant: Enable -> probe 0 ->
+  root_enabled=true in prefs.
+- With root on, System storage listed the real root via RootFs: data, data_mirror, debug_ramdisk,
+  dev, etc, linkerconfig, lost+found, metadata, mnt, odm, odm_dlkm, oem, proc, product, sdcard,
+  storage, sys, system… and the FAB/New folder came back.
+- Write test: /data -> /data/local/tmp -> FAB New folder -> "afm_app_test" created (root:root
+  drwxr-xr-x) and shown in the listing; the same via CLI from the app uid also worked. Test folders
+  removed afterwards through su rm -rf.
+- Read-only test: /system -> New folder -> "afm_sys_test" -> snackbar "Could not create folder:
+  /system/afm_sys_test: mkdir: '/system/afm_sys_test': Read-only file system". (First in-app attempt
+  missed Create because the keyboard shifted the dialog; tap positions must be re-read after the
+  keyboard opens.)
+- i18n: ids are 0491-0499 (9 rows, not 8); a first edit wrongly overwrote 0492/0494. Fixed:
+  0492 Root access, 0493 new desc (with the Magisk manual-grant note), 0494 Enable root access?,
+  0495 new warning (same note + then try again), 0499 Root shell not available, 0500 hint above;
+  Tr.kt regenerated. 121 tests green.

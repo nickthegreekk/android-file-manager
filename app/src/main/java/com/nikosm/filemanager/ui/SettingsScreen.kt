@@ -288,7 +288,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             SettingsCard {
                 SettingsSwitchRow(
                     title = Tr.t("Root access"),
-                    desc = Tr.t("System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root."),
+                    desc = Tr.t("System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. If Magisk does not prompt, grant this app under Superuser → Grant Superuser in the Magisk app."),
                     checked = rootEnabled,
                     onChange = { on -> if (on) confirmRoot = true else Prefs.setRootEnabled(context, false) },
                 )
@@ -302,7 +302,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
             title = { Text(Tr.t("Enable root access?")) },
             text = {
                 Text(
-                    Tr.t("The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage."),
+                    Tr.t("The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage. If Magisk does not prompt when you tap Enable, grant this app in the Magisk app (Superuser → Grant Superuser), then try again."),
                 )
             },
             confirmButton = {
@@ -314,6 +314,7 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                         val message = when {
                             granted -> Tr.t("Root granted")
                             probe.err.contains("su not available") -> Tr.t("Root shell not available")
+                            probe.err.contains("Permission denied", ignoreCase = true) -> Tr.t("Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again")
                             else -> Tr.t("Root not granted") + (probe.err.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
                         }
                         Prefs.setRootEnabled(context, granted)

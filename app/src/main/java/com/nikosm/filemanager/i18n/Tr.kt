@@ -494,13 +494,14 @@ object Tr {
         "No information found for this file." to "Δεν βρέθηκαν πληροφορίες για αυτό το αρχείο.",
         "Could not read the media info:" to "Δεν ήταν δυνατή η ανάγνωση των πληροφοριών πολυμέσων:",
         "Root access" to "Πρόσβαση root",
-        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "Η Αποθήκευση συστήματος θα δείχνει το πραγματικό / και το /data μέσω su (Magisk) και θα επιτρέπει αλλαγές όπου το σύστημα αρχείων είναι εγγράψιμο. Το Magisk θα ζητήσει άδεια root.",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. If Magisk does not prompt, grant this app under Superuser → Grant Superuser in the Magisk app." to "Η Αποθήκευση συστήματος θα δείχνει το πραγματικό / και το /data μέσω su (Magisk) και θα επιτρέπει αλλαγές όπου το σύστημα αρχείων είναι εγγράψιμο. Αν το Magisk δεν ρωτήσει, δώστε άδεια στην εφαρμογή από Superuser → Grant Superuser στο Magisk.",
         "Enable root access?" to "Ενεργοποίηση πρόσβασης root;",
-        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "Η εφαρμογή θα εκτελεί εντολές shell ως root (su) για την Αποθήκευση συστήματος: προβολή του πραγματικού ριζικού καταλόγου, ανάγνωση του /data και εγγραφή όπου το επιτρέπει το σύστημα αρχείων — ένα διαμέρισμα συστήματος μόνο για ανάγνωση εξακολουθεί να αρνείται εγγραφές. Σε root συσκευές μπορεί να μην λειτουργούν εφαρμογές τραπεζών ή το Play Integrity. Το root ζητείται μόνο όταν ανοίγετε την Αποθήκευση συστήματος.",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage. If Magisk does not prompt when you tap Enable, grant this app in the Magisk app (Superuser → Grant Superuser), then try again." to "Η εφαρμογή θα εκτελεί εντολές shell ως root (su) για την Αποθήκευση συστήματος: προβολή του πραγματικού ριζικού καταλόγου, ανάγνωση του /data και εγγραφή όπου το επιτρέπει το σύστημα αρχείων — ένα διαμέρισμα συστήματος μόνο για ανάγνωση εξακολουθεί να αρνείται εγγραφές. Σε root συσκευές μπορεί να μη λειτουργούν εφαρμογές τραπεζών ή το Play Integrity. Το root ζητείται μόνο όταν ανοίγετε την Αποθήκευση συστήματος. Αν το Magisk δεν ρωτήσει όταν πατάτε Ενεργοποίηση, δώστε άδεια στην εφαρμογή από το Magisk (Superuser → Grant Superuser) και δοκιμάστε ξανά.",
         "Enable" to "Ενεργοποίηση",
         "Root granted" to "Το root δόθηκε",
         "Root not granted" to "Το root δεν δόθηκε",
         "Root shell not available" to "Το κέλυφος root δεν είναι διαθέσιμο",
+        "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Το root δεν δόθηκε — δώστε άδεια σε αυτή την εφαρμογή από το Magisk (Superuser → Grant Superuser) και ενεργοποιήστε ξανά",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -979,13 +980,14 @@ object Tr {
         "No information found for this file." to "No se encontró información para este archivo.",
         "Could not read the media info:" to "No se pudo leer la información del medio:",
         "Root access" to "Acceso root",
-        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "El almacenamiento del sistema mostrará la raíz / real y /data mediante su (Magisk) y permitirá cambios donde el sistema de archivos sea escribible. Magisk te pedirá conceder root.",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. If Magisk does not prompt, grant this app under Superuser → Grant Superuser in the Magisk app." to "El almacenamiento del sistema mostrará la raíz / real y /data mediante su (Magisk) y permitirá cambios donde el sistema de archivos sea escribible. Si Magisk no pregunta, concede permiso a la app en Superuser → Grant Superuser del Magisk.",
         "Enable root access?" to "¿Activar el acceso root?",
-        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "La app ejecutará comandos de shell como root (su) para el almacenamiento del sistema: listar la raíz real, leer /data y escribir donde el sistema de archivos lo permita — una partición de sistema de solo lectura seguirá rechazando escrituras. En teléfonos con root pueden fallar apps bancarias o Play Integrity. Solo se pide root al abrir el almacenamiento del sistema.",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage. If Magisk does not prompt when you tap Enable, grant this app in the Magisk app (Superuser → Grant Superuser), then try again." to "La app ejecutará comandos de shell como root (su) para el almacenamiento del sistema: listar la raíz real, leer /data y escribir donde el sistema de archivos lo permita — una partición de sistema de solo lectura seguirá rechazando escrituras. En teléfonos con root pueden fallar apps bancarias o Play Integrity. Solo se pide root al abrir el almacenamiento del sistema. Si Magisk no pregunta al pulsar Activar, concede permiso a la app en Magisk (Superuser → Grant Superuser) y vuelve a intentarlo.",
         "Enable" to "Activar",
         "Root granted" to "Root concedido",
         "Root not granted" to "Root no concedido",
         "Root shell not available" to "Shell root no disponible",
+        "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root no concedido — concede permiso a esta app en Magisk (Superuser → Grant Superuser) y vuelve a activar",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1464,13 +1466,14 @@ object Tr {
         "No information found for this file." to "Não foram encontradas informações para este ficheiro.",
         "Could not read the media info:" to "Não foi possível ler as informações do ficheiro multimédia:",
         "Root access" to "Acesso root",
-        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "O Armazenamento do sistema mostrará a raiz / real e /data através de su (Magisk) e permitirá alterações onde o sistema de ficheiros for gravável. O Magisk pedirá para conceder root.",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. If Magisk does not prompt, grant this app under Superuser → Grant Superuser in the Magisk app." to "O Armazenamento do sistema mostrará a raiz / real e /data através de su (Magisk) e permitirá alterações onde o sistema de ficheiros for gravável. Se o Magisk não perguntar, conceda a aplicação em Superuser → Grant Superuser no Magisk.",
         "Enable root access?" to "Ativar o acesso root?",
-        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "A aplicação executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e escrever onde o sistema de ficheiros permitir — uma partição de sistema só de leitura continua a recusar escritas. Telemóveis com root podem falhar apps bancárias ou Play Integrity. O root só é pedido quando abre o Armazenamento do sistema.",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage. If Magisk does not prompt when you tap Enable, grant this app in the Magisk app (Superuser → Grant Superuser), then try again." to "A aplicação executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e escrever onde o sistema de ficheiros permitir — uma partição de sistema só de leitura continua a recusar escritas. Telemóveis com root podem falhar apps bancárias ou Play Integrity. O root só é pedido quando abre o Armazenamento do sistema. Se o Magisk não perguntar ao premir Ativar, conceda a aplicação no Magisk (Superuser → Grant Superuser) e tente novamente.",
         "Enable" to "Ativar",
         "Root granted" to "Root concedido",
         "Root not granted" to "Root não concedido",
         "Root shell not available" to "Shell root indisponível",
+        "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda esta aplicação no Magisk (Superuser → Grant Superuser) e ative novamente",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1947,13 +1950,14 @@ object Tr {
         "No information found for this file." to "Nenhuma informação encontrada para este arquivo.",
         "Could not read the media info:" to "Não foi possível ler as informações de mídia:",
         "Root access" to "Acesso root",
-        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "O Armazenamento do sistema mostrará a raiz / real e /data via su (Magisk) e permitirá alterações onde o sistema de arquivos for gravável. O Magisk pedirá para conceder root.",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. If Magisk does not prompt, grant this app under Superuser → Grant Superuser in the Magisk app." to "O Armazenamento do sistema mostrará a raiz / real e /data via su (Magisk) e permitirá alterações onde o sistema de arquivos for gravável. Se o Magisk não perguntar, conceda o app em Superuser → Grant Superuser no Magisk.",
         "Enable root access?" to "Ativar o acesso root?",
-        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "O app executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e gravar onde o sistema de arquivos permitir — uma partição de sistema somente leitura continua recusando gravações. Celulares com root podem falhar apps bancários ou Play Integrity. O root só é solicitado quando você abre o Armazenamento do sistema.",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage. If Magisk does not prompt when you tap Enable, grant this app in the Magisk app (Superuser → Grant Superuser), then try again." to "O app executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e gravar onde o sistema de arquivos permitir — uma partição de sistema somente leitura continua recusando gravações. Celulares com root podem falhar apps bancários ou Play Integrity. O root só é solicitado quando você abre o Armazenamento do sistema. Se o Magisk não perguntar ao tocar em Ativar, conceda o app no Magisk (Superuser → Grant Superuser) e tente novamente.",
         "Enable" to "Ativar",
         "Root granted" to "Root concedido",
         "Root not granted" to "Root não concedido",
         "Root shell not available" to "Shell root indisponível",
+        "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda este app no Magisk (Superuser → Grant Superuser) e ative novamente",
     )
 
     private fun current(): String {
