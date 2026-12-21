@@ -9,6 +9,8 @@ import android.os.storage.StorageManager
 import android.provider.Settings
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.LocalFs
+import com.nikosm.filemanager.fs.RootFs
+import com.nikosm.filemanager.fs.SuRootShell
 import com.nikosm.filemanager.sftp.SftpFs
 import com.nikosm.filemanager.sftp.SftpTarget
 import com.nikosm.filemanager.smb.SmbFs
@@ -89,6 +91,7 @@ object FsFactory {
      * backend session. Local storages are plain LocalFs instances (nothing to close).
      */
     fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
+        if (storageId == STORAGE_SYSTEM) return systemFs()
         localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
@@ -103,8 +106,13 @@ object FsFactory {
     private fun localFs(storageId: String, root: File): LocalFs =
         LocalFs(root.toPath(), if (storageId == STORAGE_SYSTEM) SYSTEM_ROOT_ENTRIES else null)
 
+    /** System storage: read-only LocalFs by default; the real "/" through su when root is on. */
+    private fun systemFs(): Fs =
+        if (Prefs.rootEnabled.value) RootFs(SuRootShell) else localFs(STORAGE_SYSTEM, File("/"))
+
     /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
+        if (storageId == STORAGE_SYSTEM) return systemFs()
         localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null

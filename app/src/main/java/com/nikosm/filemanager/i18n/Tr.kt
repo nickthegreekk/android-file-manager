@@ -493,6 +493,14 @@ object Tr {
         "Container" to "Περιέκτης",
         "No information found for this file." to "Δεν βρέθηκαν πληροφορίες για αυτό το αρχείο.",
         "Could not read the media info:" to "Δεν ήταν δυνατή η ανάγνωση των πληροφοριών πολυμέσων:",
+        "Root access" to "Πρόσβαση root",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "Η Αποθήκευση συστήματος θα δείχνει το πραγματικό / και το /data μέσω su (Magisk) και θα επιτρέπει αλλαγές όπου το σύστημα αρχείων είναι εγγράψιμο. Το Magisk θα ζητήσει άδεια root.",
+        "Enable root access?" to "Ενεργοποίηση πρόσβασης root;",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "Η εφαρμογή θα εκτελεί εντολές shell ως root (su) για την Αποθήκευση συστήματος: προβολή του πραγματικού ριζικού καταλόγου, ανάγνωση του /data και εγγραφή όπου το επιτρέπει το σύστημα αρχείων — ένα διαμέρισμα συστήματος μόνο για ανάγνωση εξακολουθεί να αρνείται εγγραφές. Σε root συσκευές μπορεί να μην λειτουργούν εφαρμογές τραπεζών ή το Play Integrity. Το root ζητείται μόνο όταν ανοίγετε την Αποθήκευση συστήματος.",
+        "Enable" to "Ενεργοποίηση",
+        "Root granted" to "Το root δόθηκε",
+        "Root not granted" to "Το root δεν δόθηκε",
+        "Root shell not available" to "Το κέλυφος root δεν είναι διαθέσιμο",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -970,6 +978,14 @@ object Tr {
         "Container" to "Contenedor",
         "No information found for this file." to "No se encontró información para este archivo.",
         "Could not read the media info:" to "No se pudo leer la información del medio:",
+        "Root access" to "Acceso root",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "El almacenamiento del sistema mostrará la raíz / real y /data mediante su (Magisk) y permitirá cambios donde el sistema de archivos sea escribible. Magisk te pedirá conceder root.",
+        "Enable root access?" to "¿Activar el acceso root?",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "La app ejecutará comandos de shell como root (su) para el almacenamiento del sistema: listar la raíz real, leer /data y escribir donde el sistema de archivos lo permita — una partición de sistema de solo lectura seguirá rechazando escrituras. En teléfonos con root pueden fallar apps bancarias o Play Integrity. Solo se pide root al abrir el almacenamiento del sistema.",
+        "Enable" to "Activar",
+        "Root granted" to "Root concedido",
+        "Root not granted" to "Root no concedido",
+        "Root shell not available" to "Shell root no disponible",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1447,6 +1463,14 @@ object Tr {
         "Container" to "Contentor",
         "No information found for this file." to "Não foram encontradas informações para este ficheiro.",
         "Could not read the media info:" to "Não foi possível ler as informações do ficheiro multimédia:",
+        "Root access" to "Acesso root",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "O Armazenamento do sistema mostrará a raiz / real e /data através de su (Magisk) e permitirá alterações onde o sistema de ficheiros for gravável. O Magisk pedirá para conceder root.",
+        "Enable root access?" to "Ativar o acesso root?",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "A aplicação executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e escrever onde o sistema de ficheiros permitir — uma partição de sistema só de leitura continua a recusar escritas. Telemóveis com root podem falhar apps bancárias ou Play Integrity. O root só é pedido quando abre o Armazenamento do sistema.",
+        "Enable" to "Ativar",
+        "Root granted" to "Root concedido",
+        "Root not granted" to "Root não concedido",
+        "Root shell not available" to "Shell root indisponível",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1922,6 +1946,14 @@ object Tr {
         "Container" to "Contêiner",
         "No information found for this file." to "Nenhuma informação encontrada para este arquivo.",
         "Could not read the media info:" to "Não foi possível ler as informações de mídia:",
+        "Root access" to "Acesso root",
+        "System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root." to "O Armazenamento do sistema mostrará a raiz / real e /data via su (Magisk) e permitirá alterações onde o sistema de arquivos for gravável. O Magisk pedirá para conceder root.",
+        "Enable root access?" to "Ativar o acesso root?",
+        "The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage." to "O app executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e gravar onde o sistema de arquivos permitir — uma partição de sistema somente leitura continua recusando gravações. Celulares com root podem falhar apps bancários ou Play Integrity. O root só é solicitado quando você abre o Armazenamento do sistema.",
+        "Enable" to "Ativar",
+        "Root granted" to "Root concedido",
+        "Root not granted" to "Root não concedido",
+        "Root shell not available" to "Shell root indisponível",
     )
 
     private fun current(): String {

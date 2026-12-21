@@ -2303,3 +2303,39 @@ checked on Redmi: browser 18 selected at internal root; Videos 58 selected.
 
 **i18n** strings 0469-0490 (22 strings) in en/gr/es/pt/pt-BR; tools/gen_tr.py run.
 **Tests** 116 green (112 + 3 MediaInfoTest + 1 LocalFsTest virtual-root).
+
+## Unreleased (after 1.0.27) — optional root mode (su / Magisk) for System storage
+
+User: "yes and while you're doing that i'll add magisk on redmi note 9 pro."
+- Settings gets a "Root" section with a "Root access" switch (off by default, persisted as
+  Prefs.rootEnabled / settings key root_enabled). Turning it on asks for confirmation (dialog
+  warns about banking apps / Play Integrity and that root is only requested when System storage is
+  opened); Enable runs `su -c "id -u"` — prints "Root granted" and keeps the switch on only when
+  the output is 0, otherwise "Root granted"/"Root shell not available"/"Root not granted" toast and
+  the switch stays off.
+- core/fs: RootShell.kt (ShellResult, RootShell interface, SuRootShell = ProcessBuilder("su","-c",
+  script)) and RootFs.kt — an Fs over the real filesystem through the root shell: stat/list via
+  toybox `stat -L -c '%s|%Y|%i'`, list NUL-separated records over `for f in * .*` (hidden files and
+  dirs, symlinks followed, dangling skipped), openRead `cat` / `tail -c +N` for offsets, openWrite
+  `cat >` / `cat >>` / Resume checks size then `truncate -s offset` + `cat >>` (resume = truncate to
+  offset, O(1)), mkdir -p, delete rm/rmdir/rm -rf, rename mv -f (existence pre-check when replace
+  is false), setMtime `touch -d @epoch`. Errors mapped from stderr to FsException (no such file →
+  NotFound, permission denied → AccessDenied, else Other with the stderr line, e.g. "Read-only file
+  system"). Streams: RootInputStream/RootOutputStream wrap the su process pipes, surface a failed
+  exit as FsException at EOF / on close, and destroy the process when closed early.
+  Device toybox 0.8.6 quirks checked on the Redmi: `dd oflag=seek_bytes` unsupported (hence
+  truncate+append), `stat -c`, `tail -c +N`, `truncate -s`, `touch -d @epoch`, `mv -n`, `rm --` all
+  work. SELinux still denies listing "/" without root.
+- FsFactory: systemFs() = RootFs(SuRootShell) when Prefs.rootEnabled.value else the read-only
+  LocalFs virtual root; used by resolve() and openPrivate() (transfers / compressor go through
+  openPrivate). BrowserScreen: collect rootEnabled, key `fs` remember on it, readOnlyStorage =
+  system && !rootEnabled (so with root the FAB / Paste / Cut / Delete / Rename / Compress come back;
+  writes to a read-only partition fail with the shell's "Read-only file system" message).
+- Strings 0491–0498 (Root, Root access, desc, Enable root access?, warning, Enable, Root granted,
+  Root not granted, Root shell not available) ×5 langs.
+- Tests: RootFsTest (5, running the scripts through the host /bin/sh): roundtrip + listing order +
+  offset read, names with quotes/spaces, append + resume + resume-too-far, rename no-clobber /
+  replace, delete recursive/non-recursive + setMtime + NotFound. 121 tests green.
+- Device: debug installed on Redmi; Settings → Root → switch shows the confirmation; Enable with no
+  su installed closes with the switch staying off (root_enabled false in prefs), no crash. Root-on
+  path awaits Magisk install by the user.

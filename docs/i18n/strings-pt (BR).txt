@@ -487,3 +487,12 @@
 0488 = Contêiner
 0489 = Nenhuma informação encontrada para este arquivo.
 0490 = Não foi possível ler as informações de mídia:
+0491 = Root
+0492 = Acesso root
+0493 = O Armazenamento do sistema mostrará a raiz / real e /data via su (Magisk) e permitirá alterações onde o sistema de arquivos for gravável. O Magisk pedirá para conceder root.
+0494 = Ativar o acesso root?
+0495 = O app executará comandos shell como root (su) para o Armazenamento do sistema: listar a raiz real, ler /data e gravar onde o sistema de arquivos permitir — uma partição de sistema somente leitura continua recusando gravações. Celulares com root podem falhar apps bancários ou Play Integrity. O root só é solicitado quando você abre o Armazenamento do sistema.
+0496 = Ativar
+0497 = Root concedido
+0498 = Root não concedido
+0499 = Shell root indisponível

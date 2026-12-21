@@ -4,6 +4,7 @@ package com.nikosm.filemanager.ui
 import com.nikosm.filemanager.i18n.Tr
 
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +71,9 @@ import com.nikosm.filemanager.data.PairConfig
 import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.ui.theme.accentHexToColor
+import com.nikosm.filemanager.fs.SuRootShell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val ACCENTS: List<Pair<String, String>>
@@ -115,6 +119,9 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
     val language by Prefs.language.collectAsState()
+    val rootEnabled by Prefs.rootEnabled.collectAsState()
+    val scope = rememberCoroutineScope()
+    var confirmRoot by remember { mutableStateOf(false) }
     var resumeTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -276,7 +283,46 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     onClick = onOpenBackup,
                 )
             }
+
+            SectionTitle(Tr.t("Root"))
+            SettingsCard {
+                SettingsSwitchRow(
+                    title = Tr.t("Root access"),
+                    desc = Tr.t("System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root."),
+                    checked = rootEnabled,
+                    onChange = { on -> if (on) confirmRoot = true else Prefs.setRootEnabled(context, false) },
+                )
+            }
         }
+    }
+
+    if (confirmRoot) {
+        AlertDialog(
+            onDismissRequest = { confirmRoot = false },
+            title = { Text(Tr.t("Enable root access?")) },
+            text = {
+                Text(
+                    Tr.t("The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage."),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRoot = false
+                    scope.launch {
+                        val probe = withContext(Dispatchers.IO) { SuRootShell.exec("id -u") }
+                        val granted = probe.exit == 0 && probe.out.toString(Charsets.UTF_8).trim() == "0"
+                        val message = when {
+                            granted -> Tr.t("Root granted")
+                            probe.err.contains("su not available") -> Tr.t("Root shell not available")
+                            else -> Tr.t("Root not granted") + (probe.err.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+                        }
+                        Prefs.setRootEnabled(context, granted)
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(Tr.t("Enable")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRoot = false }) { Text(Tr.t("Cancel")) } },
+        )
     }
 
     renaming?.let { tab ->

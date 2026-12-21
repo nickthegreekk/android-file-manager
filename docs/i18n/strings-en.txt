@@ -487,3 +487,12 @@
 0488 = Container
 0489 = No information found for this file.
 0490 = Could not read the media info:
+0491 = Root
+0492 = Root access
+0493 = System storage will show the real / and /data through su (Magisk) and allow changes where the filesystem is writable. Magisk will ask you to grant root.
+0494 = Enable root access?
+0495 = The app will run shell commands as root (su) for System storage: listing the real root directory, reading /data, and writing where the filesystem allows it — a read-only system partition still refuses writes. Rooted phones may fail banking apps or Play Integrity checks. Root is only requested when you open System storage.
+0496 = Enable
+0497 = Root granted
+0498 = Root not granted
+0499 = Root shell not available

@@ -180,8 +180,9 @@ fun BrowserScreen(
         if (storageId == FsFactory.STORAGE_LOCAL || storageId == FsFactory.STORAGE_APP_FILES) null else store.storage(storageId)
     }
     val rootLabel = storageLabel(context, storageId)
-    val readOnlyStorage = storageId == FsFactory.STORAGE_SYSTEM
-    val fs: Fs? = remember(storageId, granted) { FsFactory.resolve(context, store, storageId) }
+    val rootEnabled by Prefs.rootEnabled.collectAsState()
+    val readOnlyStorage = storageId == FsFactory.STORAGE_SYSTEM && !rootEnabled
+    val fs: Fs? = remember(storageId, granted, rootEnabled) { FsFactory.resolve(context, store, storageId) }
 
     var entries by remember { mutableStateOf<List<FsStat>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
