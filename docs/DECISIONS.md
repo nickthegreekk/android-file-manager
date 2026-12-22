@@ -2496,3 +2496,24 @@ it vlc if it's installed?"
   → dialog listed Gallery, Termux, VLC + Remember for .mp4 → VLC launched; valid h263.3gp via
   long-press → Open with… → VLC opened in VideoPlayerActivity. Test files and the .mp4 pref removed.
 - No new strings (reused Open with… / Open with). Tests unchanged at 128 green.
+
+## Unreleased (after 1.0.28) — general rule: unsupported file → offer another installed app
+
+User: "the general idea is this if the file is not suppported in the app we look if some other app
+can do it."
+- New composable OpenWithFallbackButton(storageId, path, label = "Open with…", dark, textButton,
+  onFailed) in OpenWithDialog.kt: an OutlinedButton (or TextButton in a notice row) that opens the
+  in-app OpenWithDialog for the file; picking an app remembers it for the extension if the switch
+  is on (Prefs.setOpenWithDefault) and launches it (launchOpenWithApp).
+- Used on every built-in viewer failure state:
+  PlayerScreen error overlay (dark) + the audio-no-decoder notice (textButton "Open with");
+  ImageViewerScreen ZoomableImage decode error (dark; storageId passed to ZoomableImage);
+  PdfViewerScreen load/render error (dark); ArchiveScreen "Could not open that archive";
+  TextEditorScreen read error (Row: Retry + Open with…). Removed PlayerScreen's local copy.
+- Broken .zip used to show "Empty archive": openStreamArchive now checks the PK signature for ZIP
+  (Not a zip archive → error state → fallback button).
+- Device checks on Redmi: broken.png → "Could not decode this image" + Open with… → chooser
+  (Gallery×2, OpenDocument Reader, PhotoEditor, Termux; Remember for .png); broken.pdf → "Not a
+  readable PDF…" + Open with…; broken.zip → "Not a zip archive" + Open with…; broken.mp4 → error +
+  Open with… → VLC. Test files removed.
+- Tests 128 green.

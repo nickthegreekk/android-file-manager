@@ -239,6 +239,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                 ZoomableImage(
                     fs = pageFs,
                     path = ref.path,
+                    storageId = ref.storageId,
                     isCurrent = page == pagerState.currentPage,
                     onZoomedChange = { z -> if (page == pagerState.currentPage) zoomed = z },
                 )
@@ -359,6 +360,7 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
 private fun ZoomableImage(
     fs: Fs,
     path: FsPath,
+    storageId: String,
     isCurrent: Boolean,
     onZoomedChange: (Boolean) -> Unit,
 ) {
@@ -485,7 +487,12 @@ private fun ZoomableImage(
                     translationY = offset.y
                 },
             )
-            else -> ErrorState(message = error ?: Tr.t("Could not open image"), color = Color.White, titleColor = Color.White)
+            else -> ErrorState(
+                message = error ?: Tr.t("Could not open image"),
+                color = Color.White,
+                titleColor = Color.White,
+                actions = { OpenWithFallbackButton(storageId = storageId, path = path, dark = true) },
+            )
         }
     }
 }

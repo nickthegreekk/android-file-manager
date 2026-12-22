@@ -127,7 +127,11 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             Box(Modifier.fillMaxSize()) {
                 when {
                     loading -> LoadingState()
-                    error != null -> ErrorState(title = Tr.t("Could not open that archive"), message = error)
+                    error != null -> ErrorState(
+                        title = Tr.t("Could not open that archive"),
+                        message = error,
+                        actions = { OpenWithFallbackButton(storageId, path) },
+                    )
                     entries.isEmpty() -> EmptyState(Tr.t("Empty archive"), icon = Icons.Filled.FolderZip)
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(entries) { entry ->

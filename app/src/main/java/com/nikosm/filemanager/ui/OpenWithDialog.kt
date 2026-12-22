@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -28,15 +30,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** An "Open with" request: the file and the apps that can open it (collected off the main thread). */
@@ -133,5 +139,63 @@ private fun OpenWithAppRow(app: OpenWithApp, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The "Open with…" fallback for a file the built-in viewer or player cannot show: opens the
+ * in-app app chooser ([OpenWithDialog]) for [path] and hands the file to the picked app, saving it
+ * for the extension when the "Remember for .ext" switch is on. [dark] is for the black viewer
+ * screens; [textButton] places it in a notice row.
+ */
+@Composable
+fun OpenWithFallbackButton(
+    storageId: String,
+    path: FsPath,
+    modifier: Modifier = Modifier,
+    label: String = Tr.t("Open with…"),
+    dark: Boolean = false,
+    textButton: Boolean = false,
+    onFailed: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<OpenWithRequest?>(null) }
+    val onClick: () -> Unit = {
+        scope.launch {
+            val apps = withContext(Dispatchers.IO) { openWithApps(context, path.name) }
+            dialog = OpenWithRequest(path, apps)
+        }
+    }
+    if (textButton) {
+        TextButton(onClick = onClick, modifier = modifier) { Text(label) }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = if (dark) Color.White else MaterialTheme.colorScheme.primary,
+            ),
+        ) { Text(label) }
+    }
+    dialog?.let { req ->
+        OpenWithDialog(
+            fileName = req.path.name,
+            apps = req.apps,
+            showOpenAsText = false,
+            onApp = { app, remember ->
+                dialog = null
+                if (remember) {
+                    Prefs.setOpenWithDefault(context, extensionOf(req.path.name), app.component.flattenToString(), app.label)
+                }
+                scope.launch {
+                    launchOpenWithApp(context, storageId, req.path, app).onFailure { e ->
+                        onFailed("Open with failed: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            },
+            onOpenAsText = {},
+            onDismiss = { dialog = null },
+        )
     }
 }

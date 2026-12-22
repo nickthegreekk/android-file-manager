@@ -113,7 +113,17 @@ private fun decompress(comp: Comp, raw: InputStream): InputStream {
 private fun openStreamArchive(container: Container, comp: Comp?, raw: InputStream): ArchiveInputStream<*> {
     val stream: InputStream = if (comp != null) decompress(comp, raw) else BufferedInputStream(raw, 64 * 1024)
     return when (container) {
-        Container.ZIP -> ZipArchiveInputStream(stream)
+        Container.ZIP -> {
+            // ZipArchiveInputStream returns no entries for a non-zip file; check the PK signature
+            // so a renamed/broken file reports an error (and the Open with fallback appears).
+            val zipStream = BufferedInputStream(stream, 64 * 1024)
+            zipStream.mark(4)
+            val b0 = zipStream.read()
+            val b1 = zipStream.read()
+            zipStream.reset()
+            if (b0 != 0x50 || b1 != 0x4B) throw IOException("Not a zip archive")
+            ZipArchiveInputStream(zipStream)
+        }
         Container.TAR -> TarArchiveInputStream(stream)
         Container.AR -> ArArchiveInputStream(stream)
         Container.CPIO -> CpioArchiveInputStream(stream)

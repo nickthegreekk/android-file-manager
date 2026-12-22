@@ -18,6 +18,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -183,10 +186,15 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 loading -> LoadingState()
                 error != null -> ErrorState(
                     message = error,
-                    onRetry = {
-                        error = null
-                        loading = true
-                        reload++
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                error = null
+                                loading = true
+                                reload++
+                            }) { Text(Tr.t("Retry")) }
+                            OpenWithFallbackButton(storageId = storageId, path = path)
+                        }
                     },
                 )
                 else -> BasicTextField(

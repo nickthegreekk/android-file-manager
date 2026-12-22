@@ -191,7 +191,12 @@ fun PdfViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         Box(Modifier.padding(padding).fillMaxSize().background(Color.Black)) {
             when {
                 loading -> LoadingState(color = Color.White)
-                error != null -> ErrorState(message = error, color = Color.White, titleColor = Color.White)
+                error != null -> ErrorState(
+                    message = error,
+                    color = Color.White,
+                    titleColor = Color.White,
+                    actions = { OpenWithFallbackButton(storageId, path, dark = true) },
+                )
                 current == null -> LoadingState(color = Color.White)
                 pageCount == 0 -> EmptyState(Tr.t("Empty PDF"), color = Color.White)
                 else -> HorizontalPager(
