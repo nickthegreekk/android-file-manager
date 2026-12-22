@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -99,6 +101,7 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.MediaInfo
 import com.nikosm.filemanager.data.PlaybackPositions
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.playback.AudioRenderersFactory
 import com.nikosm.filemanager.playback.PREFERRED_SUBTITLE_LANGUAGES
@@ -157,6 +160,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var showInfo by remember { mutableStateOf(false) }
     var infoRows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var infoError by remember { mutableStateOf<String?>(null) }
+    var openWithDialog by remember { mutableStateOf<OpenWithRequest?>(null) }
 
     val externalSubs by produceState<List<MediaItem.SubtitleConfiguration>?>(initialValue = null, storageId, path) {
         value = externalSubtitles(context, storageId, path)
@@ -245,6 +249,14 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         val pos = c.currentPosition
         if (pos <= 0) return
         PlaybackPositions.save(context, storageId, path, pos, c.duration)
+    }
+
+    // Could not play/decode: list the installed apps that can open the file (e.g. VLC).
+    fun askOpenWith() {
+        scope.launch {
+            val apps = withContext(Dispatchers.IO) { openWithApps(context, path.name) }
+            openWithDialog = OpenWithRequest(path, apps)
+        }
     }
 
     // Video/audio info: the tracks the player picked (codec, resolution, bitrates …) come from the
@@ -562,12 +574,14 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 }
             }
             error?.let {
-                Text(
-                    it,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                )
+                ) {
+                    Text(it, color = Color.White, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = { askOpenWith() }) { Text(Tr.t("Open with…")) }
+                }
             }
             notice?.let { text ->
                 Surface(
@@ -580,9 +594,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     ) {
                         Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         if (audioNotice != null) {
-                            TextButton(onClick = {
-                                scope.launch { launchOpenWith(context, storageId, path) }
-                            }) { Text(Tr.t("Open with")) }
+                            TextButton(onClick = { askOpenWith() }) { Text(Tr.t("Open with")) }
                         }
                     }
                 }
@@ -596,6 +608,27 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             rows = infoRows,
             error = infoError,
             onDismiss = { showInfo = false },
+        )
+    }
+
+    openWithDialog?.let { req ->
+        OpenWithDialog(
+            fileName = req.path.name,
+            apps = req.apps,
+            showOpenAsText = false,
+            onApp = { app, remember ->
+                openWithDialog = null
+                if (remember) {
+                    Prefs.setOpenWithDefault(context, extensionOf(req.path.name), app.component.flattenToString(), app.label)
+                }
+                scope.launch {
+                    launchOpenWithApp(context, storageId, req.path, app).onFailure { e ->
+                        error = "Open with failed: ${e.message ?: e::class.simpleName}"
+                    }
+                }
+            },
+            onOpenAsText = {},
+            onDismiss = { openWithDialog = null },
         )
     }
 }

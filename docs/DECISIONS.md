@@ -2480,3 +2480,19 @@ User: "pls add a decompress option for 7z, z, tar,zip,rar the known and not so k
   tar.xz, tar.bz2, tar.lz4, tar.zst, gz/bz2/xz/lz4/zst/br single files, rar4 (sample, 0-byte entry)
   and rar5 (sample payload.bin, sha256 == host 7z output) all extracted; summaries correct ("t (N)").
   Test archives removed from the Redmi afterwards.
+
+## Unreleased (after 1.0.28) — player: "Open with…" fallback on playback errors
+
+User: "could i play a 3gp file (just as an example) in the app? if not will the app show me to play
+it vlc if it's installed?"
+- 3gp is already in MEDIA_EXTENSIONS / VIDEO_EXTENSIONS → opens in the built-in ExoPlayer (media3's
+  3GP/MP4 extractor). Device check Redmi (ffmpeg-made files): H.263+AAC 3gp and H.264+AAC 3gp both
+  played (0:03, landscape player).
+- PlayerScreen: playback errors were text only. Now the error overlay is a centred Column with the
+  error text plus an **"Open with…"** OutlinedButton → same in-app OpenWithDialog (app list with
+  remember-for-.ext; no Text editor row). Picking an app → Prefs.setOpenWithDefault (if remember) +
+  launchOpenWithApp. The audio "no decoder" notice's Open with button uses the same dialog.
+- Device check: broken.mp4 → "ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: Source error" + Open with…
+  → dialog listed Gallery, Termux, VLC + Remember for .mp4 → VLC launched; valid h263.3gp via
+  long-press → Open with… → VLC opened in VideoPlayerActivity. Test files and the .mp4 pref removed.
+- No new strings (reused Open with… / Open with). Tests unchanged at 128 green.
