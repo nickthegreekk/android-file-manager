@@ -119,6 +119,7 @@ import com.nikosm.filemanager.data.FsSessions
 import com.nikosm.filemanager.data.PinnedHostKeys
 import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.data.FsFactory
+import android.content.ComponentName
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.data.ViewMode
 import com.nikosm.filemanager.fs.Fs
@@ -204,6 +205,8 @@ fun BrowserScreen(
     var bookmarksTick by remember { mutableIntStateOf(0) }
     var renameTarget by remember { mutableStateOf<FsPath?>(null) }
     var detailsTarget by remember { mutableStateOf<FsPath?>(null) }
+    var openWithDialog by remember { mutableStateOf<OpenWithRequest?>(null) }
+    var openWithTick by remember { mutableIntStateOf(0) }
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
     val snack = remember { SnackbarHostState() }
@@ -326,6 +329,31 @@ fun BrowserScreen(
         selected = if (entry.path in selected) selected - entry.path else selected + entry.path
     }
 
+    /** Opens the file with the app remembered for its extension, or shows the app chooser. */
+    fun openWithEntry(entry: FsStat, ask: Boolean = false) {
+        val name = entry.path.name
+        val ext = extensionOf(name)
+        scope.launch {
+            val apps = withContext(Dispatchers.IO) { openWithApps(context, name) }
+            if (!ask) {
+                val saved = Prefs.openWithDefault(context, ext)?.let { ComponentName.unflattenFromString(it) }
+                val target = saved?.let { c -> apps.firstOrNull { it.component == c } }
+                if (target != null) {
+                    launchOpenWithApp(context, storageId, entry.path, target).onFailure { e ->
+                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+                    }
+                    return@launch
+                }
+                if (saved != null) {
+                    // The remembered app is gone (uninstalled): forget it and ask again.
+                    Prefs.setOpenWithDefault(context, ext, null)
+                    openWithTick++
+                }
+            }
+            openWithDialog = OpenWithRequest(entry.path, apps)
+        }
+    }
+
     fun openEntry(entry: FsStat) {
         if (selected.isNotEmpty()) {
             toggle(entry)
@@ -346,7 +374,7 @@ fun BrowserScreen(
                 isPdf(name) -> onOpenPdf(entry.path)
                 isArchive(name) -> onOpenArchive(entry.path)
                 isApkPackage(name) -> onInstall(entry.path)
-                else -> scope.launch { snack.showSnackbar("No viewer for .${extensionOf(name)} yet") }
+                else -> openWithEntry(entry)
             }
         }
     }
@@ -410,14 +438,6 @@ fun BrowserScreen(
         scope.launch {
             launchShare(context, storageId, files).onFailure { e ->
                 snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
-            }
-        }
-    }
-
-    fun openWithEntry(entry: FsStat) {
-        scope.launch {
-            launchOpenWith(context, storageId, entry.path).onFailure { e ->
-                snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
             }
         }
     }
@@ -820,6 +840,8 @@ fun BrowserScreen(
                                     readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onOpenWithAsk = { menuPath = null; openWithEntry(entry, ask = true) },
+                                    openWithTick = openWithTick,
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
                                     onPrint = {
                                         menuPath = null
@@ -879,6 +901,8 @@ fun BrowserScreen(
                                     readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onOpenWithAsk = { menuPath = null; openWithEntry(entry, ask = true) },
+                                    openWithTick = openWithTick,
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
                                     onPrint = {
                                         menuPath = null
@@ -1154,6 +1178,37 @@ fun BrowserScreen(
     detailsTarget?.let { target ->
         PropertiesDialog(context, storageId, target) { detailsTarget = null }
     }
+
+    openWithDialog?.let { req ->
+        val owName = req.path.name
+        OpenWithDialog(
+            fileName = owName,
+            apps = req.apps,
+            showOpenAsText = !isText(owName) && !isImage(owName) && !isMedia(owName) && !isPdf(owName),
+            onApp = { app, remember ->
+                openWithDialog = null
+                val owExt = extensionOf(owName)
+                if (remember) {
+                    Prefs.setOpenWithDefault(context, owExt, app.component.flattenToString(), app.label)
+                    openWithTick++
+                } else if (Prefs.openWithDefault(context, owExt) != null) {
+                    // The switch was turned off: forget the remembered app for this extension.
+                    Prefs.setOpenWithDefault(context, owExt, null)
+                    openWithTick++
+                }
+                scope.launch {
+                    launchOpenWithApp(context, storageId, req.path, app).onFailure { e ->
+                        snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            },
+            onOpenAsText = {
+                openWithDialog = null
+                onOpenText(req.path)
+            },
+            onDismiss = { openWithDialog = null },
+        )
+    }
 }
 @Composable
 private fun Breadcrumbs(path: FsPath, rootName: String, onNavigate: (FsPath) -> Unit) {
@@ -1406,14 +1461,27 @@ private fun EntryActionMenu(
     onMoveToVault: (() -> Unit)? = null,
     onMoveOutOfVault: (() -> Unit)? = null,
     readOnly: Boolean = false,
+    onOpenWithAsk: (() -> Unit)? = null,
+    openWithTick: Int = 0,
 ) {
+    val owCtx = LocalContext.current
+    val openWithLabel = remember(entry.path, openWithTick) {
+        Prefs.openWithDefaultLabel(owCtx, extensionOf(entry.path.name))
+    }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (!entry.isDirectory) {
             DropdownMenuItem(
-                text = { Text(Tr.t("Open with")) },
+                text = { Text(if (openWithLabel != null) Tr.t("Open with") + " " + openWithLabel else Tr.t("Open with…")) },
                 leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
                 onClick = onOpenWith,
             )
+            if (openWithLabel != null) {
+                DropdownMenuItem(
+                    text = { Text(Tr.t("Open with…")) },
+                    leadingIcon = { Icon(Icons.Filled.OpenInNew, null) },
+                    onClick = onOpenWithAsk ?: onOpenWith,
+                )
+            }
         }
         DropdownMenuItem(
             text = { Text(Tr.t("Share")) },

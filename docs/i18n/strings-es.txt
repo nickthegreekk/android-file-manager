@@ -499,3 +499,8 @@
 0500 = Root no concedido — concede permiso a esta app en Magisk (Superuser → Grant Superuser) y vuelve a activar
 0501 = El sensor de huellas no está disponible temporalmente — inténtalo de nuevo más tarde.
 0502 = El desbloqueo con huella se restableció — se activará de nuevo tras el próximo desbloqueo con contraseña.
+0503 = Abrir con…
+0504 = Editor de texto
+0505 = Recordar para
+0506 = La próxima vez esta extensión se abrirá con la app que elijas. Cambia la app en «Abrir con…» del menú.
+0507 = Ninguna app de este teléfono puede abrir este archivo.

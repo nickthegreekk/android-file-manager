@@ -122,6 +122,28 @@ object Prefs {
         _viewMode.value = value
     }
 
+    /** The component (pkg/cls) remembered for [ext] in "Open with", or null. */
+    fun openWithDefault(context: Context, ext: String): String? =
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString("open_with_" + ext.lowercase(), null)
+
+    /** The label of the remembered app for [ext] (for the menu item "Open with <app>"). */
+    fun openWithDefaultLabel(context: Context, ext: String): String? =
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString("open_with_label_" + ext.lowercase(), null)
+
+    /** Remembers [component]/[label] as the "Open with" app for [ext]; null forgets it. */
+    fun setOpenWithDefault(context: Context, ext: String, component: String?, label: String? = null) {
+        val e = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+        if (component == null) {
+            e.remove("open_with_" + ext.lowercase()).remove("open_with_label_" + ext.lowercase())
+        } else {
+            e.putString("open_with_" + ext.lowercase(), component)
+            e.putString("open_with_label_" + ext.lowercase(), label)
+        }
+        e.apply()
+    }
+
     fun setRootEnabled(context: Context, value: Boolean) {
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ROOT, value).apply()

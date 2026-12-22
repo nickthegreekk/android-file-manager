@@ -504,6 +504,11 @@ object Tr {
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Το root δεν δόθηκε — δώστε άδεια σε αυτή την εφαρμογή από το Magisk (Superuser → Grant Superuser) και ενεργοποιήστε ξανά",
         "Fingerprint sensor is temporarily unavailable — try again later." to "Ο αισθητήρας αποτυπωμάτων δεν είναι διαθέσιμος προσωρινά — δοκιμάστε ξανά αργότερα.",
         "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "Το ξεκλείδωμα με αποτύπωμα επαναφέρθηκε — θα ενεργοποιηθεί ξανά μετά το επόμενο ξεκλείδωμα με κωδικό.",
+        "Open with…" to "Άνοιγμα με…",
+        "Text editor" to "Επεξεργαστής κειμένου",
+        "Remember for" to "Απομνημόνευση για",
+        "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Την επόμενη φορά η επέκταση θα ανοίγει με την εφαρμογή που επιλέγετε. Αλλάξτε την από το «Άνοιγμα με…» στο μενού.",
+        "No app on this phone can open this file." to "Καμία εφαρμογή σε αυτό το τηλέφωνο δεν μπορεί να ανοίξει αυτό το αρχείο.",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -992,6 +997,11 @@ object Tr {
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root no concedido — concede permiso a esta app en Magisk (Superuser → Grant Superuser) y vuelve a activar",
         "Fingerprint sensor is temporarily unavailable — try again later." to "El sensor de huellas no está disponible temporalmente — inténtalo de nuevo más tarde.",
         "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "El desbloqueo con huella se restableció — se activará de nuevo tras el próximo desbloqueo con contraseña.",
+        "Open with…" to "Abrir con…",
+        "Text editor" to "Editor de texto",
+        "Remember for" to "Recordar para",
+        "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "La próxima vez esta extensión se abrirá con la app que elijas. Cambia la app en «Abrir con…» del menú.",
+        "No app on this phone can open this file." to "Ninguna app de este teléfono puede abrir este archivo.",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1480,6 +1490,11 @@ object Tr {
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda esta aplicação no Magisk (Superuser → Grant Superuser) e ative novamente",
         "Fingerprint sensor is temporarily unavailable — try again later." to "O sensor de impressão digital está temporariamente indisponível — tente novamente mais tarde.",
         "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "O desbloqueio com impressão digital foi reposto — será ativado novamente após o próximo desbloqueio com palavra-passe.",
+        "Open with…" to "Abrir com…",
+        "Text editor" to "Editor de texto",
+        "Remember for" to "Memorizar para",
+        "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Da próxima vez a extensão abre com a aplicação que escolher. Altere-a em «Abrir com…» no menu.",
+        "No app on this phone can open this file." to "Nenhuma aplicação neste telemóvel consegue abrir este ficheiro.",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1966,6 +1981,11 @@ object Tr {
         "Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again" to "Root não concedido — conceda este app no Magisk (Superuser → Grant Superuser) e ative novamente",
         "Fingerprint sensor is temporarily unavailable — try again later." to "O sensor de digital está temporariamente indisponível — tente novamente mais tarde.",
         "Fingerprint unlock was reset — it will be enabled again after the next password unlock." to "O desbloqueio com impressão digital foi redefinido — será ativado novamente após o próximo desbloqueio com senha.",
+        "Open with…" to "Abrir com…",
+        "Text editor" to "Editor de texto",
+        "Remember for" to "Memorizar para",
+        "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Da próxima vez a extensão abre com o app que escolher. Altere em «Abrir com…» no menu.",
+        "No app on this phone can open this file." to "Nenhum app neste celular consegue abrir este arquivo.",
     )
 
     private fun current(): String {

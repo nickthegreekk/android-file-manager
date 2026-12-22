@@ -2408,3 +2408,38 @@ guidance (938f8fd, c28a0d3) and the vault fingerprint fix (4641b1a; biometricWan
 visible during lockout, auto re-enroll after password unlock). README status 1.0.28 + sections for
 System storage/root, Video/Audio info, Select all, vault fingerprint behaviour, Root settings row,
 Known limits updated. 122 tests green. Version 1.0.28 (30).
+
+## Unreleased (after 1.0.28) — Open with chooser + remembered app per extension; more text extensions
+
+User: "Can the app 'Remember open with' by extension? On unknown files is a 'list' possible installed
+apps to open the file with? can i read a .bat or .py file with our text editor instead of the toast
+'no viewer for .bat yet'?"
+- TEXT_EXTENSIONS extended (bat, cmd, ps1, psm1, vbs, reg, cfg, c, h, cpp, hpp, cs, rs, go, php, rb,
+  pl, lua, r, sql, srt, ass, ssa, vtt, tex, env, mk, cmake, kts, jsx, tsx, dart, swift, scala,
+  groovy, proto, diff, patch, rst, vue, desktop, htm, bash) so .bat/.py/etc open in the text editor
+  on tap; fileIcon uses the extension sets (new AUDIO_EXTENSIONS); StorageAnalyzer DOC list matches.
+  FormatTest (scriptsAndConfigsOpenAsText) added. 123 tests green.
+- OpenWith.kt rewritten: OpenWithApp(component, label); openWithApps(context, name) = PM
+  queryIntentActivities(ACTION_VIEW, mimeTypeOf(name)) minus this app, deduped, sorted by label;
+  openWithIcon bitmap; prepareOpenWithFile (local in place, remote → cacheDir/openwith copy);
+  launchOpenWithApp (explicit ComponentName, FLAG_GRANT_READ_URI_PERMISSION) kept; old
+  launchOpenWith (system chooser) still used by MediaScreen/PlayerScreen.
+- New OpenWithDialog.kt: OpenWithRequest(path, apps). Dialog "Open with" shows file name, a "Text
+  editor" row when the file has no built-in viewer, one row per app (icon + label), a "Remember
+  for .ext" switch (default on) + note, Cancel.
+- Prefs: open_with_<ext> (component flattenToString) + open_with_label_<ext>;
+  openWithDefault/openWithDefaultLabel/setOpenWithDefault(null = forget).
+- BrowserScreen: unknown extension tap → openWithEntry(entry) (no more "No viewer for .ext yet"
+  snackbar): uses the remembered app for the ext if it still handles the file (stale/uninstalled
+  default is forgotten), else shows the dialog. Entry menu: "Open with <label>" + "Open with…"
+  when a default exists, otherwise "Open with…"; both wired to openWithEntry(ask=true/false).
+  Picking an app with the switch on saves it for the extension; switching it off forgets any
+  existing default (and opens the picked app once). Selection ⋮ "Open with" uses the same path.
+- i18n 0503–0507 (Open with…, Text editor, Remember for, note, No app…) ×5 langs.
+- Device-verified on Redmi: .bat opened in text editor with content; .xyz showed chooser with Text
+  editor row → opened editor; PNG menu "Open with…" listed Gallery×2, OpenDocument Reader,
+  PhotoEditor, Termux with Remember for .png; picking Termux stored pref + opened Termux; menu then
+  "Open with Termux" + "Open with…"; tapping "Open with Termux" opened Termux directly; switch off +
+  Gallery opened Gallery, pref removed, menu back to "Open with…". Test files removed afterwards.
+  Release APK built (unreleased; version still 1.0.28). /tmp/ui.sh + /tmp/tap.py had been wiped and
+  were recreated (tap.py now honours DEV env).

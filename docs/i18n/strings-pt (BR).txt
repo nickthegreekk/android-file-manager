@@ -499,3 +499,8 @@
 0500 = Root não concedido — conceda este app no Magisk (Superuser → Grant Superuser) e ative novamente
 0501 = O sensor de digital está temporariamente indisponível — tente novamente mais tarde.
 0502 = O desbloqueio com impressão digital foi redefinido — será ativado novamente após o próximo desbloqueio com senha.
+0503 = Abrir com…
+0504 = Editor de texto
+0505 = Memorizar para
+0506 = Da próxima vez a extensão abre com o app que escolher. Altere em «Abrir com…» no menu.
+0507 = Nenhum app neste celular consegue abrir este arquivo.

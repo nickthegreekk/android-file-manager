@@ -24,9 +24,14 @@ fun isMedia(name: String): Boolean = extensionOf(name) in MEDIA_EXTENSIONS
 
 val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "avi", "ts", "mpg", "mpeg", "m2ts")
 val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+val AUDIO_EXTENSIONS = setOf("mp3", "flac", "aac", "m4a", "ogg", "oga", "wav", "opus", "mka")
 val TEXT_EXTENSIONS = setOf(
-    "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "ts", "html", "css",
-    "yml", "yaml", "ini", "conf", "sh", "properties", "toml", "gradle",
+    "txt", "md", "log", "json", "xml", "csv", "kt", "kts", "java", "py", "js", "jsx", "ts", "tsx",
+    "html", "htm", "css", "yml", "yaml", "ini", "conf", "cfg", "sh", "bash", "bat", "cmd", "ps1",
+    "psm1", "vbs", "reg", "properties", "toml", "gradle", "c", "h", "cc", "cpp", "cxx", "hpp",
+    "cs", "rs", "go", "php", "rb", "pl", "lua", "r", "sql", "srt", "ass", "ssa", "vtt", "tex",
+    "env", "mk", "cmake", "dart", "swift", "scala", "groovy", "proto", "diff", "patch", "rst",
+    "vue", "desktop",
 )
 fun isImage(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 fun isText(name: String): Boolean = extensionOf(name) in TEXT_EXTENSIONS
@@ -56,14 +61,15 @@ fun formatDate(millis: Long): String {
     return SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
-fun fileIcon(name: String, isDirectory: Boolean): ImageVector = when {
-    isDirectory -> Icons.Filled.Folder
-    else -> when (extensionOf(name)) {
-        "mp4", "mkv", "webm", "mov", "m4v", "3gp", "avi", "ts", "mpg", "mpeg" -> Icons.Filled.Movie
-        "mp3", "flac", "aac", "m4a", "ogg", "oga", "wav", "opus", "mka" -> Icons.Filled.MusicNote
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg" -> Icons.Filled.Image
-        "pdf" -> Icons.Filled.PictureAsPdf
-        "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "html", "css", "yml", "yaml", "ini", "conf", "sh" -> Icons.Filled.Description
+fun fileIcon(name: String, isDirectory: Boolean): ImageVector {
+    if (isDirectory) return Icons.Filled.Folder
+    val ext = extensionOf(name)
+    return when {
+        ext in VIDEO_EXTENSIONS -> Icons.Filled.Movie
+        ext in AUDIO_EXTENSIONS -> Icons.Filled.MusicNote
+        ext in IMAGE_EXTENSIONS || ext == "svg" -> Icons.Filled.Image
+        ext == "pdf" -> Icons.Filled.PictureAsPdf
+        ext in TEXT_EXTENSIONS -> Icons.Filled.Description
         else -> Icons.Filled.InsertDriveFile
     }
 }

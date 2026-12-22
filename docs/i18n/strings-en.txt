@@ -499,3 +499,8 @@
 0500 = Root not granted — grant this app in the Magisk app (Superuser → Grant Superuser), then enable again
 0501 = Fingerprint sensor is temporarily unavailable — try again later.
 0502 = Fingerprint unlock was reset — it will be enabled again after the next password unlock.
+0503 = Open with…
+0504 = Text editor
+0505 = Remember for
+0506 = Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it.
+0507 = No app on this phone can open this file.
