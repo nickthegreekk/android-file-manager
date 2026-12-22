@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.28** (versionCode 30). No ads, no analytics, no cloud; root is optional and off by default
+**Status: 1.0.29** (versionCode 31). No ads, no analytics, no cloud; root is optional and off by default
 (only System storage uses it, when you turn it on in Settings).
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
@@ -140,6 +140,21 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   treating files as deleted, and every folder that could not be listed is reported. The index is
   rebuildable — a database from a newer build is recreated and the next run re-compares everything.
   Manual and scheduled runs share a per-pair lock.
+
+### Open with (other apps)
+- **Open with** lists the installed apps that can open the file (icon and name) with a
+  **Remember for .ext** switch. Once remembered, the entry-menu item reads **Open with <app>** and
+  opens it directly, while **Open with…** asks again; switching the switch off and picking an app
+  forgets the remembered one (a remembered app that was uninstalled is forgotten automatically).
+  Tapping a file type the app has no viewer for shows the same chooser (with a **Text editor** row)
+  instead of a dead end; `.bat`, `.cmd`, `.ps1`, `.reg`, `.py` and many other script/config
+  extensions open straight in the text editor.
+- **Whenever a built-in viewer fails** — player error or a missing audio decoder, an image that
+  cannot be decoded, a PDF that cannot be read, an archive that cannot be opened, a text file that
+  cannot be read — the error screen shows an **Open with…** button that opens the same chooser, so
+  e.g. a 3GP the built-in player cannot decode goes to VLC, or a broken ZIP to another archive app.
+  Local files are shared in place; remote (SMB/SFTP) files are copied to the cache for the
+  receiving app.
 
 ### Viewers, editors, printing
 - **Photos**: full-screen viewer with swipe paging, pinch/double-tap zoom and pan, EXIF rotation,

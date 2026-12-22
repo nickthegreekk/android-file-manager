@@ -2517,3 +2517,19 @@ can do it."
   readable PDF…" + Open with…; broken.zip → "Not a zip archive" + Open with…; broken.mp4 → error +
   Open with… → VLC. Test files removed.
 - Tests 128 green.
+
+## 1.0.29 (code 31) — release: Open with chooser + remembered app per extension, wide archive support, viewer failure fallback
+
+Ships the six unreleased commits after 1.0.28:
+- d1163b1 Open with chooser (installed apps for the file's MIME, Remember for .ext, Text editor row
+  for unknown files), .bat/.cmd/.ps1/.reg/.py and other script/config extensions are text, document
+  icon + Storage analysis Documents.
+- 8fd100a wide archive engine: zip/jar/war, tar (+ gz/tgz, bz2/tbz2/tbz, xz/txz, lzma/tlz,
+  zst/tzst, lz4, Z/taz, br), 7z, rar (RAR4/RAR5 via junrar), ar/deb, cpio, arj, single-file
+  gz/bz2/xz/lzma/zst/lz4/br/Z; bundled libzstd 1.5.7 decompress-only JNI (libzstdJNI.so) for zstd
+  (aircompressor crashes on Android: sun.misc.Unsafe.ARRAY_BYTE_BASE_OFFSET); xz/junrar/brotli deps.
+- 132939a player "Open with…" on playback errors + audio-no-decoder notice.
+- c482cb8 OpenWithFallbackButton on every viewer failure (player, image, PDF, archive, editor),
+  ZIP PK signature check (broken zip = "Not a zip archive" not "Empty archive").
+README status 1.0.29 (code 31) + new "Open with (other apps)" section; archives section already
+updated. Version 1.0.29 (31). Tests 128 green.
