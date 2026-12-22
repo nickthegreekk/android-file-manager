@@ -242,7 +242,7 @@ fun BrowserScreen(
         }
         busy = "Extracting ${target.name}…"
         scope.launch {
-            val outcome = runCatching { extractArchive(f, target) { } }
+            val outcome = runCatching { extractArchive(f, target, context.cacheDir) { } }
             outcome.onSuccess { msg ->
                 reload++
                 busy = null

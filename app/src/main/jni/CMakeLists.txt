@@ -63,3 +63,26 @@ if(ANDROID_ABI STREQUAL "arm64-v8a")
     target_link_options(ffmpegJNI PRIVATE "-Wl,-Bsymbolic")
 endif()
 
+
+# libzstd 1.5.7 (decompress-only sources) + a small JNI bridge for .zst / .tar.zst archives.
+set(zstd_dir "${CMAKE_CURRENT_SOURCE_DIR}/zstd")
+add_library(zstdd STATIC
+        ${zstd_dir}/common/debug.c
+        ${zstd_dir}/common/entropy_common.c
+        ${zstd_dir}/common/error_private.c
+        ${zstd_dir}/common/fse_decompress.c
+        ${zstd_dir}/common/pool.c
+        ${zstd_dir}/common/threading.c
+        ${zstd_dir}/common/xxhash.c
+        ${zstd_dir}/common/zstd_common.c
+        ${zstd_dir}/decompress/huf_decompress.c
+        ${zstd_dir}/decompress/zstd_ddict.c
+        ${zstd_dir}/decompress/zstd_decompress.c
+        ${zstd_dir}/decompress/zstd_decompress_block.c)
+target_include_directories(zstdd PUBLIC ${zstd_dir})
+target_compile_options(zstdd PRIVATE -O2)
+target_compile_definitions(zstdd PRIVATE ZSTD_DISABLE_ASM)
+
+add_library(zstdJNI SHARED zstd_jni.c)
+target_include_directories(zstdJNI PRIVATE ${zstd_dir})
+target_link_libraries(zstdJNI PRIVATE zstdd)

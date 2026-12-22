@@ -504,3 +504,4 @@
 0505 = Remember for
 0506 = Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it.
 0507 = No app on this phone can open this file.
+0508 = This archive is password-protected — passwords are not supported.

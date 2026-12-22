@@ -504,3 +504,4 @@
 0505 = Memorizar para
 0506 = Da próxima vez a extensão abre com a aplicação que escolher. Altere-a em «Abrir com…» no menu.
 0507 = Nenhuma aplicação neste telemóvel consegue abrir este ficheiro.
+0508 = Este arquivo está protegido por palavra-passe — as palavras-passe não são suportadas.

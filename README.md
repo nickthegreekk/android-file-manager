@@ -61,8 +61,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   a read-only system partition still refuses writes ("Read-only file system"). Magisk 31+ no longer
   prompts for root: grant File Manager once in Magisk → Superuser → **Grant Superuser**. The app
   probes `su` only when you enable the switch and when System storage is opened.
-- **Archives**: browse and extract zip, tar, tar.gz/tgz, plain .gz (commons-compress), streamed over
-  any storage, with zip-slip protection. RAR/7z are out of scope.
+- **Archives**: browse and extract **zip/jar/war**, **tar** (plain, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz,
+  .tar.xz/.txz, .tar.lzma/.tlz, .tar.zst/.tzst, .tar.lz4, .tar.Z/.taz, .tar.br), **7z**, **rar**
+  (RAR4 and RAR5), **ar/.deb**, **cpio**, **arj**, and single-file compressors **gz, bz2, xz, lzma,
+  zst, lz4, br, Z** — streamed over any storage (SMB/SFTP too), with zip-slip protection and no
+  overwriting (a second extraction lands in `name (2)`). zstd uses a small bundled libzstd JNI
+  library; xz, brotli, LZ4, bzip2 and the rest come from commons-compress/junrar. Password-protected
+  archives and multi-volume RAR sets are not supported (a clear message says so).
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot

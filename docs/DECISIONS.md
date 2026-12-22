@@ -2443,3 +2443,40 @@ apps to open the file with? can i read a .bat or .py file with our text editor i
   Gallery opened Gallery, pref removed, menu back to "Open with…". Test files removed afterwards.
   Release APK built (unreleased; version still 1.0.28). /tmp/ui.sh + /tmp/tap.py had been wiped and
   were recreated (tap.py now honours DEV env).
+
+## Unreleased (after 1.0.28) — wide archive support: 7z, rar, tar + all compressors, single-file streams
+
+User: "pls add a decompress option for 7z, z, tar,zip,rar the known and not so known ones too".
+- New engine ui/Archives.kt (replaces the small engine in ArchiveScreen.kt): a suffix table (longest
+  suffix wins) resolves container + outer compressor + stem:
+  zip/jar/war; tar (+ .gz/.tgz, .bz2/.tbz2/.tbz/.tb2, .xz/.txz, .lzma/.tlz, .zst/.tzst, .lz4,
+  Z/.taz, br); 7z; rar; ar/.deb; cpio; arj; single-file gz, bz2, xz, lzma, zst, lz4, br, Z.
+  isArchive() = specOf != null (drives tap, "Extract here", share routing).
+- Streaming containers via commons-compress (ZipArchiveInputStream, TarArchiveInputStream,
+  ArArchiveInputStream, CpioArchiveInputStream, ArjArchiveInputStream); decompressors
+  Gzip/BZip2(concat)/XZ(xz dep)/LZMA/Z/ZSTD/LZ4 framed/Brotli(brotli dec dep).
+  7z via SevenZFile.builder().setFile (xz dep for LZMA2); rar via junrar 8.1.2 Archive
+  (RAR4 + RAR5, getInputStream per header). 7z/rar need random access → archive copied to a cache
+  temp file (copyToTemp) then deleted.
+- Zip-slip protection kept (safeRelative); "." / "./" tar entries ignored (benignRootEntry) and not
+  counted as skipped; tar symlinks/hard links and unreadable arj entries skipped; zip encryption
+  flag and rar isEncrypted and message-based password detection → "This archive is password-protected
+  — passwords are not supported." (id 0508 ×5). New signatures: listArchive(fs, path, cacheDir),
+  extractArchive(fs, path, cacheDir, onProgress) (BrowserScreen + ArchiveScreen pass context.cacheDir).
+- Dependencies added: xz 1.13, junrar 8.1.2, brotli dec 0.1.2 (catalog entries, app implementation).
+  commons-compress 1.28 already pulls commons-io 2.20 + commons-codec.
+- zstd: zstd-jni has no Android binaries (glibc linux only) and aircompressor 2.0.3's
+  ZstdInputStream crashed on device with NoSuchFieldError sun.misc.Unsafe.ARRAY_BYTE_BASE_OFFSET
+  (Android's Unsafe lacks it). Solution: vendored libzstd 1.5.7 decompress-only sources in
+  app/src/main/jni/zstd (common + decompress), app/src/main/jni/zstd_jni.c (ZSTD_DStream
+  create/free/decompressStream step) → CMake target zstdJNI (static zstdd, ZSTD_DISABLE_ASM) →
+  libzstdJNI.so in the APK; ui/ZstdDecoder.kt = ZstdDecoder object + ZstdInputStream (concatenated
+  frames, truncated-stream errors). Archives.kt zstdStream var lets host unit tests swap in
+  aircompressor's stream (aircompressor now testImplementation only).
+- Tests: ArchiveTest (5 tests): name classification (31 names + negatives), zip + zip-slip +
+  no-overwrite "(2)", tar/tar.gz/tar.bz2/tar.xz/tar.lzma/tar.lz4/tar.zst, single gz/bz2/xz/lzma/lz4/
+  zst, 7z roundtrip. Total 128 tests green.
+- Device-verified on Redmi (debug): t.7z listed (9 entries) and extracted into t/; zip, tar.gz,
+  tar.xz, tar.bz2, tar.lz4, tar.zst, gz/bz2/xz/lz4/zst/br single files, rar4 (sample, 0-byte entry)
+  and rar5 (sample payload.bin, sha256 == host 7z output) all extracted; summaries correct ("t (N)").
+  Test archives removed from the Redmi afterwards.
