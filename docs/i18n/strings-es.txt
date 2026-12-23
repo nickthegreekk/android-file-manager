@@ -541,3 +541,10 @@
 0542 = Rehacer
 0543 = Firmado con una clave distinta: no se puede instalar sobre la app instalada. Desinstala primero la app (se perderán sus datos).
 0544 = Desinstalar la app instalada
+0545 = Bloqueo automático
+0546 = Bloquea la caja fuerte tras este tiempo sin tocar la pantalla.
+0547 = Nunca
+0548 = 1 minuto
+0549 = 3 minutos
+0550 = 5 minutos
+0551 = 10 minutos

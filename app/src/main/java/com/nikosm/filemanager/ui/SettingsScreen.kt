@@ -285,6 +285,14 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     desc = Tr.t("Encrypted copy of settings, servers, passwords, sync pairs and keys"),
                     onClick = onOpenBackup,
                 )
+                SettingsDivider()
+                val lockMinutes by Prefs.vaultLockMinutes.collectAsState()
+                SettingsDropdownRow(
+                    title = Tr.t("Vault auto-lock"),
+                    options = Prefs.VAULT_LOCK_CHOICES.map { it.toString() to vaultLockLabel(it) },
+                    current = lockMinutes.toString(),
+                    onPick = { Prefs.setVaultLockMinutes(context, it.toIntOrNull() ?: 3) },
+                )
             }
 
             SectionTitle(Tr.t("Cache"))

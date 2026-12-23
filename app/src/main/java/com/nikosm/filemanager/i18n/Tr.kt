@@ -546,6 +546,13 @@ object Tr {
         "Redo" to "Επανάληψη",
         "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Υπογράφεται με διαφορετικό κλειδί — δεν μπορεί να εγκατασταθεί πάνω από την εγκατεστημένη εφαρμογή. Απεγκαταστήστε πρώτα την υπάρχουσα (τα δεδομένα της θα χαθούν).",
         "Uninstall the installed app" to "Απεγκατάσταση της εγκατεστημένης εφαρμογής",
+        "Auto-lock" to "Αυτόματο κλείδωμα",
+        "Lock the vault after this long without touching the screen." to "Κλείδωμα του θησαυροφυλακίου μετά από αυτό το διάστημα χωρίς άγγιγμα στην οθόνη.",
+        "Never" to "Ποτέ",
+        "1 minute" to "1 λεπτό",
+        "3 minutes" to "3 λεπτά",
+        "5 minutes" to "5 λεπτά",
+        "10 minutes" to "10 λεπτά",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1076,6 +1083,13 @@ object Tr {
         "Redo" to "Rehacer",
         "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Firmado con una clave distinta: no se puede instalar sobre la app instalada. Desinstala primero la app (se perderán sus datos).",
         "Uninstall the installed app" to "Desinstalar la app instalada",
+        "Auto-lock" to "Bloqueo automático",
+        "Lock the vault after this long without touching the screen." to "Bloquea la caja fuerte tras este tiempo sin tocar la pantalla.",
+        "Never" to "Nunca",
+        "1 minute" to "1 minuto",
+        "3 minutes" to "3 minutos",
+        "5 minutes" to "5 minutos",
+        "10 minutes" to "10 minutos",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1605,6 +1619,13 @@ object Tr {
         "Redo" to "Refazer",
         "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Assinado com uma chave diferente — não pode ser instalado sobre a app instalada. Desinstale primeiro a app (os dados serão perdidos).",
         "Uninstall the installed app" to "Desinstalar a app instalada",
+        "Auto-lock" to "Bloqueio automático",
+        "Lock the vault after this long without touching the screen." to "Bloquear o cofre após este tempo sem tocar no ecrã.",
+        "Never" to "Nunca",
+        "1 minute" to "1 minuto",
+        "3 minutes" to "3 minutos",
+        "5 minutes" to "5 minutos",
+        "10 minutes" to "10 minutos",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2132,6 +2153,13 @@ object Tr {
         "Redo" to "Refazer",
         "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Assinado com uma chave diferente — não pode ser instalado sobre o app instalado. Desinstale primeiro o app (os dados serão perdidos).",
         "Uninstall the installed app" to "Desinstalar o app instalado",
+        "Auto-lock" to "Bloqueio automático",
+        "Lock the vault after this long without touching the screen." to "Bloquear o cofre após esse tempo sem tocar na tela.",
+        "Never" to "Nunca",
+        "1 minute" to "1 minuto",
+        "3 minutes" to "3 minutos",
+        "5 minutes" to "5 minutos",
+        "10 minutes" to "10 minutos",
     )
 
     private fun current(): String {

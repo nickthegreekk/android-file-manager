@@ -541,3 +541,10 @@
 0542 = Redo
 0543 = Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost).
 0544 = Uninstall the installed app
+0545 = Auto-lock
+0546 = Lock the vault after this long without touching the screen.
+0547 = Never
+0548 = 1 minute
+0549 = 3 minutes
+0550 = 5 minutes
+0551 = 10 minutes

@@ -541,3 +541,10 @@
 0542 = Refazer
 0543 = Assinado com uma chave diferente — não pode ser instalado sobre o app instalado. Desinstale primeiro o app (os dados serão perdidos).
 0544 = Desinstalar o app instalado
+0545 = Bloqueio automático
+0546 = Bloquear o cofre após esse tempo sem tocar na tela.
+0547 = Nunca
+0548 = 1 minuto
+0549 = 3 minutos
+0550 = 5 minutos
+0551 = 10 minutos

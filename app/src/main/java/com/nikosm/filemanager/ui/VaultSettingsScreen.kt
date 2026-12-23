@@ -14,6 +14,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.biometric.BiometricManager
 import androidx.fragment.app.FragmentActivity
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.i18n.Tr
 import com.nikosm.filemanager.vault.VaultBiometric
 import com.nikosm.filemanager.vault.VaultManager
@@ -130,6 +137,41 @@ private fun VaultSettingsContent(mod: Modifier, activity: FragmentActivity?, onL
             )
         }
 
+        // Auto-lock after a while without a touch (0 = never).
+        val lockMinutes by Prefs.vaultLockMinutes.collectAsState()
+        var lockMenu by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(Tr.t("Auto-lock"), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    Tr.t("Lock the vault after this long without touching the screen."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box {
+                TextButton(onClick = { lockMenu = true }) {
+                    Text(vaultLockLabel(lockMinutes))
+                    Icon(if (lockMenu) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+                }
+                DropdownMenu(expanded = lockMenu, onDismissRequest = { lockMenu = false }) {
+                    for (m in Prefs.VAULT_LOCK_CHOICES) {
+                        DropdownMenuItem(
+                            text = { Text(vaultLockLabel(m) + if (m == lockMinutes) "  ✓" else "") },
+                            onClick = {
+                                lockMenu = false
+                                Prefs.setVaultLockMinutes(context, m)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
         Button(
@@ -140,4 +182,13 @@ private fun VaultSettingsContent(mod: Modifier, activity: FragmentActivity?, onL
             modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
         ) { Text(Tr.t("Lock vault now")) }
     }
+}
+
+/** Label for a vault auto-lock choice (minutes; 0 = never). */
+internal fun vaultLockLabel(m: Int): String = when (m) {
+    0 -> Tr.t("Never")
+    1 -> Tr.t("1 minute")
+    3 -> Tr.t("3 minutes")
+    5 -> Tr.t("5 minutes")
+    else -> Tr.t("10 minutes")
 }

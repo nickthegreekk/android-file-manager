@@ -19,6 +19,7 @@ object Prefs {
     private const val KEY_LANGUAGE = "language"
     private const val KEY_ROOT = "root_enabled"
     private const val KEY_EDITOR_TEXT_SIZE = "editor_text_size"
+    private const val KEY_VAULT_LOCK_MINUTES = "vault_lock_minutes"
     private const val KEY_EDITOR_WRAP = "editor_wrap"
     private const val KEY_EDITOR_LINE_NUMBERS = "editor_line_numbers"
 
@@ -67,6 +68,14 @@ object Prefs {
     /** Off by default: System storage uses su (Magisk) for the real / and writes where allowed. */
     val rootEnabled: StateFlow<Boolean> = _rootEnabled
 
+    private val _vaultLockMinutes = MutableStateFlow(3)
+
+    /** Minutes without a touch before the unlocked vault locks itself; 0 = never. */
+    val vaultLockMinutes: StateFlow<Int> = _vaultLockMinutes
+
+    /** The auto-lock choices shown in Vault settings (minutes; 0 = never). */
+    val VAULT_LOCK_CHOICES = listOf(0, 1, 3, 5, 10)
+
     private val _editorTextSize = MutableStateFlow(14)
 
     /** Text editor font size in sp (12, 14, 18 or 22). */
@@ -99,6 +108,14 @@ object Prefs {
         _editorTextSize.value = prefs.getInt(KEY_EDITOR_TEXT_SIZE, 14).coerceIn(8, 32)
         _editorWrap.value = prefs.getBoolean(KEY_EDITOR_WRAP, true)
         _editorLineNumbers.value = prefs.getBoolean(KEY_EDITOR_LINE_NUMBERS, false)
+        _vaultLockMinutes.value = prefs.getInt(KEY_VAULT_LOCK_MINUTES, 3).let { if (it == 0 || it in VAULT_LOCK_CHOICES) it else 3 }
+    }
+
+    fun setVaultLockMinutes(context: Context, minutes: Int) {
+        val v = if (minutes == 0 || minutes in VAULT_LOCK_CHOICES) minutes else 3
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_VAULT_LOCK_MINUTES, v).apply()
+        _vaultLockMinutes.value = v
     }
 
     fun setEditorTextSize(context: Context, value: Int) {

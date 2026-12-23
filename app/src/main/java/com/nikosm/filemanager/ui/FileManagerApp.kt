@@ -43,6 +43,7 @@ import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.MediaKind
 import com.nikosm.filemanager.data.StorageCategory
 import com.nikosm.filemanager.data.SessionStore
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.ImmichApi
 import com.nikosm.filemanager.fs.FsPath
@@ -51,7 +52,6 @@ import kotlinx.coroutines.launch
 
 const val LOCAL_STORAGE_ID = "local"      // shared storage root (needs all-files access)
 const val APP_FILES_ID = "appfiles"        // the app's own external files dir
-private const val VAULT_IDLE_LOCK_MS = 3 * 60 * 1000L   // lock the vault after 3 min without a touch
 
 /** Path in the route as base64url, so folder names with '/', '%', '?' or spaces cannot break it. */
 private fun encodePath(path: FsPath): String =
@@ -192,12 +192,14 @@ fun FileManagerApp(
     val openMain: () -> Unit = { goHome() }
 
     // Vault auto-lock after a few minutes without any touch: go Home (leaving the vault locks it).
-    LaunchedEffect(vaultUnlocked) {
-        if (!vaultUnlocked) return@LaunchedEffect
+    val vaultLockMinutes by Prefs.vaultLockMinutes.collectAsState()
+    LaunchedEffect(vaultUnlocked, vaultLockMinutes) {
+        // 0 = never auto-lock (the vault still locks when leaving it, switching tabs or backgrounding).
+        if (!vaultUnlocked || vaultLockMinutes <= 0) return@LaunchedEffect
         lastTouch = System.currentTimeMillis()
         while (true) {
             delay(5_000L)
-            if (System.currentTimeMillis() - lastTouch >= VAULT_IDLE_LOCK_MS) {
+            if (System.currentTimeMillis() - lastTouch >= vaultLockMinutes * 60_000L) {
                 // Wait for a vault transfer to finish instead of breaking it (see lockVault).
                 if (FileCopier.vaultTransfer.value) continue
                 goHome()
