@@ -505,3 +505,7 @@
 0506 = Da próxima vez a extensão abre com o app que escolher. Altere em «Abrir com…» no menu.
 0507 = Nenhum app neste celular consegue abrir este arquivo.
 0508 = Este arquivo está protegido por senha — senhas não são suportadas.
+0509 = Versão instalada
+0510 = instalado em
+0511 = atualizado em
+0512 = Não está instalado neste celular

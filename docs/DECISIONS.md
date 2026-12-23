@@ -2533,3 +2533,19 @@ Ships the six unreleased commits after 1.0.28:
   ZIP PK signature check (broken zip = "Not a zip archive" not "Empty archive").
 README status 1.0.29 (code 31) + new "Open with (other apps)" section; archives section already
 updated. Version 1.0.29 (31). Tests 128 green.
+
+## Unreleased (after 1.0.29) — installer shows the already-installed version and dates
+
+User: "On installing an apk file within our app can display the installed version if the app is
+already installed? eg 'installed version is 1.0.1 installed on 25/12/26'".
+- AppInstaller.kt: InstalledPackageInfo(versionName, firstInstallTime, lastUpdateTime) +
+  installedPackageInfo(context, packageName) via PackageManager.getPackageInfo (null when
+  NameNotFoundException).
+- InstallerScreen: after prepareInstall loads `installed`; below the APK/package/version line:
+  "Installed version <ver> · installed on <firstInstallTime> · updated on <lastUpdateTime>" (the
+  updated part only when lastUpdateTime > firstInstallTime + 60 s), or "Not installed on this
+  phone". Refreshed when InstallEvent.Finished arrives (after a successful install the version and
+  dates update).
+- Strings 0509–0512 (Installed version, installed on, updated on, Not installed on this phone) ×5
+  langs. Redmi check: opening own debug APK showed "Installed version 1.0.29 · installed on 14 Dec
+  2026, 12:01 · updated on 23 Dec 2026, 09:40". 128 tests green. Version still 1.0.29 (unreleased).

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.IntentCompat
@@ -72,6 +73,25 @@ class ApkFileInfo(
     val totalBytes: Long,
     val apks: List<File>,
 )
+
+/** The copy of the app that is installed on this phone (for comparing with an APK being installed). */
+data class InstalledPackageInfo(
+    val versionName: String,
+    val firstInstallTime: Long,
+    val lastUpdateTime: Long,
+)
+
+/** The installed app for [packageName], or null when it is not installed on this phone. */
+fun installedPackageInfo(context: Context, packageName: String): InstalledPackageInfo? {
+    if (packageName.isEmpty()) return null
+    return try {
+        @Suppress("DEPRECATION")
+        val pi = context.packageManager.getPackageInfo(packageName, 0)
+        InstalledPackageInfo(pi.versionName ?: "", pi.firstInstallTime, pi.lastUpdateTime)
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+}
 
 /**
  * Copies the source (.apk, or .apks zip with base + splits) into cacheDir/install and reads the

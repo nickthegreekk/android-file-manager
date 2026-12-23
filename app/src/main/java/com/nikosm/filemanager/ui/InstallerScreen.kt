@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.apps.ApkFileInfo
 import com.nikosm.filemanager.apps.InstallBus
 import com.nikosm.filemanager.apps.InstallEvent
+import com.nikosm.filemanager.apps.InstalledPackageInfo
+import com.nikosm.filemanager.apps.installedPackageInfo
 import com.nikosm.filemanager.apps.canInstallPackages
 import com.nikosm.filemanager.apps.installPrepared
 import com.nikosm.filemanager.apps.openInstallPermissionSettings
@@ -72,6 +74,7 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var prepareError by remember { mutableStateOf<String?>(null) }
     var preparing by remember { mutableStateOf(true) }
     var installing by remember { mutableStateOf(false) }
+    var installed by remember { mutableStateOf<InstalledPackageInfo?>(null) }
     var allowed by remember { mutableStateOf(canInstallPackages(context)) }
     // Start from null: the bus may still hold the previous install's result, which must not flash
     // on the first frame of a new install screen.
@@ -96,7 +99,9 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         prepareError = null
         try {
             if (fs == null) throw IllegalStateException("Storage not available")
-            info = withContext(Dispatchers.IO) { prepareInstall(context, path.name) { fs.openRead(path) } }
+            val prepared = withContext(Dispatchers.IO) { prepareInstall(context, path.name) { fs.openRead(path) } }
+            info = prepared
+            installed = withContext(Dispatchers.IO) { installedPackageInfo(context, prepared.packageName) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -107,7 +112,12 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     }
 
     LaunchedEffect(event) {
-        if (event is InstallEvent.Finished) installing = false
+        if (event is InstallEvent.Finished) {
+            installing = false
+            // A successful install changes the installed version/update date: refresh the line.
+            val pkg = info?.packageName
+            if (pkg != null) installed = withContext(Dispatchers.IO) { installedPackageInfo(context, pkg) }
+        }
     }
 
     Scaffold(
@@ -164,6 +174,27 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (current.packageName.isNotEmpty()) {
+                        val inst = installed
+                        val info = when {
+                            inst == null -> Tr.t("Not installed on this phone")
+                            else -> buildString {
+                                append(Tr.t("Installed version") + " " + inst.versionName.ifEmpty { "?" })
+                                if (inst.firstInstallTime > 0) {
+                                    append(" · " + Tr.t("installed on") + " " + formatDate(inst.firstInstallTime))
+                                }
+                                if (inst.lastUpdateTime > inst.firstInstallTime + 60_000) {
+                                    append(" · " + Tr.t("updated on") + " " + formatDate(inst.lastUpdateTime))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            info,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     when (ev) {
                         is InstallEvent.Confirm -> Text(Tr.t("Confirm the installation in the Android dialog…"))

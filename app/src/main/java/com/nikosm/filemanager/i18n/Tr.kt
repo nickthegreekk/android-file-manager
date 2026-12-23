@@ -510,6 +510,10 @@ object Tr {
         "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Την επόμενη φορά η επέκταση θα ανοίγει με την εφαρμογή που επιλέγετε. Αλλάξτε την από το «Άνοιγμα με…» στο μενού.",
         "No app on this phone can open this file." to "Καμία εφαρμογή σε αυτό το τηλέφωνο δεν μπορεί να ανοίξει αυτό το αρχείο.",
         "This archive is password-protected — passwords are not supported." to "Αυτό το αρχείο είναι προστατευμένο με κωδικό — οι κωδικοί δεν υποστηρίζονται.",
+        "Installed version" to "Εγκατεστημένη έκδοση",
+        "installed on" to "εγκαταστάθηκε στις",
+        "updated on" to "ενημερώθηκε στις",
+        "Not installed on this phone" to "Δεν είναι εγκατεστημένη σε αυτό το τηλέφωνο",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1004,6 +1008,10 @@ object Tr {
         "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "La próxima vez esta extensión se abrirá con la app que elijas. Cambia la app en «Abrir con…» del menú.",
         "No app on this phone can open this file." to "Ninguna app de este teléfono puede abrir este archivo.",
         "This archive is password-protected — passwords are not supported." to "Este archivo está protegido con contraseña — no se admiten contraseñas.",
+        "Installed version" to "Versión instalada",
+        "installed on" to "instalada el",
+        "updated on" to "actualizada el",
+        "Not installed on this phone" to "No está instalada en este teléfono",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1498,6 +1506,10 @@ object Tr {
         "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Da próxima vez a extensão abre com a aplicação que escolher. Altere-a em «Abrir com…» no menu.",
         "No app on this phone can open this file." to "Nenhuma aplicação neste telemóvel consegue abrir este ficheiro.",
         "This archive is password-protected — passwords are not supported." to "Este arquivo está protegido por palavra-passe — as palavras-passe não são suportadas.",
+        "Installed version" to "Versão instalada",
+        "installed on" to "instalada a",
+        "updated on" to "atualizada a",
+        "Not installed on this phone" to "Não está instalada neste telemóvel",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1990,6 +2002,10 @@ object Tr {
         "Next time this extension opens with the app you pick. Choose “Open with…” in the menu to change it." to "Da próxima vez a extensão abre com o app que escolher. Altere em «Abrir com…» no menu.",
         "No app on this phone can open this file." to "Nenhum app neste celular consegue abrir este arquivo.",
         "This archive is password-protected — passwords are not supported." to "Este arquivo está protegido por senha — senhas não são suportadas.",
+        "Installed version" to "Versão instalada",
+        "installed on" to "instalado em",
+        "updated on" to "atualizado em",
+        "Not installed on this phone" to "Não está instalado neste celular",
     )
 
     private fun current(): String {
