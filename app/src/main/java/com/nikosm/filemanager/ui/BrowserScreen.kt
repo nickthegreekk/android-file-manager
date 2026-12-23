@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -207,6 +209,13 @@ fun BrowserScreen(
     var detailsTarget by remember { mutableStateOf<FsPath?>(null) }
     var openWithDialog by remember { mutableStateOf<OpenWithRequest?>(null) }
     var openWithTick by remember { mutableIntStateOf(0) }
+    // Scroll position per folder: leaving a folder listing (loading/empty state, or going into a
+    // subfolder and coming back) and returning puts the list back where it was.
+    val listStates = remember(storageId) { HashMap<String, LazyListState>() }
+    val gridStates = remember(storageId) { HashMap<String, LazyGridState>() }
+    val listKey = path.toString()
+    val listState = listStates.getOrPut(listKey) { LazyListState() }
+    val gridState = gridStates.getOrPut(listKey) { LazyGridState() }
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
     val snack = remember { SnackbarHostState() }
@@ -818,6 +827,7 @@ fun BrowserScreen(
 
                     viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
                         columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),
+                        state = gridState,
                         contentPadding = PaddingValues(8.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -867,7 +877,7 @@ fun BrowserScreen(
                         }
                     }
 
-                    else -> LazyColumn(Modifier.fillMaxSize()) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
                         items(shown, key = { it.path.toString() }) { entry ->
                             Box {
                                 if (viewMode == ViewMode.LIST) {

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.ExifHead
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.ThumbDb
 import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +30,9 @@ import java.security.MessageDigest
 /**
  * Small photo / video thumbnails for the browser lists and the Photos/Videos screens.
  *
- * Cached as 256 px JPEGs in `filesDir/thumbs/<storage>/<hash>.jpg`, where the hash covers
- * storage id, path, size and mtime — so a replaced or edited file gets a new key. A tiny
- * in-memory LRU avoids re-reading the disk cache while scrolling.
+ * Cached as 256 px JPEG blobs in the SQLite thumbnail database (see [ThumbDb]), keyed by a hash
+ * that covers storage id, path, size and mtime — so a replaced or edited file gets a new key. A
+ * tiny in-memory LRU avoids re-reading the database while scrolling.
  *
  * Images are downsampled while decoding through the [Fs] stream and rotated by EXIF; videos are
  * read with MediaMetadataRetriever through a block-caching [MediaDataSource] over the Fs, so an
@@ -43,18 +44,10 @@ object Thumbs {
     private val memory = LruCache<String, ImageBitmap>(128)
     private val gate = Semaphore(4)
 
-    fun cacheDir(context: Context): File = File(context.applicationContext.filesDir, "thumbs").apply { mkdirs() }
-
     private fun hash(storageId: String, path: FsPath, size: Long, mtimeMillis: Long): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$storageId|${path.toString()}|$size|$mtimeMillis".toByteArray())
         return digest.joinToString("") { "%02x".format(it) }
-    }
-
-    fun cacheFile(context: Context, storageId: String, path: FsPath, size: Long, mtimeMillis: Long): File {
-        val safeStorage = storageId.replace(Regex("[^A-Za-z0-9_.-]"), "_")
-        val dir = File(cacheDir(context), safeStorage).apply { mkdirs() }
-        return File(dir, hash(storageId, path, size, mtimeMillis) + ".jpg")
     }
 
     suspend fun load(context: Context, storageId: String, path: FsPath, size: Long, mtimeMillis: Long): ImageBitmap? {
@@ -63,16 +56,18 @@ object Thumbs {
         if (isVault && !com.nikosm.filemanager.vault.VaultManager.isUnlocked()) return null
         if (!isImage(name) && !isVideo(name)) return null
         val app = context.applicationContext
-        val file = if (isVault) vaultFile(app, path, size, mtimeMillis) else cacheFile(app, storageId, path, size, mtimeMillis)
-        memory.get(file.absolutePath)?.let { return it }
+        // Regular thumbnails live in the SQLite cache (databases/thumbs.db); a vault thumbnail is
+        // encrypted with the vault key, so it stays an encrypted file in the vault's own folder.
+        val key = if (isVault) vaultFile(app, path, size, mtimeMillis).absolutePath else hash(storageId, path, size, mtimeMillis)
+        memory.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             prune(app)
-            decodeCached(file, isVault)?.let { return@withContext it }
-            // Only a few thumbnails are generated at once: scrolling a big SMB/SFTP folder queues
+            decodeCached(app, key, isVault)?.let { return@withContext it }
+            // Only a few thumbnails are built at once: scrolling a big SMB/SFTP folder queues
             // the rest instead of opening dozens of parallel reads on the same server.
             gate.withPermit {
-                // Another load may have produced this file while this one waited for a slot.
-                decodeCached(file, isVault)?.let { return@withPermit it }
+                // Another load may have stored this thumbnail while this one waited for a slot.
+                decodeCached(app, key, isVault)?.let { return@withPermit it }
                 val fs = FsFactory.resolve(app, AppStore(app), storageId) ?: return@withPermit null
                 val bitmap = try {
                     if (isImage(name)) imageThumb(fs, path, size) else videoThumb(fs, path, size)
@@ -80,25 +75,43 @@ object Thumbs {
                     null
                 } ?: return@withPermit null
                 runCatching {
-                    if (isVault) saveVault(file, bitmap) else file.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
+                    if (isVault) {
+                        saveVault(File(key), bitmap)
+                    } else {
+                        val out = java.io.ByteArrayOutputStream()
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                        ThumbDb.put(app, key, out.toByteArray())
+                    }
                 }
                 val image = bitmap.asImageBitmap()
-                memory.put(file.absolutePath, image)
+                memory.put(key, image)
                 image
             }
         }
     }
 
-    /** The disk-cached thumbnail of [file], or null (a broken cache file is deleted). */
-    private fun decodeCached(file: File, isVault: Boolean): ImageBitmap? {
-        if (!file.exists()) return null
-        val cached = if (isVault) decodeVault(file) else runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-        if (cached == null) {
-            file.delete()
-            return null
+    /** The cached thumbnail for [key], or null (a broken vault file is deleted, a broken blob dropped). */
+    private fun decodeCached(context: Context, key: String, isVault: Boolean): ImageBitmap? {
+        val cached: Bitmap = if (isVault) {
+            val file = File(key)
+            if (!file.exists()) return null
+            val bmp = decodeVault(file)
+            if (bmp == null) {
+                file.delete()
+                return null
+            }
+            bmp
+        } else {
+            val bytes = ThumbDb.get(context, key) ?: return null
+            val bmp = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            if (bmp == null) {
+                ThumbDb.delete(context, key)
+                return null
+            }
+            bmp
         }
         val image = cached.asImageBitmap()
-        memory.put(file.absolutePath, image)
+        memory.put(key, image)
         return image
     }
 
@@ -179,22 +192,20 @@ object Thumbs {
 
     @Volatile
     private var lastPrune = 0L
+    @Volatile
+    private var legacyCleared = false
 
-    /** Keeps filesDir/thumbs bounded: files older than 30 days or beyond 100 MB are deleted. */
+    /** Keeps the thumbnail database bounded: rows older than 30 days or beyond 100 MB are dropped. */
     private fun prune(context: Context) {
         val now = System.currentTimeMillis()
         if (now - lastPrune < 60_000) return
         lastPrune = now
-        runCatching {
-            val maxBytes = 100L * 1024 * 1024
-            val maxAge = 30L * 24 * 3600 * 1000
-            var total = 0L
-            cacheDir(context).walkTopDown().filter { it.isFile }
-                .sortedByDescending { it.lastModified() }
-                .forEach { f ->
-                    total += f.length()
-                    if (total > maxBytes || now - f.lastModified() > maxAge) f.delete()
-                }
+        runCatching { ThumbDb.prune(context, 100L * 1024 * 1024, 30L * 24 * 3600 * 1000) }
+        // Earlier versions kept thumbnails as loose files; remove that cache once on upgrade.
+        if (!legacyCleared) {
+            legacyCleared = true
+            runCatching { File(context.applicationContext.filesDir, "thumbs").deleteRecursively() }
+            runCatching { File(context.applicationContext.filesDir, "immich_thumbs").deleteRecursively() }
         }
     }
 

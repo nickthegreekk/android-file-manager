@@ -3,8 +3,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +117,9 @@ fun FileManagerApp(
     var vaultExported by remember { mutableStateOf<List<FsPath>>(emptyList()) }
     var askRemoveEncrypted by remember { mutableStateOf<List<FsPath>?>(null) }
     var vaultRefresh by remember { mutableIntStateOf(0) }
+    // A file another app shared in: the user picks the storage, then the folder, it is saved to.
+    var incomingPending by remember { mutableStateOf<Incoming?>(null) }
+    var incomingStorage by remember { mutableStateOf<String?>(null) }
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pendingVaultLock by remember { mutableStateOf(false) }
     val vaultTransfer by FileCopier.vaultTransfer.collectAsState()
@@ -240,22 +247,9 @@ fun FileManagerApp(
                     Toast.makeText(context, Tr.t("Could not open that archive"), Toast.LENGTH_LONG).show()
                 }
             } else {
-                val targetTab = tabs.active
-                val targetStorage = targetTab?.storageId ?: LOCAL_STORAGE_ID
-                val targetDir = targetTab?.path ?: FsPath.of(Tr.t("Download"))
-                tabs.open(targetStorage, targetDir)
-                nav.navigate("browse") { launchSingleTop = true }
-                val uris = incoming.uris
-                scope.launch {
-                    saveIncoming(context, uris, targetStorage, targetDir)
-                        .onSuccess { n ->
-                            val where = if (targetDir.isRoot) storageLabel(context, targetStorage) else targetDir.name
-                            Toast.makeText(context, "Saved $n file${if (n == 1) "" else "s"} to $where", Toast.LENGTH_SHORT).show()
-                        }
-                        .onFailure { e ->
-                            Toast.makeText(context, "Could not save: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
-                        }
-                }
+                // Ask where to save it instead of dropping it into whichever folder is open.
+                incomingStorage = null
+                incomingPending = incoming
             }
         }
     }
@@ -650,6 +644,66 @@ fun FileManagerApp(
                     }
                     vaultOutStorage = null
                     vaultOutPaths = emptyList()
+                },
+            )
+        }
+        val pendIn = incomingPending
+        if (pendIn != null && incomingStorage == null) {
+            val inStore = remember { AppStore(context) }
+            val choices = buildList {
+                if (FsFactory.hasSharedAccess()) add(FsFactory.STORAGE_LOCAL to Tr.t("Internal storage"))
+                add(FsFactory.STORAGE_APP_FILES to Tr.t("App files"))
+                for (v in FsFactory.removableVolumes(context)) add(v.id to v.label)
+                for (st in inStore.storages()) add(st.id to st.name)
+            }
+            AlertDialog(
+                onDismissRequest = { incomingPending = null },
+                title = { Text(Tr.t("Save to…")) },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        Text(Tr.t("Choose where to save the shared files:"))
+                        for ((id, name) in choices) {
+                            TextButton(onClick = { incomingStorage = id }) { Text(name) }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { incomingPending = null }) { Text(Tr.t("Cancel")) } },
+            )
+        }
+        val inSid = incomingStorage
+        if (pendIn != null && inSid != null) {
+            val inStore = remember { AppStore(context) }
+            val inLabel = when {
+                inSid == FsFactory.STORAGE_LOCAL -> Tr.t("Internal storage")
+                inSid == FsFactory.STORAGE_APP_FILES -> Tr.t("App files")
+                inSid.startsWith("volume:") -> FsFactory.removableVolumes(context).firstOrNull { it.id == inSid }?.label ?: inSid
+                else -> inStore.storage(inSid)?.name ?: inSid
+            }
+            FolderPickerDialog(
+                title = Tr.t("Save to…"),
+                subtitle = inLabel,
+                open = { FsFactory.openPrivate(context, inStore, inSid) ?: error(Tr.t("storage not available")) },
+                start = FsPath.Root,
+                allowRoot = true,
+                onDismiss = {
+                    incomingStorage = null
+                    incomingPending = null
+                },
+                onPicked = { dest ->
+                    val uris = pendIn.uris
+                    incomingStorage = null
+                    incomingPending = null
+                    scope.launch {
+                        saveIncoming(context, uris, inSid, dest)
+                            .onSuccess { n ->
+                                val where = if (dest.isRoot) inLabel else dest.name
+                                Toast.makeText(context, "Saved $n file${if (n == 1) "" else "s"} to $where", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { e ->
+                                Toast.makeText(context, "Could not save: ${e.message ?: e::class.simpleName}", Toast.LENGTH_LONG).show()
+                            }
+                    }
                 },
             )
         }

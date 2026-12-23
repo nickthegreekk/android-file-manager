@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.data.AppStore
+import com.nikosm.filemanager.data.ThumbDb
 import com.nikosm.filemanager.data.ImmichAccount
 import com.nikosm.filemanager.data.ImmichApi
 import com.nikosm.filemanager.data.ImmichAsset
@@ -89,40 +90,36 @@ private object ImmichThumbs {
     private val memory = LruCache<String, ImageBitmap>(160)
     private val gate = Semaphore(4)
 
-    private fun cacheDir(context: Context): File =
-        File(context.applicationContext.filesDir, "immich_thumbs").apply { mkdirs() }
+    private fun decode(bytes: ByteArray): ImageBitmap? =
+        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()?.asImageBitmap()
 
-    private fun decode(file: File): ImageBitmap? {
-        if (!file.exists()) return null
-        val bmp = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-        if (bmp == null) {
-            file.delete()
-            return null
-        }
-        return bmp.asImageBitmap()
-    }
-
+    /** Immich thumbnails are cached in the SQLite thumbnail database too (key `immich:<assetId>`). */
     suspend fun load(context: Context, assetId: String): ImageBitmap? {
         memory.get(assetId)?.let { return it }
         val app = context.applicationContext
-        val file = File(cacheDir(app), assetId + ".img")
+        val key = "immich:$assetId"
         return withContext(Dispatchers.IO) {
-            decode(file)?.let { memory.put(assetId, it); return@withContext it }
+            cached(app, key)?.let { memory.put(assetId, it); return@withContext it }
             gate.withPermit {
-                decode(file)?.let { memory.put(assetId, it); return@withPermit it }
+                cached(app, key)?.let { memory.put(assetId, it); return@withPermit it }
                 val bytes = try {
                     ImmichApi.thumbnail(AppStore(app), assetId)
                 } catch (e: Exception) {
                     null
                 } ?: return@withPermit null
-                runCatching { file.writeBytes(bytes) }
-                val bmp = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
-                    ?: return@withPermit null
-                val image = bmp.asImageBitmap()
+                runCatching { ThumbDb.put(app, key, bytes) }
+                val image = decode(bytes) ?: return@withPermit null
                 memory.put(assetId, image)
                 image
             }
         }
+    }
+
+    private fun cached(app: Context, key: String): ImageBitmap? {
+        val bytes = ThumbDb.get(app, key) ?: return null
+        val image = decode(bytes)
+        if (image == null) ThumbDb.delete(app, key)
+        return image
     }
 
     fun clearMemory() = memory.evictAll()
