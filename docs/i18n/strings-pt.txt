@@ -529,3 +529,4 @@
 0530 = Grande
 0531 = Muito grande
 0532 = Não foi possível atualizar esta pasta:
+0533 = Cópias guardadas em Download/AppBackups

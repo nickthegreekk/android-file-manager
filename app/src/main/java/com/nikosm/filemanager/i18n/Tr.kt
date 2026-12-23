@@ -534,6 +534,7 @@ object Tr {
         "Large" to "Μεγάλο",
         "Extra large" to "Πολύ μεγάλο",
         "Could not refresh this folder:" to "Δεν ήταν δυνατή η ανανέωση αυτού του φακέλου:",
+        "Saved backups to Download/AppBackups" to "Αποθηκεύτηκαν αντίγραφα στο Download/AppBackups",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1052,6 +1053,7 @@ object Tr {
         "Large" to "Grande",
         "Extra large" to "Muy grande",
         "Could not refresh this folder:" to "No se pudo actualizar esta carpeta:",
+        "Saved backups to Download/AppBackups" to "Copias guardadas en Download/AppBackups",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1570,6 +1572,7 @@ object Tr {
         "Large" to "Grande",
         "Extra large" to "Muito grande",
         "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
+        "Saved backups to Download/AppBackups" to "Cópias guardadas em Download/AppBackups",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2086,6 +2089,7 @@ object Tr {
         "Large" to "Grande",
         "Extra large" to "Muito grande",
         "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
+        "Saved backups to Download/AppBackups" to "Cópias salvas em Download/AppBackups",
     )
 
     private fun current(): String {

@@ -529,3 +529,4 @@
 0530 = Large
 0531 = Extra large
 0532 = Could not refresh this folder:
+0533 = Saved backups to Download/AppBackups

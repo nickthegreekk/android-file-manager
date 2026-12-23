@@ -74,6 +74,10 @@ import com.nikosm.filemanager.apps.hasUsageAccess
 import com.nikosm.filemanager.apps.loadInstalledApps
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,7 +98,11 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     var query by remember { mutableStateOf("") }
     var usageOk by remember { mutableStateOf(hasUsageAccess(context)) }
     var refresh by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    // Apps being backed up right now (several may run at once, at most 4 copies in parallel).
+    val busy = remember { mutableStateListOf<String>() }
+    val backupGate = remember { Semaphore(4) }
+    // Names of the backups finished in this run, for one summary snackbar when all are done.
+    val doneNames = remember { mutableStateListOf<String>() }
     var backups by remember { mutableStateOf<List<File>>(emptyList()) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -132,23 +140,39 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     }
 
     fun startBackup(app: InstalledApp, plus: Boolean) {
-        if (busy != null) return
+        if (app.packageName in busy) return
         if (!FsFactory.hasSharedAccess()) {
             scope.launch { snack.showSnackbar(Tr.t("All files access is needed to write Download/AppBackups")) }
             return
         }
-        busy = app.packageName
+        busy += app.packageName
+        // Each app is its own coroutine: backups run in parallel (the gate keeps at most four
+        // copies running at once, the rest wait their turn).
         scope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    if (plus) backupApkPlus(app, backupDir()) else backupApk(app, backupDir())
+                    backupGate.withPermit {
+                        if (plus) backupApkPlus(app, backupDir()) else backupApk(app, backupDir())
+                    }
                 }
+                doneNames += file.name
                 refresh++
-                snack.showSnackbar("Saved Download/AppBackups/${file.name}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                snack.showSnackbar("Backup failed: ${e.message}")
+                snack.showSnackbar(Tr.t("Backup failed") + " (${app.label}): ${e.message ?: e::class.simpleName}")
             } finally {
-                busy = null
+                busy.remove(app.packageName)
+                // One snackbar at the end instead of one per finished app.
+                if (busy.isEmpty() && doneNames.isNotEmpty()) {
+                    val names = doneNames.toList()
+                    doneNames.clear()
+                    if (names.size == 1) {
+                        snack.showSnackbar("Saved Download/AppBackups/${names[0]}")
+                    } else {
+                        snack.showSnackbar(Tr.t("Saved backups to Download/AppBackups") + " (${names.size})")
+                    }
+                }
             }
         }
     }
@@ -246,7 +270,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                     AppRow(
                         app = app,
                         backup = backupStatusFor(app, backupNames),
-                        busy = busy == app.packageName,
+                        busy = app.packageName in busy,
                         onBackup = { startBackup(app, plus = false) },
                         onBackupPlus = { startBackup(app, plus = true) },
                     )
