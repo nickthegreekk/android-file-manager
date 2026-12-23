@@ -221,7 +221,7 @@ fun FileManagerApp(
                 isImage(p.name) -> "image?storage=$openStorage&path=$enc"
                 isText(p.name) -> "text?storage=$openStorage&path=$enc"
                 isPdf(p.name) -> "pdf?storage=$openStorage&path=$enc"
-                isMedia(p.name) -> "play?storage=$openStorage&path=$enc"
+                isMedia(p.name) -> "play?storage=$openStorage&path=$enc&video=${if (isVideo(p.name)) 1 else 0}"
                 isArchive(p.name) -> "archive?storage=$openStorage&path=$enc"
                 isApkPackage(p.name) -> "install?storage=$openStorage&path=$enc"
                 else -> {
@@ -311,7 +311,7 @@ fun FileManagerApp(
                 MediaScreen(
                     kind = kind,
                     onOpenImage = { sid, file -> nav.navigate("image?storage=$sid&path=${encodePath(file)}&gallery=1") },
-                    onPlay = { sid, file -> nav.navigate("play?storage=$sid&path=${encodePath(file)}") },
+                    onPlay = { sid, file -> nav.navigate("play?storage=$sid&path=${encodePath(file)}&video=${if (kind == MediaKind.VIDEO) 1 else 0}") },
                     onBack = { nav.popBackStack() },
                 )
             }
@@ -390,7 +390,7 @@ fun FileManagerApp(
                 ImmichScreen(
                     onBack = { nav.popBackStack() },
                     onOpenImage = { file -> nav.navigate("image?storage=${ImmichApi.STORAGE_ID}&path=${encodePath(file)}") },
-                    onOpenVideo = { file -> nav.navigate("play?storage=${ImmichApi.STORAGE_ID}&path=${encodePath(file)}") },
+                    onOpenVideo = { file -> nav.navigate("play?storage=${ImmichApi.STORAGE_ID}&path=${encodePath(file)}&video=1") },
                 )
             }
             composable("vault") {
@@ -448,7 +448,7 @@ fun FileManagerApp(
                                 leaveBrowser()
                             }
                         },
-                        onPlay = { file -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}") },
+                        onPlay = { file, isVideoFile -> nav.navigate("play?storage=${tab.storageId}&path=${encodePath(file)}&video=${if (isVideoFile) 1 else 0}") },
                         onOpenImage = { file -> nav.navigate("image?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenText = { file -> nav.navigate("text?storage=${tab.storageId}&path=${encodePath(file)}") },
                         onOpenPdf = { file -> nav.navigate("pdf?storage=${tab.storageId}&path=${encodePath(file)}") },
@@ -500,6 +500,18 @@ fun FileManagerApp(
                     storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
                     path = decodePath(entry.arguments?.getString("path")),
                     onBack = { nav.popBackStack() },
+                    onOpenKind = { kind, sid, file ->
+                        val enc = encodePath(file)
+                        val route = when (kind) {
+                            "archive" -> "archive?storage=$sid&path=$enc"
+                            "text" -> "text?storage=$sid&path=$enc"
+                            "image" -> "image?storage=$sid&path=$enc&gallery=0"
+                            "pdf" -> "pdf?storage=$sid&path=$enc"
+                            "video" -> "play?storage=$sid&path=$enc&video=1"
+                            else -> "play?storage=$sid&path=$enc&video=0"
+                        }
+                        nav.navigate(route)
+                    },
                 )
             }
             composable(
@@ -544,16 +556,18 @@ fun FileManagerApp(
                 )
             }
             composable(
-                route = "play?storage={storage}&path={path}",
+                route = "play?storage={storage}&path={path}&video={video}",
                 arguments = listOf(
                     navArgument("storage") { type = NavType.StringType },
                     navArgument("path") { type = NavType.StringType },
+                    navArgument("video") { type = NavType.IntType; defaultValue = 0 },
                 ),
             ) { entry ->
                 PlayerScreen(
                     storageId = entry.arguments?.getString("storage") ?: LOCAL_STORAGE_ID,
                     path = decodePath(entry.arguments?.getString("path")),
                     onBack = { nav.popBackStack() },
+                    forceVideo = (entry.arguments?.getInt("video") ?: 0) == 1,
                 )
             }
             composable("apps") {

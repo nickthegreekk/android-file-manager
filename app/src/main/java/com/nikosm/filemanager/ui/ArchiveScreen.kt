@@ -3,6 +3,7 @@
 package com.nikosm.filemanager.ui
 import com.nikosm.filemanager.i18n.Tr
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Archive browser + extractor. Extraction writes through [Fs] (never java.io.File), so it works for
@@ -57,7 +59,12 @@ import kotlinx.coroutines.withContext
  * (zip-slip: absolute paths and `..` segments are skipped).
  */
 @Composable
-fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
+fun ArchiveScreen(
+    storageId: String,
+    path: FsPath,
+    onBack: () -> Unit,
+    onOpenKind: ((String, String, FsPath) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
     val fs = remember(storageId) { FsFactory.resolve(context, store, storageId) }
@@ -84,6 +91,58 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             error = "Cannot read archive: ${e.message ?: e::class.simpleName}"
         } finally {
             loading = false
+        }
+    }
+
+    // A tapped entry is pulled out to the temporary folder and opened straight away (text, image,
+    // PDF, media, or a nested archive in the archive viewer) — no need to extract the whole archive.
+    fun openEntry(entry: ArchiveEntryInfo) {
+        if (entry.isDirectory || extracting) return
+        val f = fs ?: return
+        val cb = onOpenKind ?: return
+        extracting = true
+        status = "Opening ${entry.name}…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val dir = FsFactory.tempRoot(context)
+                    val base = entry.name.replace('\\', '/').substringAfterLast('/').ifEmpty { "entry" }
+                    val safe = base.replace("\u0000", "_").ifEmpty { "entry" }
+                    val file = File(dir, safe)
+                    if (!extractEntryTo(f, path, context.cacheDir, entry.name, file)) return@withContext null
+                    val head = file.inputStream().use { Sniff.readHead(it) }
+                    val sniff = Sniff.kindOf(head)
+                    val kind = when {
+                        isArchive(safe) -> "archive"
+                        isVideo(safe) -> "video"
+                        isMedia(safe) -> "audio"
+                        isImage(safe) -> "image"
+                        isPdf(safe) -> "pdf"
+                        isText(safe) -> "text"
+                        sniff == SniffKind.ARCHIVE -> "archive"
+                        sniff == SniffKind.VIDEO -> "video"
+                        sniff == SniffKind.AUDIO -> "audio"
+                        sniff == SniffKind.IMAGE -> "image"
+                        sniff == SniffKind.PDF -> "pdf"
+                        sniff == SniffKind.TEXT -> "text"
+                        else -> "unknown"
+                    }
+                    safe to kind
+                }
+                status = null
+                when {
+                    result == null -> snack.showSnackbar(Tr.t("Could not extract that file"))
+                    result.second == "unknown" -> snack.showSnackbar(Tr.t("Saved to temporary files:") + " " + result.first)
+                    else -> cb(result.second, FsFactory.STORAGE_TEMP, FsPath.of(result.first))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = null
+                snack.showSnackbar("ERROR ${e.message ?: e::class.simpleName}")
+            } finally {
+                extracting = false
+            }
         }
     }
 
@@ -136,7 +195,10 @@ fun ArchiveScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(entries) { entry ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !entry.isDirectory && !extracting && onOpenKind != null) { openEntry(entry) }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(

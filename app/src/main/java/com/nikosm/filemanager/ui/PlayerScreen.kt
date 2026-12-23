@@ -136,12 +136,13 @@ import kotlin.math.roundToInt
  * loss. Audio keeps the native PlayerView controller and the normal Scaffold top bar.
  */
 @Composable
-fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
+fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo: Boolean = false) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val store = remember { AppStore(context) }
-    val video = isVideo(path.name)
+    // A video with no (or an unknown) extension is recognised by its bytes and flagged by the route.
+    val video = forceVideo || isVideo(path.name)
     var controller by remember { mutableStateOf<Player?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var audioNotice by remember { mutableStateOf<String?>(null) }

@@ -143,6 +143,65 @@ private fun archiveError(e: Exception): IOException {
     return if (e is IOException) e else IOException(e.message ?: e::class.java.simpleName, e)
 }
 
+/** The archive kind the first bytes of a file show, regardless of its name; null if unknown. */
+private fun sniffSpec(head: ByteArray): ArchiveSpec? {
+    fun b(i: Int) = if (i in head.indices) head[i].toInt() and 0xFF else -1
+    fun a(i: Int, t: String): Boolean {
+        if (i < 0 || i + t.length > head.size) return false
+        for (k in t.indices) if (b(i + k) != t[k].code) return false
+        return true
+    }
+    fun m(vararg v: Int): Boolean {
+        if (head.size < v.size) return false
+        for (k in v.indices) if (b(k) != v[k]) return false
+        return true
+    }
+    return when {
+        m(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C) -> ArchiveSpec(Container.SEVEN_Z, null, "")
+        a(0, "Rar!") && b(4) == 0x1A -> ArchiveSpec(Container.RAR, null, "")
+        b(0) == 0x50 && b(1) == 0x4B && (b(2) == 0x03 || b(2) == 0x05 || b(2) == 0x07) -> ArchiveSpec(Container.ZIP, null, "")
+        m(0x1F, 0x8B) -> ArchiveSpec(Container.SINGLE, Comp.GZIP, "")
+        a(0, "BZh") && b(3) in 0x31..0x39 -> ArchiveSpec(Container.SINGLE, Comp.BZIP2, "")
+        m(0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00) -> ArchiveSpec(Container.SINGLE, Comp.XZ, "")
+        m(0x28, 0xB5, 0x2F, 0xFD) -> ArchiveSpec(Container.SINGLE, Comp.ZSTD, "")
+        m(0x04, 0x22, 0x4D, 0x18) -> ArchiveSpec(Container.SINGLE, Comp.LZ4, "")
+        m(0x1F, 0x9D) -> ArchiveSpec(Container.SINGLE, Comp.Z, "")
+        a(257, "ustar") -> ArchiveSpec(Container.TAR, null, "")
+        a(0, "!<arch>\n") -> ArchiveSpec(Container.AR, null, "")
+        a(0, "070701") || a(0, "070702") || a(0, "070707") -> ArchiveSpec(Container.CPIO, null, "")
+        m(0x60, 0xEA) -> ArchiveSpec(Container.ARJ, null, "")
+        else -> null
+    }
+}
+
+/**
+ * How to open [path]: by its name when the content agrees (or says nothing), otherwise by what
+ * the bytes are — so a renamed archive (a 7z named ".z", an archive with no extension) still
+ * opens as what it really is. A compressed stream whose payload starts with a tar header is a
+ * TAR archive (tar.gz, tar.xz, tar.zst, tar.bz2 …), even when the name does not say so.
+ */
+private suspend fun specFor(fs: Fs, path: FsPath): ArchiveSpec? {
+    val named = specOf(path.name)
+    val head = try {
+        fs.openRead(path).use { Sniff.readHead(it) }
+    } catch (e: Exception) {
+        null
+    } ?: return named
+    var sniffed = sniffSpec(head) ?: return named
+    if (sniffed.container == Container.SINGLE && sniffed.comp != null) {
+        val inner = try {
+            fs.openRead(path).use { raw -> decompress(sniffed.comp!!, raw).use { Sniff.readHead(it) } }
+        } catch (e: Exception) {
+            null
+        }
+        if (inner != null && sniffSpec(inner)?.container == Container.TAR) {
+            sniffed = ArchiveSpec(Container.TAR, sniffed.comp, "")
+        }
+    }
+    if (named != null && named.container == sniffed.container && named.comp == sniffed.comp) return named
+    return ArchiveSpec(sniffed.container, sniffed.comp, path.name.substringBeforeLast('.'))
+}
+
 /** 7z and rar need random access (and junrar needs a File), so the archive is copied to the cache. */
 private suspend fun copyToTemp(fs: Fs, path: FsPath, cacheDir: File): File {
     val tmp = File.createTempFile("afm_archive_", ".tmp", cacheDir)
@@ -157,7 +216,7 @@ private suspend fun copyToTemp(fs: Fs, path: FsPath, cacheDir: File): File {
 
 /** Lists the entries of an archive. Call on an IO dispatcher. */
 internal suspend fun listArchive(fs: Fs, path: FsPath, cacheDir: File): List<ArchiveEntryInfo> {
-    val spec = specOf(path.name) ?: throw IOException("Not a supported archive")
+    val spec = specFor(fs, path) ?: throw IOException("Not a supported archive")
     val out = ArrayList<ArchiveEntryInfo>()
     when (spec.container) {
         Container.SINGLE -> out += ArchiveEntryInfo(outputName(spec, path.name), -1, false)
@@ -234,7 +293,7 @@ private suspend fun copyStream(input: InputStream, out: OutputStream): Long {
  * that would escape the target (absolute, `..`) are skipped; tar symlinks/hard links are skipped.
  */
 internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProgress: (String) -> Unit): String {
-    val spec = specOf(path.name) ?: throw IOException("Not a supported archive")
+    val spec = specFor(fs, path) ?: throw IOException("Not a supported archive")
     val parent = path.parent ?: FsPath.Root
 
     if (spec.container == Container.SINGLE) {
@@ -339,6 +398,83 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProg
     }
     val skippedNote = if (skipped > 0) ", skipped $skipped unsafe entries" else ""
     return "Extracted $count file(s), ${formatBytes(bytes)} into ${targetRoot.name}/$skippedNote"
+}
+
+/**
+ * Extracts just the one entry [entryName] of the archive at [path] into the plain file [dest]
+ * (e.g. a small text or photo tapped in the archive list, or a nested archive to open next).
+ * Returns false when the archive has no such entry. Call on an IO dispatcher.
+ */
+internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryName: String, dest: File): Boolean {
+    val spec = specFor(fs, path) ?: throw IOException("Not a supported archive")
+    val want = entryName.replace('\\', '/').removePrefix("./")
+    dest.parentFile?.let { if (!it.exists()) it.mkdirs() }
+    try {
+        val found: Boolean = when (spec.container) {
+            Container.SINGLE -> {
+                if (want != outputName(spec, path.name)) return false
+                fs.openRead(path).use { raw ->
+                    decompress(spec.comp!!, raw).use { inp -> dest.outputStream().use { copyStream(inp, it) } }
+                }
+                true
+            }
+            Container.SEVEN_Z -> {
+                val tmp = copyToTemp(fs, path, cacheDir)
+                try {
+                    SevenZFile.builder().setFile(tmp).get().use { z ->
+                        while (true) {
+                            val e = z.nextEntry ?: break
+                            if (e.isDirectory || e.name.replace('\\', '/') != want) continue
+                            z.getInputStream(e).use { inp -> dest.outputStream().use { copyStream(inp, it) } }
+                            return true
+                        }
+                    }
+                    false
+                } finally {
+                    tmp.delete()
+                }
+            }
+            Container.RAR -> {
+                val tmp = copyToTemp(fs, path, cacheDir)
+                try {
+                    RarArchive(tmp).use { a ->
+                        for (h in a.fileHeaders) {
+                            if (h.isDirectory || h.fileName.replace('\\', '/') != want) continue
+                            if (h.isEncrypted) throw IOException(passwordMessage())
+                            if (h.fileAttr and 0xF000 == 0xA000) return false
+                            a.getInputStream(h).use { inp -> dest.outputStream().use { copyStream(inp, it) } }
+                            return true
+                        }
+                    }
+                    false
+                } finally {
+                    tmp.delete()
+                }
+            }
+            else -> fs.openRead(path).use { raw ->
+                openStreamArchive(spec.container, spec.comp, raw).use { arc ->
+                    while (true) {
+                        val e = arc.nextEntry ?: break
+                        if (e.isDirectory || e.name.replace('\\', '/') != want) continue
+                        if (e is ZipArchiveEntry && e.generalPurposeBit?.usesEncryption() == true) throw IOException(passwordMessage())
+                        if (e is TarArchiveEntry && (e.isSymbolicLink || e.isLink)) return false
+                        dest.outputStream().use { out -> copyStream(arc, out) }
+                        return true
+                    }
+                    false
+                }
+            }
+        }
+        if (!found) dest.delete()
+        return found
+    } catch (e: CancellationException) {
+        dest.delete()
+        throw e
+    } catch (e: Exception) {
+        dest.delete()
+        if (e is IOException && e.message == passwordMessage()) throw e
+        throw archiveError(e)
+    }
 }
 
 /** A name in [parent] that is not taken yet: extraction never overwrites an existing entry. */

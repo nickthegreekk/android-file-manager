@@ -151,7 +151,7 @@ fun BrowserScreen(
     path: FsPath,
     onNavigate: (FsPath) -> Unit,
     onExit: () -> Unit,
-    onPlay: (FsPath) -> Unit,
+    onPlay: (FsPath, Boolean) -> Unit,
     onOpenImage: (FsPath) -> Unit,
     onOpenText: (FsPath) -> Unit,
     onOpenPdf: (FsPath) -> Unit,
@@ -363,6 +363,21 @@ fun BrowserScreen(
         }
     }
 
+    /** Opens [path] by its name or, when the name says nothing, by the kind sniffed from its bytes. */
+    fun dispatchOpen(name: String, path: FsPath, kind: SniffKind?): Boolean {
+        when {
+            isApkPackage(name) -> onInstall(path)
+            isVideo(name) || kind == SniffKind.VIDEO -> onPlay(path, true)
+            isImage(name) || kind == SniffKind.IMAGE -> onOpenImage(path)
+            isMedia(name) || kind == SniffKind.AUDIO -> onPlay(path, false)
+            isPdf(name) || kind == SniffKind.PDF -> onOpenPdf(path)
+            isArchive(name) || kind == SniffKind.ARCHIVE -> onOpenArchive(path)
+            isText(name) || kind == SniffKind.TEXT -> onOpenText(path)
+            else -> return false
+        }
+        return true
+    }
+
     fun openEntry(entry: FsStat) {
         if (selected.isNotEmpty()) {
             toggle(entry)
@@ -376,14 +391,13 @@ fun BrowserScreen(
             onAddToVault(listOf(entry.path))
         } else {
             val name = entry.path.name
-            when {
-                isMedia(name) -> onPlay(entry.path)
-                isImage(name) -> onOpenImage(entry.path)
-                isText(name) -> onOpenText(entry.path)
-                isPdf(name) -> onOpenPdf(entry.path)
-                isArchive(name) -> onOpenArchive(entry.path)
-                isApkPackage(name) -> onInstall(entry.path)
-                else -> openWithEntry(entry)
+            if (dispatchOpen(name, entry.path, null)) return
+            // No known extension: look at the first bytes and open it as what it really is
+            // (an MP4 with no ".mp4", a renamed 7z, a text file with a random extension, …).
+            scope.launch {
+                val f = fs
+                val kind = if (f != null) withContext(Dispatchers.IO) { Sniff.kind(f, entry.path) } else null
+                if (!dispatchOpen(name, entry.path, kind)) openWithEntry(entry)
             }
         }
     }

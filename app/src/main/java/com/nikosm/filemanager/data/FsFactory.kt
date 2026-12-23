@@ -53,6 +53,10 @@ object FsFactory {
     const val STORAGE_VAULT = "vault"
     const val STORAGE_APP_FILES = "appfiles"
     const val STORAGE_SYSTEM = "system"
+    const val STORAGE_TEMP = "temp"
+
+    /** Scratch folder for files opened straight out of an archive (cacheDir/archive_tmp). */
+    fun tempRoot(context: Context): File = File(context.applicationContext.cacheDir, "archive_tmp").apply { mkdirs() }
 
     /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
     fun hasSharedAccess(): Boolean = Environment.isExternalStorageManager()
@@ -92,6 +96,7 @@ object FsFactory {
      */
     fun openPrivate(context: Context, store: AppStore, storageId: String): Fs? {
         if (storageId == STORAGE_SYSTEM) return systemFs()
+        if (storageId == STORAGE_TEMP) return LocalFs(tempRoot(context).toPath())
         localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
@@ -113,6 +118,7 @@ object FsFactory {
     /** Resolves a route's storage id to an [Fs]: app files, shared storage, a volume, or a server. */
     fun resolve(context: Context, store: AppStore, storageId: String): Fs? {
         if (storageId == STORAGE_SYSTEM) return systemFs()
+        if (storageId == STORAGE_TEMP) return LocalFs(tempRoot(context).toPath())
         localRootFor(context, storageId)?.let { return localFs(storageId, it) }
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null

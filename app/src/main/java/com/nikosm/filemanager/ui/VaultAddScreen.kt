@@ -85,7 +85,7 @@ fun VaultAddScreen(onDone: () -> Unit, onAdded: (List<ClipEntry>) -> Unit = {}) 
                 picked = null
                 path = FsPath.Root
             },
-            onPlay = {},
+            onPlay = { _, _ -> },
             onOpenImage = {},
             onOpenText = {},
             onOpenPdf = {},

@@ -44,7 +44,7 @@ class ArchiveTest {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             for ((name, text) in entries) {
-                z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry()
+                z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray(Charsets.ISO_8859_1)); z.closeEntry()
             }
         }
         return out.toByteArray()
@@ -54,7 +54,7 @@ class ArchiveTest {
         val out = ByteArrayOutputStream()
         TarArchiveOutputStream(out).use { tar ->
             for ((name, text) in entries) {
-                val b = text.toByteArray()
+                val b = text.toByteArray(Charsets.ISO_8859_1)
                 val e = TarArchiveEntry(name)
                 e.size = b.size.toLong()
                 tar.putArchiveEntry(e); tar.write(b); tar.closeArchiveEntry()
@@ -164,5 +164,76 @@ class ArchiveTest {
         assertEquals("first", f.text("pack/one.txt"))
         assertEquals("second", f.text("pack/folder/two.txt"))
         assertTrue(summary, summary.contains("Extracted 2 file(s)"))
+    }
+
+    @Test
+    fun renamedArchivesAreRecognisedByContent() = runBlocking {
+        val dir = tmp.newFolder()
+        val f = fs(dir)
+        // A 7z whose name says ".z" (a single-file compressor) and one with no extension at all.
+        val src = tmp.newFile("r1.txt").apply { writeText("first") }
+        val src2 = tmp.newFile("r2.txt").apply { writeText("second") }
+        val sevenZ = File(dir, "pack.7z")
+        SevenZOutputFile(sevenZ).use { zz ->
+            for ((srcFile, entry) in listOf(src to "one.txt", src2 to "folder/two.txt")) {
+                val e = zz.createArchiveEntry(srcFile, entry)
+                zz.putArchiveEntry(e); zz.write(srcFile.readBytes()); zz.closeArchiveEntry()
+            }
+        }
+        val bytes = sevenZ.readBytes()
+        sevenZ.delete()
+        f.put("renamed.z", bytes)
+        f.put("noext", bytes)
+        assertEquals(listOf("one.txt", "folder/two.txt"), listArchive(f, FsPath.of("renamed.z"), dir).map { it.name })
+        assertEquals(listOf("one.txt", "folder/two.txt"), listArchive(f, FsPath.of("noext"), dir).map { it.name })
+        val summary = extractArchive(f, FsPath.of("renamed.z"), dir) { }
+        assertTrue(summary, summary.contains("into renamed/"))
+        assertEquals("first", f.text("renamed/one.txt"))
+        assertEquals("second", f.text("renamed/folder/two.txt"))
+        // The archive itself already holds the name "noext", so extraction picks "noext (2)".
+        extractArchive(f, FsPath.of("noext"), dir) { }
+        assertEquals("first", f.text("noext (2)/one.txt"))
+    }
+
+    @Test
+    fun gzipNamedPlainStillOpensAsTarWhenItHoldsOne() = runBlocking {
+        val dir = tmp.newFolder()
+        val f = fs(dir)
+        val tar = tarOf("x.txt" to "one", "sub/y.txt" to "two")
+        f.put("plain.gz", compress(tar) { GzipCompressorOutputStream(it) })
+        assertEquals(listOf("x.txt", "sub/y.txt"), listArchive(f, FsPath.of("plain.gz"), dir).map { it.name })
+        val summary = extractArchive(f, FsPath.of("plain.gz"), dir) { }
+        assertTrue(summary, summary.contains("into plain/"))
+        assertEquals("one", f.text("plain/x.txt"))
+        assertEquals("two", f.text("plain/sub/y.txt"))
+        // A single compressed file with a wrong extension still decompresses by its content.
+        val data = "payload".toByteArray()
+        f.put("blob.bin", compress(data) { GzipCompressorOutputStream(it) })
+        assertEquals(listOf("blob"), listArchive(f, FsPath.of("blob.bin"), dir).map { it.name })
+        extractArchive(f, FsPath.of("blob.bin"), dir) { }
+        assertEquals("payload", f.text("blob"))
+    }
+
+    @Test
+    fun extractOneEntryToFile() = runBlocking {
+        val dir = tmp.newFolder()
+        val f = fs(dir)
+        f.put("t.zip", zipWith("a.txt" to "hello", "dir/b.txt" to "deep", "img.png" to "notreallypng"))
+        val out = File(dir, "out.txt")
+        assertTrue(extractEntryTo(f, FsPath.of("t.zip"), dir, "dir/b.txt", out))
+        assertEquals("deep", out.readText())
+        assertFalse(extractEntryTo(f, FsPath.of("t.zip"), dir, "missing.txt", File(dir, "none.txt")))
+        assertFalse(File(dir, "none.txt").exists())
+        assertTrue(extractEntryTo(f, FsPath.of("t.zip"), dir, "a.txt", File(dir, "a.txt")))
+        assertEquals("hello", File(dir, "a.txt").readText())
+        // A nested archive pulled out of the outer one opens on its own.
+        val inner = zipWith("inside.txt" to "in")
+        val dir2 = tmp.newFolder()
+        val f2 = fs(dir2)
+        f2.put("outer.zip", zipWith("inner.zip" to String(inner, Charsets.ISO_8859_1)))
+        val nested = File(dir2, "inner.zip")
+        assertTrue(extractEntryTo(f2, FsPath.of("outer.zip"), dir2, "inner.zip", nested))
+        assertEquals(listOf("inside.txt"), listArchive(LocalFs(dir2.toPath()), FsPath.of("inner.zip"), dir2).map { it.name })
+        assertTrue(nested.length() > 0)
     }
 }
