@@ -93,6 +93,18 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             if (e == Lifecycle.Event.ON_RESUME) {
                 allowed = canInstallPackages(context)
                 granted = FsFactory.hasSharedAccess()
+                // Coming back from the app's system page (where the user may have uninstalled it):
+                // refresh the installed line and the signature comparison.
+                val pkg = info?.packageName
+                if (!pkg.isNullOrEmpty()) {
+                    scope.launch {
+                        installed = withContext(Dispatchers.IO) { installedPackageInfo(context, pkg) }
+                        val digest = info?.signerDigest
+                        signature = withContext(Dispatchers.IO) {
+                            if (digest != null) signatureMatch(context, pkg, digest) else SignatureMatch.UNKNOWN
+                        }
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
