@@ -517,6 +517,7 @@ object Tr {
         "This does not look like a text file" to "Αυτό δεν μοιάζει με αρχείο κειμένου",
         "It may be an encrypted or binary file. You can still try to view it as text." to "Μπορεί να είναι κρυπτογραφημένο ή δυαδικό αρχείο. Μπορείτε να δοκιμάσετε να το δείτε ως κείμενο.",
         "Show as text" to "Εμφάνιση ως κείμενο",
+        "Read-only view (file is too large to edit)" to "Προβολή μόνο για ανάγνωση (το αρχείο είναι πολύ μεγάλο για επεξεργασία)",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1018,6 +1019,7 @@ object Tr {
         "This does not look like a text file" to "Esto no parece un archivo de texto",
         "It may be an encrypted or binary file. You can still try to view it as text." to "Puede ser un archivo cifrado o binario. Aun así puedes intentar verlo como texto.",
         "Show as text" to "Mostrar como texto",
+        "Read-only view (file is too large to edit)" to "Vista de solo lectura (el archivo es demasiado grande para editar)",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1519,6 +1521,7 @@ object Tr {
         "This does not look like a text file" to "Isto não parece um ficheiro de texto",
         "It may be an encrypted or binary file. You can still try to view it as text." to "Pode ser um ficheiro encriptado ou binário. Ainda pode tentar vê-lo como texto.",
         "Show as text" to "Mostrar como texto",
+        "Read-only view (file is too large to edit)" to "Vista apenas de leitura (o ficheiro é demasiado grande para editar)",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2018,6 +2021,7 @@ object Tr {
         "This does not look like a text file" to "Isto não parece um arquivo de texto",
         "It may be an encrypted or binary file. You can still try to view it as text." to "Pode ser um arquivo criptografado ou binário. Você ainda pode tentar visualizá-lo como texto.",
         "Show as text" to "Mostrar como texto",
+        "Read-only view (file is too large to edit)" to "Visualização somente leitura (o arquivo é grande demais para editar)",
     )
 
     private fun current(): String {

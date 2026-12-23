@@ -512,3 +512,4 @@
 0513 = Esto no parece un archivo de texto
 0514 = Puede ser un archivo cifrado o binario. Aun así puedes intentar verlo como texto.
 0515 = Mostrar como texto
+0516 = Vista de solo lectura (el archivo es demasiado grande para editar)

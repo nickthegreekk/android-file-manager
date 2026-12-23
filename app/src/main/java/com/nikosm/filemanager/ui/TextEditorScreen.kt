@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
@@ -61,6 +64,16 @@ import kotlinx.coroutines.withContext
 private const val MAX_EDIT_BYTES = 2L * 1024 * 1024
 
 /**
+ * Above this many characters a single text field cannot lay out the text without freezing the app
+ * (a ~1.3 MB encrypted-JSON backup ANR'd the editor); such files open in a read-only, lazy text
+ * viewer instead (see PagedTextView).
+ */
+private const val MAX_EDIT_CHARS = 100_000
+
+/** Characters per lazy text block in the read-only viewer. */
+private const val CHUNK_CHARS = 2000
+
+/**
  * Plain-text editor over any [Fs]. Save writes the new text to `name.part` and renames it over the
  * original — the same atomic commit the sync engine uses, so a killed process never leaves a
  * half-written file. Files over 2 MB are refused rather than freezing the UI.
@@ -80,6 +93,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var binaryNotice by remember { mutableStateOf(false) }
+    var paged by remember { mutableStateOf(false) }
     var forceText by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var size by remember { mutableLongStateOf(0L) }
@@ -111,6 +125,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     encoding = decoded.encoding
                     original = text
                     size = loaded.size.toLong()
+                    paged = decoded.text.length > MAX_EDIT_CHARS
                 }
             }
         } catch (e: CancellationException) {
@@ -173,7 +188,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    TextButton(onClick = { save() }, enabled = dirty && !saving) {
+                    TextButton(onClick = { save() }, enabled = !paged && dirty && !saving) {
                         Text(if (saving) Tr.t("Saving…") else Tr.t("Save"))
                     }
                     MoreMenu { close ->
@@ -220,6 +235,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         }
                     },
                 )
+                paged -> PagedTextView(text)
                 else -> BasicTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -252,5 +268,53 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(Tr.t("Keep editing")) } },
         )
+    }
+}
+
+/**
+ * Splits [text] into chunks for the read-only viewer: at most [CHUNK_CHARS] characters each,
+ * preferring a line break in the second half so lines are rarely split.
+ */
+internal fun chunkText(text: String): List<String> {
+    val out = ArrayList<String>()
+    val n = text.length
+    var start = 0
+    while (start < n) {
+        var end = minOf(n, start + CHUNK_CHARS)
+        if (end < n) {
+            val nl = text.lastIndexOf('\n', end - 1)
+            if (nl >= start + CHUNK_CHARS / 2) end = nl + 1
+        }
+        out += text.substring(start, end)
+        start = end
+    }
+    return out
+}
+
+/**
+ * Read-only viewer for text too large to edit here: lazy Text blocks over [chunkText], so only the
+ * visible part is laid out and the screen stays responsive. Editing (and Save) is disabled.
+ */
+@Composable
+private fun PagedTextView(text: String) {
+    val chunks = remember(text) { chunkText(text) }
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            Tr.t("Read-only view (file is too large to edit)"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(chunks) { chunk ->
+                Text(
+                    chunk,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+        }
     }
 }

@@ -2586,3 +2586,19 @@ app)".
   binary file. You can still try to view it as text." with buttons "Show as text" (forceText →
   view raw anyway) and Open with…. Strings 0513–0515 ×5. Test binaryContentIsDetected (129 tests).
 - Redmi check: random bin.json → notice shown; Show as text → editor with the bytes, app alive.
+
+## Unreleased (after 1.0.29) — editor: large text opens in a read-only paged viewer (ANR on 1.34 MB JSON)
+
+User: "whenever i try to read an encrypted json file the app crashes" then placed the file:
+voice_assistant_backup_1798012389463.json, 1,340,682 B, valid UTF-8 JSON (encrypted/salt/iv/
+iterations/ciphertext, 100% printable → the binary guard does not apply).
+- Reproduced on the Redmi: opening it in the single BasicTextField caused an ANR ("Input
+  dispatching timed out ... waited 5006ms"), which on the daily driver looks like a crash.
+- Fix: TextEditorScreen has MAX_EDIT_CHARS = 100_000: longer text is shown by PagedTextView —
+  a read-only LazyColumn of 2000-char chunks (chunkText prefers a line break in the second half,
+  hard-splits very long lines), with the note "Read-only view (file is too large to edit)" and
+  Save disabled; Print still uses the full text. MAX_EDIT_BYTES 2 MB error stays for larger files.
+  String 0516 ×5. Tests chunkTextSplitsOnLineBreaksAndKeepsTheText / chunkTextHardSplitsALongLine
+  → 131 tests green.
+- Redmi check: va_backup.json → read-only banner, chunks render (ciphertext in dump), scrolling
+  works, no ANR. Test file removed from the phone.
