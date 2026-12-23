@@ -42,35 +42,32 @@ object BackupManager {
         val pins: Int,
     )
 
-    fun export(context: Context, uri: Uri, password: String) {
-        val plain = buildJson(context).toString().encodeToByteArray()
+    /**
+     * The encrypted backup file for [plain]: "FMBKUP01" | version (1) | PBKDF2 iterations (4) |
+     * salt (16) | nonce (12) | AES-256-GCM ciphertext. The AAD is [AAD_PREFIX] + the header before
+     * the nonce (magic, version, iterations, salt); the nonce itself is authenticated by GCM.
+     */
+    internal fun encryptBytes(plain: ByteArray, password: String, iterations: Int = Kdf.DEFAULT_ITERATIONS): ByteArray {
         val salt = Kdf.newSalt()
         val nonce = ByteArray(AesGcm.NONCE_BYTES).also { rnd.nextBytes(it) }
-        val iters = Kdf.DEFAULT_ITERATIONS
         val header = ByteArrayOutputStream().apply {
             write(MAGIC)
             write(VERSION)
-            write(byteArrayOf((iters ushr 24).toByte(), (iters ushr 16).toByte(), (iters ushr 8).toByte(), iters.toByte()))
+            write(byteArrayOf((iterations ushr 24).toByte(), (iterations ushr 16).toByte(), (iterations ushr 8).toByte(), iterations.toByte()))
             write(salt)
         }.toByteArray()
-        val aad = AAD_PREFIX + header
-        val key = Kdf.deriveKey(password, salt, iters)
-        val ct = AesGcm.seal(key, nonce, plain, aad)
-        val out = ByteArrayOutputStream()
-        out.write(header)
-        out.write(nonce)
-        out.write(ct)
-        context.contentResolver.openOutputStream(uri)?.use { it.write(out.toByteArray()) }
-            ?: throw IllegalStateException("cannot open output")
+        val key = Kdf.deriveKey(password, salt, iterations)
+        val ct = AesGcm.seal(key, nonce, plain, AAD_PREFIX + header)
+        return header + nonce + ct
     }
 
-    fun restore(context: Context, uri: Uri, password: String): Summary {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw BadBackup()
-        return restoreBytes(context, bytes, password)
-    }
-
-    fun restoreBytes(context: Context, bytes: ByteArray, password: String): Summary {
+    /**
+     * Decrypts backup bytes to the JSON plaintext, or throws [BadBackup]. The AAD must be
+     * [AAD_PREFIX] + the header BEFORE the nonce (the 29 bytes export signed) — including the
+     * nonce there made every restore fail with a tag mismatch ("wrong password or not a backup
+     * file") even with the right password.
+     */
+    internal fun decryptBytes(bytes: ByteArray, password: String): ByteArray {
         val min = MAGIC.size + 1 + 4 + Kdf.SALT_BYTES + AesGcm.NONCE_BYTES + AesGcm.TAG_BYTES
         if (bytes.size < min) throw BadBackup()
         for (i in MAGIC.indices) if (bytes[i] != MAGIC[i]) throw BadBackup()
@@ -82,18 +79,35 @@ object BackupManager {
             ((bytes[p + 2].toInt() and 0xff) shl 8) or (bytes[p + 3].toInt() and 0xff)
         p += 4
         if (iters < 100_000) throw BadBackup()
-        val salt = bytes.copyOfRange(p, p + Kdf.SALT_BYTES)
-        p += Kdf.SALT_BYTES
-        val nonce = bytes.copyOfRange(p, p + AesGcm.NONCE_BYTES)
-        p += AesGcm.NONCE_BYTES
-        val header = bytes.copyOfRange(0, p)
-        val ct = bytes.copyOfRange(p, bytes.size)
+        val headerEnd = p + Kdf.SALT_BYTES
+        if (bytes.size < headerEnd + AesGcm.NONCE_BYTES + AesGcm.TAG_BYTES) throw BadBackup()
+        val salt = bytes.copyOfRange(p, headerEnd)
+        val header = bytes.copyOfRange(0, headerEnd)
+        val nonce = bytes.copyOfRange(headerEnd, headerEnd + AesGcm.NONCE_BYTES)
+        val ct = bytes.copyOfRange(headerEnd + AesGcm.NONCE_BYTES, bytes.size)
         val key = Kdf.deriveKey(password, salt, iters)
-        val plain = try {
+        return try {
             AesGcm.open(key, nonce, ct, AAD_PREFIX + header)
         } catch (e: Exception) {
             throw BadBackup()
         }
+    }
+
+    fun export(context: Context, uri: Uri, password: String) {
+        val plain = buildJson(context).toString().encodeToByteArray()
+        val bytes = encryptBytes(plain, password)
+        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            ?: throw IllegalStateException("cannot open output")
+    }
+
+    fun restore(context: Context, uri: Uri, password: String): Summary {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw BadBackup()
+        return restoreBytes(context, bytes, password)
+    }
+
+    fun restoreBytes(context: Context, bytes: ByteArray, password: String): Summary {
+        val plain = decryptBytes(bytes, password)
         val root = try {
             JSONObject(String(plain, Charsets.UTF_8))
         } catch (e: Exception) {

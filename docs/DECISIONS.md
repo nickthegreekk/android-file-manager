@@ -2614,3 +2614,21 @@ Ships the four unreleased commits after 1.0.29:
   chunks) — fixes the ANR/crash opening a 1.34 MB encrypted JSON backup.
 README status 1.0.30 (code 32) + Apps installer line + Text editor bullet (`Strings 0509–0516 ×5
 languages). 131 tests green.
+
+## Unreleased (after 1.0.30) — backup restore always failed: AAD included the nonce
+
+User: "restoring a backup file on my other device fails with 'wrong password or not a backup
+file', pixel 6a is attached."
+- File: /sdcard/Download/Telegram/filemanager-backup-20261223-1024.fmbk (2492 B) — header valid:
+  FMBKUP01, v1, 600000 iterations, salt, nonce, 2451 B ciphertext. So the file is fine.
+- Bug in BackupManager.restoreBytes: after reading the nonce it computed
+  `header = bytes[0..p)` (41 bytes: magic+ver+iters+salt+NONCE) and authenticated
+  AAD_PREFIX + that, while export signed AAD_PREFIX + header BEFORE the nonce (29 bytes). Tag
+  mismatch on every restore, on every device, with the right password → BadBackup → "Wrong
+  password or not a backup file". Restore had no unit test, hence unnoticed.
+- Fix: pure BackupManager.encryptBytes(plain, password, iterations) / decryptBytes(bytes,
+  password); decrypt uses headerEnd = after salt: AAD = AAD_PREFIX + bytes[0..headerEnd), nonce
+  read from headerEnd, ct after nonce. export/restoreBytes call them. BackupCodecTest (3 tests:
+  round-trip, wrong password, tampered header/salt/nonce/ciphertext/short/empty) → 134 tests green.
+  Fixed release (same versionCode 32 / 1.0.30 label) installed over 1.0.30 on the Pixel 6a
+  (2026-12-23 10:29). User asked to retry restore with their password.
