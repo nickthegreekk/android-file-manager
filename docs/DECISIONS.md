@@ -2758,3 +2758,11 @@ User batch ("go slow, test then continue"), each committed and checked on the Re
 Tests: 144 (app 50, fs 21, sync 39, sftp 17, smb 6, vault 11) green. README sections updated.
 Version still 1.0.31 (code 33) / unreleased; next release 1.0.32.
 
+## 1.0.32 (code 34) — release: batch 2
+
+Ships the batch-2 commits after 1.0.31: ee300a3 pull-to-refresh, 1b59822 office docs via office apps,
+5f207a6 parallel app backup, 54af423 + 7f72f35 scroll restore across file visits and media lists,
+c693cd3 cache cleanup + Clear cache, 74bed75 nested Extract here target, a735b7a editor Replace/Undo/Redo,
+eceec54 + c75f253 installer signature check, 4bfc4ef vault auto-lock time, 0e2f68d video Picture-in-Picture,
+6ca40d1 docs. Version 1.0.32 (code 34), 144 tests green.
+
