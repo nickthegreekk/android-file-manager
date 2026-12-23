@@ -99,6 +99,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -133,6 +134,7 @@ import com.nikosm.filemanager.fs.FsStat
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -216,8 +218,32 @@ fun BrowserScreen(
     val listStates = remember(storageId) { HashMap<String, LazyListState>() }
     val gridStates = remember(storageId) { HashMap<String, LazyGridState>() }
     val listKey = path.toString()
-    val listState = listStates.getOrPut(listKey) { LazyListState() }
-    val gridState = gridStates.getOrPut(listKey) { LazyGridState() }
+    val scrollKey = BrowserScroll.key(storageId, path)
+    // A state created after the browser was closed for a file viewer/editor starts at the
+    // position BrowserScroll kept for this folder, so coming back is where the user left it.
+    val listState = listStates.getOrPut(listKey) {
+        val p = BrowserScroll.list(scrollKey)
+        LazyListState(p?.index ?: 0, p?.offset ?: 0)
+    }
+    val gridState = gridStates.getOrPut(listKey) {
+        val p = BrowserScroll.grid(scrollKey)
+        LazyGridState(p?.index ?: 0, p?.offset ?: 0)
+    }
+    LaunchedEffect(listState, scrollKey) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (i, o) -> BrowserScroll.saveList(scrollKey, i, o) }
+    }
+    LaunchedEffect(gridState, scrollKey) {
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+            .collect { (i, o) -> BrowserScroll.saveGrid(scrollKey, i, o) }
+    }
+    // Also on the way out: the last position is kept even if the collector had not run yet.
+    DisposableEffect(listState, scrollKey) {
+        onDispose { BrowserScroll.saveList(scrollKey, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+    }
+    DisposableEffect(gridState, scrollKey) {
+        onDispose { BrowserScroll.saveGrid(scrollKey, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) }
+    }
     // Which folder the current [entries] belong to: a list is never drawn with the previous
     // folder's entries under the new path — that would clamp its remembered scroll to the top.
     var loadedPath by remember(storageId) { mutableStateOf<String?>(null) }
