@@ -216,6 +216,9 @@ fun BrowserScreen(
     val listKey = path.toString()
     val listState = listStates.getOrPut(listKey) { LazyListState() }
     val gridState = gridStates.getOrPut(listKey) { LazyGridState() }
+    // Which folder the current [entries] belong to: a list is never drawn with the previous
+    // folder's entries under the new path — that would clamp its remembered scroll to the top.
+    var loadedPath by remember(storageId) { mutableStateOf<String?>(null) }
     val showHidden by Prefs.showHidden.collectAsState()
     val useTrash by Prefs.useTrash.collectAsState()
     val snack = remember { SnackbarHostState() }
@@ -304,6 +307,7 @@ fun BrowserScreen(
         error = null
         try {
             entries = fs.list(path)
+            loadedPath = listKey
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -808,7 +812,7 @@ fun BrowserScreen(
             Box(Modifier.fillMaxSize()) {
                 when {
                     needsPermission -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
-                    loading -> LoadingState()
+                    loading || loadedPath != listKey -> LoadingState()
                     error != null -> {
                         val err = error.orEmpty()
                         if (err.contains("HOST_KEY_CHANGED")) {
