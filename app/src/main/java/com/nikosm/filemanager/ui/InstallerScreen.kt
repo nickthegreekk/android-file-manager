@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nikosm.filemanager.apps.SignatureMatch
+import com.nikosm.filemanager.apps.isSignatureMismatchMessage
+import com.nikosm.filemanager.apps.signatureMatch
+import com.nikosm.filemanager.apps.uninstallApp
 import com.nikosm.filemanager.apps.ApkFileInfo
 import com.nikosm.filemanager.apps.InstallBus
 import com.nikosm.filemanager.apps.InstallEvent
@@ -75,6 +80,7 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var preparing by remember { mutableStateOf(true) }
     var installing by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf<InstalledPackageInfo?>(null) }
+    var signature by remember { mutableStateOf(SignatureMatch.UNKNOWN) }
     var allowed by remember { mutableStateOf(canInstallPackages(context)) }
     // Start from null: the bus may still hold the previous install's result, which must not flash
     // on the first frame of a new install screen.
@@ -102,6 +108,7 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             val prepared = withContext(Dispatchers.IO) { prepareInstall(context, path.name) { fs.openRead(path) } }
             info = prepared
             installed = withContext(Dispatchers.IO) { installedPackageInfo(context, prepared.packageName) }
+            signature = withContext(Dispatchers.IO) { signatureMatch(context, prepared.packageName, prepared.signerDigest) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -116,7 +123,11 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             installing = false
             // A successful install changes the installed version/update date: refresh the line.
             val pkg = info?.packageName
-            if (pkg != null) installed = withContext(Dispatchers.IO) { installedPackageInfo(context, pkg) }
+            if (pkg != null) {
+                installed = withContext(Dispatchers.IO) { installedPackageInfo(context, pkg) }
+                val digest = info?.signerDigest
+                signature = withContext(Dispatchers.IO) { if (digest != null) signatureMatch(context, pkg, digest) else SignatureMatch.UNKNOWN }
+            }
         }
     }
 
@@ -194,6 +205,18 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        if (signature == SignatureMatch.DIFFERENT && inst != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                Tr.t("Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)."),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = { uninstallApp(context, current.packageName) }) {
+                                Text(Tr.t("Uninstall the installed app"))
+                            }
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                     when (ev) {
@@ -208,9 +231,19 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             Button(onClick = onBack) { Text(Tr.t("Done")) }
                         } else {
                             Text(
-                                Tr.t("Installation failed") + (if (ev.message.isNotEmpty()) ": ${ev.message}" else ""),
+                                if (isSignatureMismatchMessage(ev.message)) {
+                                    Tr.t("Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost).")
+                                } else {
+                                    Tr.t("Installation failed") + (if (ev.message.isNotEmpty()) ": ${ev.message}" else "")
+                                },
                                 color = MaterialTheme.colorScheme.error,
                             )
+                            if (isSignatureMismatchMessage(ev.message) && current.packageName.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(onClick = { uninstallApp(context, current.packageName) }) {
+                                    Text(Tr.t("Uninstall the installed app"))
+                                }
+                            }
                         }
                         null -> {}
                     }

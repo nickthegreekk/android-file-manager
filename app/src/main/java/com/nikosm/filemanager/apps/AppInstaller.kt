@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.IntentCompat
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 const val INSTALL_RESULT_ACTION = "com.nikosm.filemanager.INSTALL_RESULT"
@@ -71,6 +74,8 @@ class ApkFileInfo(
     val apkCount: Int,
     val totalBytes: Long,
     val apks: List<File>,
+    /** SHA-256 of the APK's signing certificate (null when it cannot be read). */
+    val signerDigest: String? = null,
 )
 
 /** The copy of the app that is installed on this phone (for comparing with an APK being installed). */
@@ -90,6 +95,65 @@ fun installedPackageInfo(context: Context, packageName: String): InstalledPackag
     } catch (e: Exception) {
         // NameNotFoundException = not installed; anything else is treated the same way.
         null
+    }
+}
+
+/** How the APK's signing certificate compares with the already-installed app's. */
+enum class SignatureMatch { MATCH, DIFFERENT, UNKNOWN }
+
+private fun digestOf(signatures: Array<Signature>?): String? = try {
+    val sig = signatures?.firstOrNull() ?: return null
+    MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+} catch (e: Exception) {
+    null
+}
+
+/** SHA-256 of the installed app's signing certificate, or null when it is not installed. */
+private fun installedSignerDigest(context: Context, packageName: String): String? = try {
+    @Suppress("DEPRECATION")
+    val pi = context.packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+    digestOf(pi.signingInfo?.apkContentsSigners)
+} catch (e: Exception) {
+    null
+}
+
+/**
+ * Compares the APK's signing certificate digest ([apkDigest]) with the certificate of the app
+ * already installed under [packageName]. DIFFERENT means the system installer will refuse the
+ * update (INSTALL_FAILED_UPDATE_INCOMPATIBLE) — the app has to be uninstalled first.
+ */
+fun signatureMatch(context: Context, packageName: String, apkDigest: String?): SignatureMatch {
+    if (packageName.isEmpty() || apkDigest == null) return SignatureMatch.UNKNOWN
+    val installed = installedSignerDigest(context, packageName) ?: return SignatureMatch.UNKNOWN
+    return if (installed == apkDigest) SignatureMatch.MATCH else SignatureMatch.DIFFERENT
+}
+
+/** True for the PackageInstaller failure texts caused by a signature mismatch. */
+fun isSignatureMismatchMessage(message: String): Boolean {
+    val m = message.lowercase()
+    return m.contains("update_incompatible") || m.contains("signatures do not match") ||
+        (m.contains("signature") && m.contains("mismatch"))
+}
+
+/**
+ * Asks the system to uninstall [packageName] (its own confirmation dialog). The result arrives
+ * through the same [InstallResultReceiver] broadcast as an install, so the screen refreshes.
+ */
+fun uninstallApp(context: Context, packageName: String) {
+    try {
+        val intent = Intent(context, InstallResultReceiver::class.java).setAction(INSTALL_RESULT_ACTION)
+        val pi = PendingIntent.getBroadcast(
+            context, 1, intent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        context.packageManager.packageInstaller.uninstall(packageName, pi.intentSender)
+    } catch (e: Exception) {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 }
 
@@ -125,6 +189,12 @@ suspend fun prepareInstall(context: Context, name: String, open: suspend () -> I
     val baseApk = apks.firstOrNull { it.name == "base.apk" } ?: apks.first()
     val pm = context.packageManager
     @Suppress("DEPRECATION")
+    val signerDigest = try {
+        digestOf(pm.getPackageArchiveInfo(baseApk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo?.apkContentsSigners)
+    } catch (e: Exception) {
+        null
+    }
+    @Suppress("DEPRECATION")
     val info = pm.getPackageArchiveInfo(baseApk.absolutePath, 0)
     val ai = info?.applicationInfo
     if (ai != null) {
@@ -138,6 +208,7 @@ suspend fun prepareInstall(context: Context, name: String, open: suspend () -> I
         apkCount = apks.size,
         totalBytes = apks.sumOf { it.length() },
         apks = apks,
+        signerDigest = signerDigest,
     )
 }
 

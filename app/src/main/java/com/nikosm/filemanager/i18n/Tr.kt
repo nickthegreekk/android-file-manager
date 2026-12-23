@@ -544,6 +544,8 @@ object Tr {
         "Replaced" to "Αντικαταστάθηκαν",
         "Undo" to "Αναίρεση",
         "Redo" to "Επανάληψη",
+        "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Υπογράφεται με διαφορετικό κλειδί — δεν μπορεί να εγκατασταθεί πάνω από την εγκατεστημένη εφαρμογή. Απεγκαταστήστε πρώτα την υπάρχουσα (τα δεδομένα της θα χαθούν).",
+        "Uninstall the installed app" to "Απεγκατάσταση της εγκατεστημένης εφαρμογής",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1072,6 +1074,8 @@ object Tr {
         "Replaced" to "Reemplazados",
         "Undo" to "Deshacer",
         "Redo" to "Rehacer",
+        "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Firmado con una clave distinta: no se puede instalar sobre la app instalada. Desinstala primero la app (se perderán sus datos).",
+        "Uninstall the installed app" to "Desinstalar la app instalada",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1599,6 +1603,8 @@ object Tr {
         "Replaced" to "Substituídos",
         "Undo" to "Anular",
         "Redo" to "Refazer",
+        "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Assinado com uma chave diferente — não pode ser instalado sobre a app instalada. Desinstale primeiro a app (os dados serão perdidos).",
+        "Uninstall the installed app" to "Desinstalar a app instalada",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2124,6 +2130,8 @@ object Tr {
         "Replaced" to "Substituídos",
         "Undo" to "Desfazer",
         "Redo" to "Refazer",
+        "Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost)." to "Assinado com uma chave diferente — não pode ser instalado sobre o app instalado. Desinstale primeiro o app (os dados serão perdidos).",
+        "Uninstall the installed app" to "Desinstalar o app instalado",
     )
 
     private fun current(): String {

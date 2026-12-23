@@ -539,3 +539,5 @@
 0540 = Replaced
 0541 = Undo
 0542 = Redo
+0543 = Signed with a different key — it can't be installed over the installed app. Uninstall it first (its data will be lost).
+0544 = Uninstall the installed app

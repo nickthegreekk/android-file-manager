@@ -539,3 +539,5 @@
 0540 = Substituídos
 0541 = Anular
 0542 = Refazer
+0543 = Assinado com uma chave diferente — não pode ser instalado sobre a app instalada. Desinstale primeiro a app (os dados serão perdidos).
+0544 = Desinstalar a app instalada
