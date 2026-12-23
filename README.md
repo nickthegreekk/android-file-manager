@@ -52,6 +52,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
     or **Skip existing**.
   - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
     storages delete permanently with explicit wording.
+- **Folder scroll position**: each folder list remembers where it was scrolled — going into a
+  subfolder and coming back returns to the same spot instead of the top.
+- **Opened by content, not just the name**: a file with no extension (or one that lies) is
+  recognised by its first bytes — MP4/MOV/3GP/MKV/WebM/AVI/FLV/MPEG-TS/PS/WMV and M4A/MP3/FLAC/OGG
+  media, JPEG/PNG/GIF/WebP/BMP/TIFF/ICO/HEIF images, PDF, plain text, and archives (7z, zip, rar,
+  gzip, bzip2, xz, zstd, lz4, Z, tar, ar, cpio, arj) open in the right viewer. A 7z renamed to
+  ".z" is listed and extracted as a 7z; a `.gz` that actually holds a tar is browsed as a tar.
 - **System storage (root)**: the System storage card on Home and in Storage analysis opens the
   phone's filesystem read-only without root: a virtual `/` listing of the top-level directories an
   app may read (`system`, `vendor`, `product`, `system_ext`, `odm`, `etc`, `mnt`), each browsable
@@ -67,7 +74,11 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   zst, lz4, br, Z** — streamed over any storage (SMB/SFTP too), with zip-slip protection and no
   overwriting (a second extraction lands in `name (2)`). zstd uses a small bundled libzstd JNI
   library; xz, brotli, LZ4, bzip2 and the rest come from commons-compress/junrar. Password-protected
-  archives and multi-volume RAR sets are not supported (a clear message says so).
+  archives and multi-volume RAR sets are not supported (a clear message says so). The format is
+  detected from the file's bytes too, so renamed archives still work. Tapping a file inside an
+  archive extracts only that entry to a temporary copy and opens it straight away (text editor,
+  image, PDF or player) without extracting the whole archive first; tapping an archive that is
+  inside another archive opens it in the archive viewer (nested archives).
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot
@@ -158,6 +169,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   e.g. a 3GP the built-in player cannot decode goes to VLC, or a broken ZIP to another archive app.
   Local files are shared in place; remote (SMB/SFTP) files are copied to the cache for the
   receiving app.
+- **Saving a shared file**: when another app shares a file to File Manager (Share → File
+  Manager), a **Save to…** dialog asks where it goes: pick a storage (Internal storage, App files,
+  removable volumes or a server), browse to the folder, optionally create one, then **Use this
+  folder**. Nothing is saved until the destination is chosen.
 
 ### Viewers, editors, printing
 - **Photos**: full-screen viewer with swipe paging, pinch/double-tap zoom and pan, EXIF rotation,
@@ -181,6 +196,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   shows a notice with **Show as text** or **Open with…** instead of dumping raw bytes; text over
   100,000 characters opens in a **read-only paged viewer** (lazy 2000-character chunks, no Save)
   so large files (e.g. an encrypted 1.3 MB JSON backup) stay responsive; over 2 MB is refused.
+  The **⋮** menu has **Find in text** (search bar with match count and Previous/Next, every match
+  highlighted, the current one stronger), **Wrap lines**, **Line numbers** (gutter), and **Text
+  size** (Small / Medium / Large / Extra large) — all persisted.
   **PDF viewer** (pager, pinch/double-tap zoom). Print is in the **⋮** menu on both.
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
 - **Photos / Videos / Music** screens from Home: MediaStore lists, the same **View** button (List,
@@ -211,7 +229,9 @@ navigation rows with a chevron.
 - **Network timeouts**: SMB and SFTP sessions use a 15 s connect timeout and a 30 s socket read
   timeout. A timeout is reported as "connection timed out" without a hidden retry; other
   connection failures reconnect once.
-- **Thumbnails & metadata**: at most four thumbnails are generated at once; EXIF (orientation and
+- **Thumbnails & metadata**: thumbnails (browser, Photos/Videos, Immich) are stored as rows in a
+  SQLite database (`databases/thumbs.db`) instead of loose image files, bounded by age (30 days)
+  and total size (100 MB); at most four thumbnails are built at once; EXIF (orientation and
   Picture info) is read from the first 256 KB of a file instead of the whole photo, and the
   photo/video date extraction is cached per file version.
 - **Large folders**: filtering and sorting are memoized, so a folder with thousands of files opens

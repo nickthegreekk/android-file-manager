@@ -2632,3 +2632,58 @@ file', pixel 6a is attached."
   round-trip, wrong password, tampered header/salt/nonce/ciphertext/short/empty) → 134 tests green.
   Fixed release (same versionCode 32 / 1.0.30 label) installed over 1.0.30 on the Pixel 6a
   (2026-12-23 10:29). User asked to retry restore with their password.
+
+## Unreleased (after 1.0.30) — batch: save-to chooser, scroll memory, content sniffing, nested/entry archives, thumbs DB, editor options
+
+User batch (six requests):
+1. **Shared file save destination**: `ACTION_SEND`/`SEND_MULTIPLE` used to save into the active tab
+   folder or Download. Now `incomingPending`/`incomingStorage` state shows a "Save to…" dialog:
+   pick a storage (same list as vault move-out), then `FolderPickerDialog` (start `/`, can create
+   a folder), then `saveIncoming(...)`; toast "Saved N file(s) to <folder>". Dismissing saves nothing.
+2. **Scroll position**: `BrowserScreen` kept no LazyList/LazyGrid state; loading swaps the list out
+   and going into a subfolder and back re-composed it at the top. Fix: `listStates`/`gridStates`
+   maps keyed by path string (per storage) hold `LazyListState()`/`LazyGridState()` passed to the
+   LazyColumn/LazyVerticalGrid, plus a `loadedPath` guard so the LazyColumn is never composed with
+   the previous folder's entries under the new path (that clamped the remembered scroll to 0).
+   Verified on the Redmi: scrolled m2 to d30..d40, entered d30, Back -> d30..d40 again.
+3. **Content sniffing** (`ui/Sniff.kt`): `Sniff.kindOf(head)` (512 bytes; tar `ustar` at 257) for
+   archives (7z, rar, zip, gzip, bzip2, xz, zstd, lz4, Z, tar, ar, cpio, arj), images
+   (jpeg/png/gif/bmp/tiff/ico/webp/heif-avif), video (ftyp brands except audio/image ones,
+   moov/mdat/wide, matroska/webm, flv, mpeg-ps/video, asf, mpeg-ts, avi), audio (flac, ogg, ID3,
+   mp3 frame, amr, aiff, au, wav, M4A/M4B brands), PDF, UTF-16 BOM text, UTF-8 non-binary text.
+   - `Archives.kt` `specFor(fs, path)` reads the head and overrides a name-only spec when the magic
+     differs (renamed `.z` 7z, no-extension archive), and peeks through single compressors to
+     recognise tar-inside-gz/xz/zst/... as TAR+comp. Name-matched specs keep their stem; sniffed
+     ones drop only the last extension.
+   - `BrowserScreen.dispatchOpen(name, path, kind)`: ext-based first, sniff only when the extension
+     is unknown (apk stays apk). `PlayerScreen(forceVideo)` + route `play?...&video=1` tells the
+     player an extensionless video is video; MediaScreen/Immich/shortcut routes pass the hint.
+4. **Archive entries / nested archives**: `ArchiveScreen(storageId, path, onBack, onOpenKind)`;
+   tapping a file row calls `extractEntryTo(fs, path, cacheDir, entryName, File)` (new in
+   Archives.kt: zip/tar/stream containers, 7z, rar, SINGLE) into `FsFactory.tempRoot(context)`
+   (cacheDir/archive_tmp, exposed as `FsFactory.STORAGE_TEMP = "temp"`, label "Temporary files"),
+   sniffs the extracted file (name + bytes: archive/text/image/pdf/video/audio) and navigates via
+   `onOpenKind(kind, "temp", path)` to archive/text/image/pdf/play viewers. Temp files are
+   overwritten by name and cleared with the cache. Verified: outer.zip -> inner.zip (nested
+   archive screen) -> pic.png (image viewer), notes.txt from .z -> editor.
+5. **Thumbnails in SQLite** (`data/ThumbDb.kt`): `databases/thumbs.db`, table
+   `thumbs(key TEXT PRIMARY KEY, data BLOB, bytes INTEGER, used INTEGER)`, auto_vacuum FULL,
+   user_version 1, serialized by a lock; get touches `used` (throttled 60 s), broken blobs are
+   deleted, prune drops rows unused >30 days or LRU beyond 100 MB. `Thumbs.kt` regular image/video
+   thumbnails and `ImmichThumbs` (key `immich:<assetId>`) use it; vault thumbnails stay encrypted
+   files in `.vault/thumbs`. On first prune the legacy `files/thumbs` and `files/immich_thumbs`
+   folders are deleted. Verified on Redmi: 12 rows (123 KB) after browsing DCIM/Camera; old dirs gone.
+6. **Text editor options** (`Prefs.editorTextSize/editorWrap/editorLineNumbers` = 14 sp/true/false):
+   editor now holds a `TextFieldValue` (selection needed for find). Menu: Find in text, Wrap lines,
+   Line numbers, Text size (Small 12, Medium 14, Large 18, Extra large 22). Find bar: field, n/m
+   count, previous/next, close; `findMatches` (case-insensitive, non-overlapping) + a
+   `VisualTransformation` highlighting all matches (current one orange); jump sets the selection
+   and scrolls via `TextLayoutResult` line top / bounding box (both vertical and horizontal scroll
+   when wrap is off). Wrap off uses horizontalScroll on the field (unbounded width = no wrap).
+   Line numbers: gutter canvas drawing each logical line's number at its visual line baseline
+   (`getLineForOffset`/`getLineBaseline`), so wrapped lines get no number of their own.
+   Strings 0517-0531 x5 languages. `EditorFindTest`.
+Tests: 141 (app 47, fs 21, sync 39, sftp 17, smb 6, vault 11) all green. Device: Redmi debug build
+checked for all six items (share save into Download, renamed 7z, extensionless mp4/mkv/mpeg, nested
+zip, archive entry open, editor options + find 1/22, scroll; thumbs.db rows).
+
