@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.29** (versionCode 31). No ads, no analytics, no cloud; root is optional and off by default
+**Status: 1.0.30** (versionCode 32). No ads, no analytics, no cloud; root is optional and off by default
 (only System storage uses it, when you turn it on in Settings).
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
@@ -74,6 +74,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   before an app's name shows its backup state: **gray** = the installed version is backed up,
   **red** = a newer version was installed after the backup, **no dot** = no backup (legend on
   screen). Sort by name / size and the Show system apps toggle are in the top-bar **⋮** menu.
+  The installer screen for an APK shows the already-installed copy when the app is on the phone —
+  "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
+  "Not installed on this phone") — and refreshes after an install.
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
   action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
   own line, and can be hidden or cancelled.
@@ -173,7 +176,11 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   duration, resolution, video codec, frame rate, video bitrate, audio codec, channels, sample
   rate, audio bitrate, container and total bitrate.
 - **Text editor** (save, discard guard; keeps the file's encoding — UTF-8, UTF-16 with BOM, or
-  Latin-1 as a fallback — so non-UTF-8 text is neither garbled on open nor corrupted on save) and
+  Latin-1 as a fallback — so non-UTF-8 text is neither garbled on open nor corrupted on save).
+  A file that does not look like text (NUL or many control characters — encrypted or binary data)
+  shows a notice with **Show as text** or **Open with…** instead of dumping raw bytes; text over
+  100,000 characters opens in a **read-only paged viewer** (lazy 2000-character chunks, no Save)
+  so large files (e.g. an encrypted 1.3 MB JSON backup) stay responsive; over 2 MB is refused.
   **PDF viewer** (pager, pinch/double-tap zoom). Print is in the **⋮** menu on both.
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
 - **Photos / Videos / Music** screens from Home: MediaStore lists, the same **View** button (List,

@@ -2602,3 +2602,15 @@ iterations/ciphertext, 100% printable → the binary guard does not apply).
   → 131 tests green.
 - Redmi check: va_backup.json → read-only banner, chunks render (ciphertext in dump), scrolling
   works, no ANR. Test file removed from the phone.
+
+## 1.0.30 (code 32) — release: installer installed-version line, review fixes, editor binary guard & large-text viewer
+
+Ships the four unreleased commits after 1.0.29:
+- bca1fd9 installer screen shows the already-installed version with install/update dates.
+- a84eaac review fixes: OpenWithFallbackButton switch-off forgets the default; RAR symlinks skipped;
+  zstd truncated-stream error; installedPackageInfo tolerates lookup failures.
+- 2184f0c TextCodec.looksBinary + editor non-text notice (Show as text / Open with…).
+- 0a08426 editor read-only paged viewer for text over 100,000 chars (PagedTextView, 2000-char
+  chunks) — fixes the ANR/crash opening a 1.34 MB encrypted JSON backup.
+README status 1.0.30 (code 32) + Apps installer line + Text editor bullet (`Strings 0509–0516 ×5
+languages). 131 tests green.
