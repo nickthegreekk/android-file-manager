@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -72,6 +74,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -100,6 +103,7 @@ import com.nikosm.filemanager.data.Trash
 import com.nikosm.filemanager.fs.FsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -164,6 +168,32 @@ fun MediaScreen(
     var album by remember { mutableStateOf<String?>(null) }
     var renameItem by remember { mutableStateOf<MediaItem?>(null) }
     var detailsItem by remember { mutableStateOf<MediaItem?>(null) }
+
+    // Photos/Videos/Music lists keep their scroll position across a visit to a viewer for the
+    // same reason the browser folder does (BrowserScroll survives this screen leaving composition).
+    val scrollKey = "media|${kind.name}|${sortBy.name}|${album ?: ""}"
+    val listState = remember(scrollKey) {
+        val p = BrowserScroll.list(scrollKey)
+        LazyListState(p?.index ?: 0, p?.offset ?: 0)
+    }
+    val gridState = remember(scrollKey) {
+        val p = BrowserScroll.grid(scrollKey)
+        LazyGridState(p?.index ?: 0, p?.offset ?: 0)
+    }
+    LaunchedEffect(listState, scrollKey) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (i, o) -> BrowserScroll.saveList(scrollKey, i, o) }
+    }
+    LaunchedEffect(gridState, scrollKey) {
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+            .collect { (i, o) -> BrowserScroll.saveGrid(scrollKey, i, o) }
+    }
+    DisposableEffect(listState, scrollKey) {
+        onDispose { BrowserScroll.saveList(scrollKey, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+    }
+    DisposableEffect(gridState, scrollKey) {
+        onDispose { BrowserScroll.saveGrid(scrollKey, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) }
+    }
 
     LaunchedEffect(kind, granted, reload) {
         if (!granted) return@LaunchedEffect
@@ -399,6 +429,7 @@ fun MediaScreen(
                 )
                 viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
                     columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),
+                    state = gridState,
                     contentPadding = PaddingValues(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -420,7 +451,7 @@ fun MediaScreen(
                         }
                     }
                 }
-                else -> LazyColumn(Modifier.fillMaxSize()) {
+                else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(shown, key = { mediaKey(it) }) { item ->
                         val key = mediaKey(item)
                         Box {
