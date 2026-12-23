@@ -18,6 +18,9 @@ object Prefs {
     private const val KEY_VIEW_MODE = "view_mode"
     private const val KEY_LANGUAGE = "language"
     private const val KEY_ROOT = "root_enabled"
+    private const val KEY_EDITOR_TEXT_SIZE = "editor_text_size"
+    private const val KEY_EDITOR_WRAP = "editor_wrap"
+    private const val KEY_EDITOR_LINE_NUMBERS = "editor_line_numbers"
 
     private val _showHidden = MutableStateFlow(false)
 
@@ -64,6 +67,21 @@ object Prefs {
     /** Off by default: System storage uses su (Magisk) for the real / and writes where allowed. */
     val rootEnabled: StateFlow<Boolean> = _rootEnabled
 
+    private val _editorTextSize = MutableStateFlow(14)
+
+    /** Text editor font size in sp (12, 14, 18 or 22). */
+    val editorTextSize: StateFlow<Int> = _editorTextSize
+
+    private val _editorWrap = MutableStateFlow(true)
+
+    /** Whether the text editor wraps long lines; off = lines run on and scroll sideways. */
+    val editorWrap: StateFlow<Boolean> = _editorWrap
+
+    private val _editorLineNumbers = MutableStateFlow(false)
+
+    /** Whether the text editor shows line numbers in a gutter. */
+    val editorLineNumbers: StateFlow<Boolean> = _editorLineNumbers
+
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         _showHidden.value = prefs.getBoolean(KEY_SHOW_HIDDEN, false)
@@ -78,6 +96,28 @@ object Prefs {
         _language.value = lang
         Tr.language = lang
         _rootEnabled.value = prefs.getBoolean(KEY_ROOT, false)
+        _editorTextSize.value = prefs.getInt(KEY_EDITOR_TEXT_SIZE, 14).coerceIn(8, 32)
+        _editorWrap.value = prefs.getBoolean(KEY_EDITOR_WRAP, true)
+        _editorLineNumbers.value = prefs.getBoolean(KEY_EDITOR_LINE_NUMBERS, false)
+    }
+
+    fun setEditorTextSize(context: Context, value: Int) {
+        val v = value.coerceIn(8, 32)
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_EDITOR_TEXT_SIZE, v).apply()
+        _editorTextSize.value = v
+    }
+
+    fun setEditorWrap(context: Context, value: Boolean) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_EDITOR_WRAP, value).apply()
+        _editorWrap.value = value
+    }
+
+    fun setEditorLineNumbers(context: Context, value: Boolean) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_EDITOR_LINE_NUMBERS, value).apply()
+        _editorLineNumbers.value = value
     }
 
     fun setThemeMode(context: Context, value: String) {

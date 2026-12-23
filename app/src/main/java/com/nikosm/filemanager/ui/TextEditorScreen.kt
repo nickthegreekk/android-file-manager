@@ -6,9 +6,14 @@ import com.nikosm.filemanager.i18n.Tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -33,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,14 +55,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.data.TextCodec
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
@@ -86,7 +110,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
 
-    var text by remember { mutableStateOf("") }
+    var value by remember { mutableStateOf(TextFieldValue("")) }
     var encoding by remember { mutableStateOf(TextCodec.Encoding.UTF8) }
     var original by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -98,7 +122,21 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var size by remember { mutableLongStateOf(0L) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    val dirty = text != original
+    val dirty = value.text != original
+    // Editor options (persisted in Prefs): text size, line wrap, line numbers.
+    val editorTextSize by Prefs.editorTextSize.collectAsState()
+    val wrapLines by Prefs.editorWrap.collectAsState()
+    val lineNumbers by Prefs.editorLineNumbers.collectAsState()
+    // Find in text.
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var matchIdx by remember { mutableIntStateOf(0) }
+    val needle = query.trim()
+    val matches = remember(value.text, needle) { findMatches(value.text, needle) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val vScroll = rememberScrollState()
+    val hScroll = rememberScrollState()
+    val density = LocalDensity.current
 
     LaunchedEffect(fs, path, reload) {
         if (fs == null) {
@@ -121,9 +159,9 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     binaryNotice = true
                 } else {
                     binaryNotice = false
-                    text = decoded.text
+                    value = TextFieldValue(decoded.text)
                     encoding = decoded.encoding
-                    original = text
+                    original = decoded.text
                     size = loaded.size.toLong()
                     paged = decoded.text.length > MAX_EDIT_CHARS
                 }
@@ -139,7 +177,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
 
     fun save() {
         val f = fs ?: return
-        val content = text
+        val content = value.text
         val part = (path.parent ?: FsPath.Root).child(path.name + ".part")
         saving = true
         scope.launch {
@@ -168,6 +206,62 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         }
     }
 
+    fun revealMatch(start: Int) {
+        val lr = layout ?: return
+        val clamped = start.coerceIn(0, value.text.length)
+        val line = try {
+            lr.getLineForOffset(clamped)
+        } catch (e: Exception) {
+            return
+        }
+        val margin = with(density) { 24.dp.toPx() }
+        val top = lr.getLineTop(line)
+        val bottom = lr.getLineBottom(line)
+        val viewTop = vScroll.value.toFloat()
+        val viewBottom = (vScroll.value + vScroll.viewportSize).toFloat()
+        if (vScroll.viewportSize > 0 && (top < viewTop + margin || bottom > viewBottom - margin)) {
+            val target = (top - margin).coerceAtLeast(0f).toInt()
+            scope.launch { vScroll.animateScrollTo(target) }
+        }
+        if (!wrapLines) {
+            val box = try {
+                lr.getBoundingBox(clamped)
+            } catch (e: Exception) {
+                null
+            }
+            if (box != null && hScroll.viewportSize > 0) {
+                val m = with(density) { 48.dp.toPx() }
+                val viewLeft = hScroll.value
+                val viewRight = viewLeft + hScroll.viewportSize
+                if (box.left < viewLeft + m || box.right > viewRight - m) {
+                    val target = (box.left - m).coerceAtLeast(0f).toInt()
+                    scope.launch { hScroll.animateScrollTo(target) }
+                }
+            }
+        }
+    }
+
+    fun gotoMatch(step: Int) {
+        val ms = matches
+        if (ms.isEmpty()) return
+        val next = ((matchIdx + step) % ms.size + ms.size) % ms.size
+        matchIdx = next
+        val start = ms[next]
+        val end = (start + needle.length).coerceAtMost(value.text.length)
+        value = value.copy(selection = TextRange(start, end))
+        revealMatch(start)
+    }
+
+    // A new search term selects and scrolls to its first match.
+    LaunchedEffect(needle, searchOpen) {
+        if (searchOpen && matches.isNotEmpty()) {
+            matchIdx = 0
+            val start = matches[0]
+            value = value.copy(selection = TextRange(start, (start + needle.length).coerceAtMost(value.text.length)))
+            revealMatch(start)
+        }
+    }
+
     // Unsaved edits: Back asks before throwing them away.
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
@@ -192,11 +286,34 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         Text(if (saving) Tr.t("Saving…") else Tr.t("Save"))
                     }
                     MoreMenu { close ->
+                        if (!paged && !binaryNotice) {
+                            ActionMenuItem(Tr.t("Find in text"), Icons.Filled.Search) {
+                                close()
+                                searchOpen = true
+                            }
+                        }
                         ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
                             close()
                             scope.launch {
-                                launchPrintText(context, path.name) { text }.onFailure { e ->
+                                launchPrintText(context, path.name) { value.text }.onFailure { e ->
                                     snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                }
+                            }
+                        }
+                        if (!paged && !binaryNotice) {
+                            ToggleMenuItem(Tr.t("Wrap lines"), checked = wrapLines) {
+                                close()
+                                Prefs.setEditorWrap(context, !wrapLines)
+                            }
+                            ToggleMenuItem(Tr.t("Line numbers"), checked = lineNumbers) {
+                                close()
+                                Prefs.setEditorLineNumbers(context, !lineNumbers)
+                            }
+                            MenuHeading(Tr.t("Text size"))
+                            for ((label, size) in EDITOR_SIZES) {
+                                CheckMenuItem("${Tr.t(label)}  ($size)", checked = editorTextSize == size) {
+                                    close()
+                                    Prefs.setEditorTextSize(context, size)
                                 }
                             }
                         }
@@ -205,52 +322,143 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when {
-                loading -> LoadingState()
-                error != null -> ErrorState(
-                    message = error,
-                    actions = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                error = null
-                                loading = true
-                                reload++
-                            }) { Text(Tr.t("Retry")) }
-                            OpenWithFallbackButton(storageId = storageId, path = path)
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            val editing = !loading && error == null && !binaryNotice && !paged
+            if (searchOpen && editing) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text(Tr.t("Find in text")) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                    )
+                    Text(
+                        if (matches.isEmpty()) "0/0" else "${matchIdx + 1}/${matches.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    )
+                    IconButton(onClick = { gotoMatch(-1) }, enabled = matches.isNotEmpty()) {
+                        Icon(Icons.Filled.KeyboardArrowUp, Tr.t("Previous match"))
+                    }
+                    IconButton(onClick = { gotoMatch(1) }, enabled = matches.isNotEmpty()) {
+                        Icon(Icons.Filled.KeyboardArrowDown, Tr.t("Next match"))
+                    }
+                    IconButton(onClick = { searchOpen = false; query = "" }) {
+                        Icon(Icons.Filled.Close, Tr.t("Close"))
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    loading -> LoadingState()
+                    error != null -> ErrorState(
+                        message = error,
+                        actions = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    error = null
+                                    loading = true
+                                    reload++
+                                }) { Text(Tr.t("Retry")) }
+                                OpenWithFallbackButton(storageId = storageId, path = path)
+                            }
+                        },
+                    )
+                    binaryNotice -> ErrorState(
+                        title = Tr.t("This does not look like a text file"),
+                        message = Tr.t("It may be an encrypted or binary file. You can still try to view it as text."),
+                        actions = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    forceText = true
+                                    loading = true
+                                    reload++
+                                }) { Text(Tr.t("Show as text")) }
+                                OpenWithFallbackButton(storageId = storageId, path = path)
+                            }
+                        },
+                    )
+                    paged -> PagedTextView(value.text)
+                    else -> {
+                        val lineStarts = remember(value.text) {
+                            buildList { add(0); for (i in value.text.indices) if (value.text[i] == '\n') add(i + 1) }
                         }
-                    },
-                )
-                binaryNotice -> ErrorState(
-                    title = Tr.t("This does not look like a text file"),
-                    message = Tr.t("It may be an encrypted or binary file. You can still try to view it as text."),
-                    actions = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                forceText = true
-                                loading = true
-                                reload++
-                            }) { Text(Tr.t("Show as text")) }
-                            OpenWithFallbackButton(storageId = storageId, path = path)
+                        val gutterDp = if (lineNumbers) {
+                            (lineStarts.size.toString().length * editorTextSize * 0.68f + 14f).dp
+                        } else {
+                            0.dp
                         }
-                    },
-                )
-                paged -> PagedTextView(text)
-                else -> BasicTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(12.dp),
-                )
+                        val fontSize = editorTextSize.sp
+                        val baseStyle = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = fontSize,
+                            lineHeight = (editorTextSize * 1.35f).sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val highlight = remember(needle, matchIdx) {
+                            highlightTransformation(needle, matches.getOrNull(matchIdx) ?: -1)
+                        }
+                        val textModifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = gutterDp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                            .then(if (wrapLines) Modifier else Modifier.horizontalScroll(hScroll))
+                        Box(Modifier.fillMaxSize().imePadding().verticalScroll(vScroll)) {
+                            Box(Modifier.fillMaxWidth()) {
+                                BasicTextField(
+                                    value = value,
+                                    onValueChange = { value = it },
+                                    textStyle = baseStyle,
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    visualTransformation = highlight,
+                                    onTextLayout = { layout = it },
+                                    modifier = textModifier,
+                                )
+                                if (lineNumbers) {
+                                    val lr = layout
+                                    if (lr != null) {
+                                        val gutterColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Canvas(
+                                            Modifier
+                                                .width(gutterDp)
+                                                .height(with(density) { lr.size.height.toDp() } + 8.dp)
+                                                .padding(top = 8.dp),
+                                        ) {
+                                            val paint = android.graphics.Paint().apply {
+                                                color = gutterColor.toArgb()
+                                                textSize = fontSize.toPx()
+                                                textAlign = android.graphics.Paint.Align.RIGHT
+                                                isAntiAlias = true
+                                            }
+                                            val right = this.size.width - 6.dp.toPx()
+                                            lineStarts.forEachIndexed { idx, off ->
+                                                val vline = try {
+                                                    lr.getLineForOffset(off)
+                                                } catch (e: Exception) {
+                                                    0
+                                                }
+                                                val baseline = try {
+                                                    lr.getLineBaseline(vline)
+                                                } catch (e: Exception) {
+                                                    0f
+                                                }
+                                                drawContext.canvas.nativeCanvas.drawText(
+                                                    (idx + 1).toString(),
+                                                    right,
+                                                    baseline,
+                                                    paint,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -268,6 +476,56 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
             },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(Tr.t("Keep editing")) } },
         )
+    }
+}
+
+/** Editor text-size choices shown in the menu: label (localised on use) and size in sp. */
+private val EDITOR_SIZES = listOf("Small" to 12, "Medium" to 14, "Large" to 18, "Extra large" to 22)
+
+/** Case-insensitive, non-overlapping match start offsets of [query] in [text]. */
+internal fun findMatches(text: String, query: String): List<Int> {
+    if (query.isEmpty() || text.isEmpty()) return emptyList()
+    val out = ArrayList<Int>()
+    val lowerText = text.lowercase()
+    val lowerQuery = query.lowercase()
+    if (lowerText.length == text.length && lowerQuery.length == query.length) {
+        var from = 0
+        while (true) {
+            val i = lowerText.indexOf(lowerQuery, from)
+            if (i < 0) break
+            out += i
+            from = i + lowerQuery.length
+        }
+        return out
+    }
+    var i = text.indexOf(query, 0, ignoreCase = true)
+    while (i >= 0) {
+        out += i
+        i = text.indexOf(query, i + query.length, ignoreCase = true)
+    }
+    return out
+}
+
+/**
+ * Colours every occurrence of [query] in the editor text; the occurrence at [current] (the one the
+ * find bar is on) gets a stronger highlight. Offset mapping is unchanged, so editing is unaffected.
+ */
+private fun highlightTransformation(query: String, current: Int): VisualTransformation {
+    if (query.isEmpty()) return VisualTransformation.None
+    return object : VisualTransformation {
+        override fun filter(text: AnnotatedString): TransformedText {
+            val ms = findMatches(text.text, query)
+            if (ms.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+            val spans = ms.map { start ->
+                val end = (start + query.length).coerceAtMost(text.text.length)
+                AnnotatedString.Range(
+                    SpanStyle(background = if (start == current) Color(0x99FF9800) else Color(0x66FFEB3B)),
+                    start,
+                    end,
+                )
+            }
+            return TransformedText(AnnotatedString(text.text, spans), OffsetMapping.Identity)
+        }
     }
 }
 
