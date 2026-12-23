@@ -533,3 +533,9 @@
 0534 = Caché
 0535 = Miniaturas y archivos temporales en caché
 0536 = Caché borrada
+0537 = Reemplazar por
+0538 = Reemplazar
+0539 = Reemplazar todo
+0540 = Reemplazados
+0541 = Deshacer
+0542 = Rehacer

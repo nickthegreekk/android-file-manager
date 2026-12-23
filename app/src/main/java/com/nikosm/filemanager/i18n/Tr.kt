@@ -538,6 +538,12 @@ object Tr {
         "Cache" to "Προσωρινή μνήμη",
         "Cached thumbnails and temporary files" to "Μικρογραφίες και προσωρινά αρχεία στη μνήμη",
         "Cache cleared" to "Η προσωρινή μνήμη διαγράφηκε",
+        "Replace with" to "Αντικατάσταση με",
+        "Replace" to "Αντικατάσταση",
+        "Replace all" to "Αντικατάσταση όλων",
+        "Replaced" to "Αντικαταστάθηκαν",
+        "Undo" to "Αναίρεση",
+        "Redo" to "Επανάληψη",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1060,6 +1066,12 @@ object Tr {
         "Cache" to "Caché",
         "Cached thumbnails and temporary files" to "Miniaturas y archivos temporales en caché",
         "Cache cleared" to "Caché borrada",
+        "Replace with" to "Reemplazar por",
+        "Replace" to "Reemplazar",
+        "Replace all" to "Reemplazar todo",
+        "Replaced" to "Reemplazados",
+        "Undo" to "Deshacer",
+        "Redo" to "Rehacer",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1581,6 +1593,12 @@ object Tr {
         "Saved backups to Download/AppBackups" to "Cópias guardadas em Download/AppBackups",
         "Cached thumbnails and temporary files" to "Miniaturas e ficheiros temporários em cache",
         "Cache cleared" to "Cache limpa",
+        "Replace with" to "Substituir por",
+        "Replace" to "Substituir",
+        "Replace all" to "Substituir tudo",
+        "Replaced" to "Substituídos",
+        "Undo" to "Anular",
+        "Redo" to "Refazer",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2100,6 +2118,12 @@ object Tr {
         "Saved backups to Download/AppBackups" to "Cópias salvas em Download/AppBackups",
         "Cached thumbnails and temporary files" to "Miniaturas e arquivos temporários em cache",
         "Cache cleared" to "Cache limpa",
+        "Replace with" to "Substituir por",
+        "Replace" to "Substituir",
+        "Replace all" to "Substituir tudo",
+        "Replaced" to "Substituídos",
+        "Undo" to "Desfazer",
+        "Redo" to "Refazer",
     )
 
     private fun current(): String {

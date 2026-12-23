@@ -533,3 +533,9 @@
 0534 = Cache
 0535 = Miniaturas e arquivos temporários em cache
 0536 = Cache limpa
+0537 = Substituir por
+0538 = Substituir
+0539 = Substituir tudo
+0540 = Substituídos
+0541 = Desfazer
+0542 = Refazer

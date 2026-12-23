@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -131,6 +134,12 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var matchIdx by remember { mutableIntStateOf(0) }
+    var replaceWith by remember { mutableStateOf("") }
+    // Undo / redo history: a snapshot of the field before each change. A quick burst of typing
+    // (single characters within 700 ms) counts as one step.
+    val undoStack = remember { mutableStateListOf<TextFieldValue>() }
+    val redoStack = remember { mutableStateListOf<TextFieldValue>() }
+    var lastTypingAt by remember { mutableLongStateOf(0L) }
     val needle = query.trim()
     val matches = remember(value.text, needle) { findMatches(value.text, needle) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -262,6 +271,61 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         }
     }
 
+    fun pushUndo() {
+        if (undoStack.size >= 100) undoStack.removeAt(0)
+        undoStack.add(value)
+        redoStack.clear()
+        lastTypingAt = 0L
+    }
+
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        redoStack.add(value)
+        value = undoStack.removeAt(undoStack.lastIndex)
+        lastTypingAt = 0L
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        undoStack.add(value)
+        value = redoStack.removeAt(redoStack.lastIndex)
+        lastTypingAt = 0L
+    }
+
+    fun replaceCurrent() {
+        val ms = matches
+        if (ms.isEmpty()) return
+        val s0 = value.text
+        val start = ms[matchIdx.coerceIn(ms.indices)]
+        val end = (start + needle.length).coerceAtMost(s0.length)
+        val nv = s0.replaceRange(start, end, replaceWith)
+        pushUndo()
+        val pos = (start + replaceWith.length).coerceAtMost(nv.length)
+        value = TextFieldValue(nv, TextRange(pos))
+        val nm = findMatches(nv, needle)
+        matchIdx = nm.indexOfFirst { it >= pos }.let { if (it < 0) 0 else it }
+        revealMatch(nm.getOrNull(matchIdx) ?: pos)
+    }
+
+    fun replaceAll() {
+        val ms = matches
+        if (ms.isEmpty()) return
+        val s0 = value.text
+        val sb = StringBuilder(s0.length)
+        var last = 0
+        for (m in ms) {
+            sb.append(s0, last, m)
+            sb.append(replaceWith)
+            last = (m + needle.length).coerceAtMost(s0.length)
+        }
+        sb.append(s0, last, s0.length)
+        val n = ms.size
+        pushUndo()
+        value = TextFieldValue(sb.toString(), TextRange(0))
+        matchIdx = 0
+        scope.launch { snack.showSnackbar(Tr.t("Replaced") + " " + n) }
+    }
+
     // Unsaved edits: Back asks before throwing them away.
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
@@ -282,6 +346,14 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    if (!paged && !binaryNotice) {
+                        IconButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) {
+                            Icon(Icons.AutoMirrored.Filled.Undo, Tr.t("Undo"))
+                        }
+                        IconButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) {
+                            Icon(Icons.AutoMirrored.Filled.Redo, Tr.t("Redo"))
+                        }
+                    }
                     TextButton(onClick = { save() }, enabled = !paged && dirty && !saving) {
                         Text(if (saving) Tr.t("Saving…") else Tr.t("Save"))
                     }
@@ -325,33 +397,52 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         Column(Modifier.padding(padding).fillMaxSize()) {
             val editing = !loading && error == null && !binaryNotice && !paged
             if (searchOpen && editing) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(Tr.t("Find in text")) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                        )
+                        Text(
+                            if (matches.isEmpty()) "0/0" else "${matchIdx + 1}/${matches.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                        IconButton(onClick = { gotoMatch(-1) }, enabled = matches.isNotEmpty()) {
+                            Icon(Icons.Filled.KeyboardArrowUp, Tr.t("Previous match"))
+                        }
+                        IconButton(onClick = { gotoMatch(1) }, enabled = matches.isNotEmpty()) {
+                            Icon(Icons.Filled.KeyboardArrowDown, Tr.t("Next match"))
+                        }
+                        IconButton(onClick = { searchOpen = false; query = "" }) {
+                            Icon(Icons.Filled.Close, Tr.t("Close"))
+                        }
+                    }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text(Tr.t("Find in text")) },
+                        value = replaceWith,
+                        onValueChange = { replaceWith = it },
+                        placeholder = { Text(Tr.t("Replace with")) },
                         singleLine = true,
                         modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
-                    Text(
-                        if (matches.isEmpty()) "0/0" else "${matchIdx + 1}/${matches.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                    )
-                    IconButton(onClick = { gotoMatch(-1) }, enabled = matches.isNotEmpty()) {
-                        Icon(Icons.Filled.KeyboardArrowUp, Tr.t("Previous match"))
+                    TextButton(onClick = { replaceCurrent() }, enabled = matches.isNotEmpty()) {
+                        Text(Tr.t("Replace"))
                     }
-                    IconButton(onClick = { gotoMatch(1) }, enabled = matches.isNotEmpty()) {
-                        Icon(Icons.Filled.KeyboardArrowDown, Tr.t("Next match"))
-                    }
-                    IconButton(onClick = { searchOpen = false; query = "" }) {
-                        Icon(Icons.Filled.Close, Tr.t("Close"))
+                    TextButton(onClick = { replaceAll() }, enabled = matches.isNotEmpty()) {
+                        Text(Tr.t("Replace all"))
                     }
                 }
             }
+
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     loading -> LoadingState()
@@ -410,7 +501,21 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             Box(Modifier.fillMaxWidth()) {
                                 BasicTextField(
                                     value = value,
-                                    onValueChange = { value = it },
+                                    onValueChange = { nv ->
+                                        val old = value
+                                        if (nv.text != old.text) {
+                                            val now = System.currentTimeMillis()
+                                            val typing = now - lastTypingAt < 700 &&
+                                                kotlin.math.abs(nv.text.length - old.text.length) <= 1
+                                            if (!typing) {
+                                                if (undoStack.size >= 100) undoStack.removeAt(0)
+                                                undoStack.add(old)
+                                            }
+                                            redoStack.clear()
+                                            lastTypingAt = now
+                                        }
+                                        value = nv
+                                    },
                                     textStyle = baseStyle,
                                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     visualTransformation = highlight,

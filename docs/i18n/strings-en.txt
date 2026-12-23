@@ -533,3 +533,9 @@
 0534 = Cache
 0535 = Cached thumbnails and temporary files
 0536 = Cache cleared
+0537 = Replace with
+0538 = Replace
+0539 = Replace all
+0540 = Replaced
+0541 = Undo
+0542 = Redo
