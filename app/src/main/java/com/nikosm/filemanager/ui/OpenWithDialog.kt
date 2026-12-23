@@ -185,8 +185,12 @@ fun OpenWithFallbackButton(
             showOpenAsText = false,
             onApp = { app, remember ->
                 dialog = null
+                val ext = extensionOf(req.path.name)
                 if (remember) {
-                    Prefs.setOpenWithDefault(context, extensionOf(req.path.name), app.component.flattenToString(), app.label)
+                    Prefs.setOpenWithDefault(context, ext, app.component.flattenToString(), app.label)
+                } else if (Prefs.openWithDefault(context, ext) != null) {
+                    // The switch was turned off: forget the remembered app for this extension.
+                    Prefs.setOpenWithDefault(context, ext, null)
                 }
                 scope.launch {
                     launchOpenWithApp(context, storageId, req.path, app).onFailure { e ->

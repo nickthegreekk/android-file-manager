@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.IntentCompat
@@ -88,7 +87,8 @@ fun installedPackageInfo(context: Context, packageName: String): InstalledPackag
         @Suppress("DEPRECATION")
         val pi = context.packageManager.getPackageInfo(packageName, 0)
         InstalledPackageInfo(pi.versionName ?: "", pi.firstInstallTime, pi.lastUpdateTime)
-    } catch (e: PackageManager.NameNotFoundException) {
+    } catch (e: Exception) {
+        // NameNotFoundException = not installed; anything else is treated the same way.
         null
     }
 }

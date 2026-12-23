@@ -2549,3 +2549,25 @@ already installed? eg 'installed version is 1.0.1 installed on 25/12/26'".
 - Strings 0509–0512 (Installed version, installed on, updated on, Not installed on this phone) ×5
   langs. Redmi check: opening own debug APK showed "Installed version 1.0.29 · installed on 14 Dec
   2026, 12:01 · updated on 23 Dec 2026, 09:40". 128 tests green. Version still 1.0.29 (unreleased).
+
+## Unreleased (after 1.0.29) — code review of the recent features: four logic fixes
+
+User: "nothing more, can you check for bugs and logic errors?"
+- OpenWithFallbackButton (player/image/PDF/archive/editor fallback): picking an app with the
+  "Remember for .ext" switch OFF now forgets an existing remembered default, like the browser's
+  Open with dialog already did.
+- RAR extraction: symlink entries (Unix S_IFLNK in FileHeader.fileAttr: 0xA000 mask) are skipped
+  and counted, instead of being written as empty files (tar links were already skipped). Device
+  check on junrar's rar5-links sample: "Extracted 5 file(s), 4.8 KB …, skipped 2 unsafe entries".
+  Note: junrar 8 gives 0-byte streams for RAR hard links (no API to detect them) → they still
+  become empty files; documented limitation.
+- ZstdInputStream: a truncated or 0-byte .zst could end silently (EOF) when the stream ended right
+  after a read returned data; it now tracks the zstd frame hint and throws "zstd: truncated
+  stream" when input ends mid-frame. Device check: 12-byte truncated zst → "ERROR zstd: truncated
+  stream".
+- installedPackageInfo(): catches any exception (not just NameNotFoundException) → null.
+- Reviewed and found OK: archive suffix resolution (longest-first), zip PK check + mark/reset,
+  single-file extraction naming/uniqueness, zip-slip / benign "./" handling, 7z temp file cleanup,
+  password error mapping, openWithApps dedupe/self-exclusion, launchOpenWithApp explicit intent +
+  URI grant, openWithEntry stale-default forgetting, InstallerScreen refresh on Finished, player
+  error overlay, vault resetBiometric/enroll flow, RootFs quoting/parsing. 128 tests green.

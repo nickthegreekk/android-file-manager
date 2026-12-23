@@ -303,10 +303,12 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProg
                         val headers = a.fileHeaders
                         if (headers.any { it.isEncrypted }) throw IOException(passwordMessage())
                         for (h in headers) {
-                            if (h.isDirectory) {
-                                store(h.fileName, true, null)
-                            } else {
-                                a.getInputStream(h).use { store(h.fileName, false, it) }
+                            when {
+                                h.isDirectory -> store(h.fileName, true, null)
+                                // RAR5/RAR4 symlinks carry S_IFLNK in the Unix file attr; their data
+                                // is a link target, not file content — skip them like tar links.
+                                h.fileAttr and 0xF000 == 0xA000 -> skipped++
+                                else -> a.getInputStream(h).use { store(h.fileName, false, it) }
                             }
                         }
                     }

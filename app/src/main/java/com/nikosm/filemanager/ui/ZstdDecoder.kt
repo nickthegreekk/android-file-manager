@@ -36,6 +36,7 @@ internal class ZstdInputStream(private val source: InputStream) : InputStream() 
     private var inLen = 0
     private var eof = false
     private var closed = false
+    private var hint = 1
     private val one = ByteArray(1)
 
     override fun read(): Int {
@@ -57,23 +58,21 @@ internal class ZstdInputStream(private val source: InputStream) : InputStream() 
         val info = IntArray(2)
         while (true) {
             if (inPos >= inLen) {
-                if (eof) return -1
+                if (eof) {
+                    // hint 0 = the last frame finished; anything else means the data ended mid-frame.
+                    if (hint == 0) return -1
+                    throw IOException("zstd: truncated stream")
+                }
                 refill()
                 continue
             }
             val n = ZstdDecoder.nativeDecompress(handle, inBuf, inPos, inLen - inPos, b, off, len, info)
             inPos += info[0]
             if (n < 0) throw IOException("zstd error ${-n}")
+            hint = info[1]
             if (n > 0) return n
             // No output this step: either a frame boundary (hint 0) or more input is needed.
-            if (info[1] == 0) {
-                // Frame complete; the next call starts the next frame (concatenated frames are fine).
-                if (inPos >= inLen) {
-                    if (eof) return -1
-                    refill()
-                }
-                continue
-            }
+            if (hint == 0) continue
             if (inPos >= inLen) {
                 if (eof) throw IOException("zstd: truncated stream")
                 refill()
