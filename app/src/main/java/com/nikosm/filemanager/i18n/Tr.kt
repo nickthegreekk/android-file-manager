@@ -533,6 +533,7 @@ object Tr {
         "Medium" to "Μεσαίο",
         "Large" to "Μεγάλο",
         "Extra large" to "Πολύ μεγάλο",
+        "Could not refresh this folder:" to "Δεν ήταν δυνατή η ανανέωση αυτού του φακέλου:",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1050,6 +1051,7 @@ object Tr {
         "Medium" to "Mediano",
         "Large" to "Grande",
         "Extra large" to "Muy grande",
+        "Could not refresh this folder:" to "No se pudo actualizar esta carpeta:",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1567,6 +1569,7 @@ object Tr {
         "Medium" to "Médio",
         "Large" to "Grande",
         "Extra large" to "Muito grande",
+        "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2082,6 +2085,7 @@ object Tr {
         "Medium" to "Médio",
         "Large" to "Grande",
         "Extra large" to "Muito grande",
+        "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
     )
 
     private fun current(): String {

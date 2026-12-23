@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -38,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Unarchive
@@ -224,6 +226,28 @@ fun BrowserScreen(
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clip = FileClipboard.items
+    // Pull-to-refresh: re-lists this folder without blanking the list (loading=true would swap in
+    // the full-screen spinner). The pull gesture only fires when the list is scrolled to the top.
+    var refreshing by remember(storageId) { mutableStateOf(false) }
+    fun refreshFromPull() {
+        val f = fs ?: return
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            try {
+                val list = withContext(Dispatchers.IO) { f.list(path) }
+                entries = list
+                loadedPath = listKey
+                error = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                snack.showSnackbar(Tr.t("Could not refresh this folder:") + " " + (e.message ?: e::class.simpleName))
+            } finally {
+                refreshing = false
+            }
+        }
+    }
     // Long operations on the screen's scope: leaving the browser cancels them and a .part is removed.
     fun compressEntries(sources: List<FsPath>, wantedName: String?) {
         if (busy != null || sources.isEmpty()) return
@@ -809,7 +833,11 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
-            Box(Modifier.fillMaxSize()) {
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { refreshFromPull() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
                 when {
                     needsPermission -> PermissionPanel { FsFactory.openAllFilesSettings(context) }
                     loading || loadedPath != listKey -> LoadingState()
@@ -838,10 +866,19 @@ fun BrowserScreen(
                         }
                     }
 
-                    shown.isEmpty() -> EmptyState(
-                        title = if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else Tr.t("This folder is empty"),
-                        icon = if (query.isNotBlank()) Icons.Filled.SearchOff else Icons.Filled.FolderOpen,
-                    )
+                    shown.isEmpty() -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                        // Inside a vertical scroll with no overflow: a non-scrollable empty state
+                        // would swallow the pull gesture, so an empty folder could not refresh.
+                        val viewportHeight = maxHeight
+                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            Box(Modifier.fillMaxWidth().height(viewportHeight)) {
+                                EmptyState(
+                                    title = if (query.isNotBlank()) "No file matches \"${query.trim()}\"" else Tr.t("This folder is empty"),
+                                    icon = if (query.isNotBlank()) Icons.Filled.SearchOff else Icons.Filled.FolderOpen,
+                                )
+                            }
+                        }
+                    }
 
                     viewMode == ViewMode.GRID3 || viewMode == ViewMode.GRID4 -> LazyVerticalGrid(
                         columns = GridCells.Fixed(if (viewMode == ViewMode.GRID3) 3 else 4),

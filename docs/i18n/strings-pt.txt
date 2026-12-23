@@ -528,3 +528,4 @@
 0529 = Médio
 0530 = Grande
 0531 = Muito grande
+0532 = Não foi possível atualizar esta pasta:

@@ -528,3 +528,4 @@
 0529 = Medium
 0530 = Large
 0531 = Extra large
+0532 = Could not refresh this folder:
