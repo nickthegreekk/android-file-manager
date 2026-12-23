@@ -548,3 +548,4 @@
 0549 = 3 minutos
 0550 = 5 minutos
 0551 = 10 minutos
+0552 = Imagem sobre imagem

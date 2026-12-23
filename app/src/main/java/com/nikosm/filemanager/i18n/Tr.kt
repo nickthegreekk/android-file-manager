@@ -553,6 +553,7 @@ object Tr {
         "3 minutes" to "3 λεπτά",
         "5 minutes" to "5 λεπτά",
         "10 minutes" to "10 λεπτά",
+        "Picture-in-picture" to "Εικόνα εντός εικόνας",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1090,6 +1091,7 @@ object Tr {
         "3 minutes" to "3 minutos",
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
+        "Picture-in-picture" to "Imagen en imagen",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1626,6 +1628,7 @@ object Tr {
         "3 minutes" to "3 minutos",
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
+        "Picture-in-picture" to "Imagem sobre imagem",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2160,6 +2163,7 @@ object Tr {
         "3 minutes" to "3 minutos",
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
+        "Picture-in-picture" to "Imagem sobre imagem",
     )
 
     private fun current(): String {

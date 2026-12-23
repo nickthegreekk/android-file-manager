@@ -52,6 +52,12 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Leaving the app while a video plays shrinks it into Picture-in-Picture.
+        com.nikosm.filemanager.ui.VideoPip.tryEnter()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

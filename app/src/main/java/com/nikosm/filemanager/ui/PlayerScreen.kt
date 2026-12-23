@@ -96,6 +96,10 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import android.app.PictureInPictureParams
+import android.util.Rational
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.ui.platform.LocalConfiguration
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.MediaInfo
@@ -199,6 +203,46 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
     // Sensor rotation for video only, and only for this activity — the system auto-rotate setting
     // is never touched. The manifest's configChanges keeps the player alive through the rotation.
     val activity = remember(context) { context.findActivity() }
+    // Picture-in-Picture: a playing video keeps going in a small window when the user leaves the
+    // app. LocalConfiguration makes this recompose when the activity enters/leaves PiP.
+    val configuration = LocalConfiguration.current
+    val inPip = remember(configuration, activity) { activity?.isInPictureInPictureMode == true }
+
+    fun videoAspect(): Rational {
+        val vs = (controller as? ExoPlayer)?.videoSize
+        val w = vs?.width ?: 0
+        val h = vs?.height ?: 0
+        if (w <= 0 || h <= 0) return Rational(16, 9)
+        val r = (w.toFloat() / h).coerceIn(0.42f, 2.39f)
+        return Rational((r * 1000).roundToInt(), 1000)
+    }
+
+    fun enterPip() {
+        val act = activity ?: return
+        if (act.isInPictureInPictureMode) return
+        runCatching {
+            act.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(videoAspect()).build())
+        }
+    }
+
+    DisposableEffect(video, playing, activity) {
+        if (video && playing) {
+            val action: () -> Boolean = {
+                val act = activity
+                if (act == null || act.isInPictureInPictureMode) {
+                    false
+                } else {
+                    runCatching {
+                        act.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(videoAspect()).build())
+                    }.getOrDefault(false)
+                }
+            }
+            VideoPip.enter = action
+            onDispose { if (VideoPip.enter === action) VideoPip.enter = null }
+        } else {
+            onDispose { }
+        }
+    }
     val baseOrientation = remember(activity) {
         activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
@@ -213,9 +257,9 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
 
     // Full screen for video: no system bars, they come back transiently on an edge swipe and are
     // restored when the player screen is left.
-    DisposableEffect(video) {
+    DisposableEffect(video, inPip) {
         val window = activity?.window
-        if (video && window != null) {
+        if (video && window != null && !inPip) {
             val bars = WindowCompat.getInsetsController(window, view)
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars.hide(WindowInsetsCompat.Type.systemBars())
@@ -435,7 +479,8 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .pointerInput(controller) {
+                        .pointerInput(controller, inPip) {
+                            if (inPip) return@pointerInput
                             detectTapGestures(
                                 onTap = { controlsVisible = !controlsVisible },
                                 onDoubleTap = {
@@ -444,7 +489,8 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                                 },
                             )
                         }
-                        .pointerInput(controller) {
+                        .pointerInput(controller, inPip) {
+                            if (inPip) return@pointerInput
                             var brightness = false
                             var startFraction = 0f
                             var moved = 0f
@@ -487,7 +533,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                         )
                     }
                 }
-                if (controlsVisible) {
+                if (controlsVisible && !inPip) {
                     Row(
                         Modifier
                             .align(Alignment.TopCenter)
@@ -509,6 +555,9 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                         )
                         IconButton(onClick = { openInfo() }) {
                             Icon(Icons.Filled.Info, contentDescription = Tr.t("Info"), tint = Color.White)
+                        }
+                        IconButton(onClick = { enterPip() }) {
+                            Icon(Icons.Filled.PictureInPictureAlt, contentDescription = Tr.t("Picture-in-picture"), tint = Color.White)
                         }
                         SubtitleAction(textTracks, controller, tint = Color.White)
                     }
@@ -573,7 +622,7 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                     OpenWithFallbackButton(storageId = storageId, path = path, dark = true, onFailed = { error = it })
                 }
             }
-            notice?.let { text ->
+            if (!inPip) notice?.let { text ->
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),

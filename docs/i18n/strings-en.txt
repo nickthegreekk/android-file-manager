@@ -548,3 +548,4 @@
 0549 = 3 minutes
 0550 = 5 minutes
 0551 = 10 minutes
+0552 = Picture-in-picture
