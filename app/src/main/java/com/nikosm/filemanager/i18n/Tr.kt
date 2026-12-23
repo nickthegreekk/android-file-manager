@@ -535,6 +535,9 @@ object Tr {
         "Extra large" to "Πολύ μεγάλο",
         "Could not refresh this folder:" to "Δεν ήταν δυνατή η ανανέωση αυτού του φακέλου:",
         "Saved backups to Download/AppBackups" to "Αποθηκεύτηκαν αντίγραφα στο Download/AppBackups",
+        "Cache" to "Προσωρινή μνήμη",
+        "Cached thumbnails and temporary files" to "Μικρογραφίες και προσωρινά αρχεία στη μνήμη",
+        "Cache cleared" to "Η προσωρινή μνήμη διαγράφηκε",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1054,6 +1057,9 @@ object Tr {
         "Extra large" to "Muy grande",
         "Could not refresh this folder:" to "No se pudo actualizar esta carpeta:",
         "Saved backups to Download/AppBackups" to "Copias guardadas en Download/AppBackups",
+        "Cache" to "Caché",
+        "Cached thumbnails and temporary files" to "Miniaturas y archivos temporales en caché",
+        "Cache cleared" to "Caché borrada",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1573,6 +1579,8 @@ object Tr {
         "Extra large" to "Muito grande",
         "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
         "Saved backups to Download/AppBackups" to "Cópias guardadas em Download/AppBackups",
+        "Cached thumbnails and temporary files" to "Miniaturas e ficheiros temporários em cache",
+        "Cache cleared" to "Cache limpa",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2090,6 +2098,8 @@ object Tr {
         "Extra large" to "Muito grande",
         "Could not refresh this folder:" to "Não foi possível atualizar esta pasta:",
         "Saved backups to Download/AppBackups" to "Cópias salvas em Download/AppBackups",
+        "Cached thumbnails and temporary files" to "Miniaturas e arquivos temporários em cache",
+        "Cache cleared" to "Cache limpa",
     )
 
     private fun current(): String {

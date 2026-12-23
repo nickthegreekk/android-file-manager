@@ -530,3 +530,6 @@
 0531 = Extra large
 0532 = Could not refresh this folder:
 0533 = Saved backups to Download/AppBackups
+0534 = Cache
+0535 = Cached thumbnails and temporary files
+0536 = Cache cleared

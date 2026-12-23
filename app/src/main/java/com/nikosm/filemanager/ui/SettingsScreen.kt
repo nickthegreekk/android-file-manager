@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -72,6 +73,8 @@ import com.nikosm.filemanager.data.Storage
 import com.nikosm.filemanager.data.SyncScheduler
 import com.nikosm.filemanager.ui.theme.accentHexToColor
 import com.nikosm.filemanager.fs.SuRootShell
+import com.nikosm.filemanager.data.FsFactory
+import com.nikosm.filemanager.data.ThumbDb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -281,6 +284,40 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     title = Tr.t("Backup & restore"),
                     desc = Tr.t("Encrypted copy of settings, servers, passwords, sync pairs and keys"),
                     onClick = onOpenBackup,
+                )
+            }
+
+            SectionTitle(Tr.t("Cache"))
+            SettingsCard {
+                var cacheBytes by remember { mutableStateOf(-1L) }
+                var cacheTick by remember { mutableIntStateOf(0) }
+                LaunchedEffect(cacheTick) {
+                    cacheBytes = withContext(Dispatchers.IO) {
+                        val temp = FsFactory.tempRoot(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                        ThumbDb.totalBytes(context) + temp
+                    }
+                }
+                SettingsRow(
+                    title = Tr.t("Cached thumbnails and temporary files"),
+                    desc = if (cacheBytes < 0) "…" else formatBytes(cacheBytes),
+                    trailing = {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    val freed = withContext(Dispatchers.IO) {
+                                        val temp = FsFactory.tempRoot(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                        val before = ThumbDb.totalBytes(context) + temp
+                                        ThumbDb.clear(context)
+                                        FsFactory.clearTempRoot(context)
+                                        Thumbs.clearMemory()
+                                        before
+                                    }
+                                    Toast.makeText(context, Tr.t("Cache cleared") + " (" + formatBytes(freed) + ")", Toast.LENGTH_SHORT).show()
+                                    cacheTick++
+                                }
+                            },
+                        ) { Text(Tr.t("Clear")) }
+                    },
                 )
             }
 

@@ -58,6 +58,14 @@ object FsFactory {
     /** Scratch folder for files opened straight out of an archive (cacheDir/archive_tmp). */
     fun tempRoot(context: Context): File = File(context.applicationContext.cacheDir, "archive_tmp").apply { mkdirs() }
 
+    /** Deletes the archive scratch files (called when the app starts; they are rebuilt on demand). */
+    fun clearTempRoot(context: Context) {
+        val dir = File(context.applicationContext.cacheDir, "archive_tmp")
+        runCatching {
+            dir.listFiles()?.forEach { it.deleteRecursively() }
+        }
+    }
+
     /** True when the user granted "All files access" (MANAGE_EXTERNAL_STORAGE). */
     fun hasSharedAccess(): Boolean = Environment.isExternalStorageManager()
 

@@ -57,6 +57,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         clearOpenWithCache(this)
         clearShareCache(this)
+        com.nikosm.filemanager.data.FsFactory.clearTempRoot(this)
         Prefs.init(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

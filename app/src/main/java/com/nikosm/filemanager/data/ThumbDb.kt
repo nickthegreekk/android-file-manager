@@ -82,6 +82,29 @@ object ThumbDb {
         }
     }
 
+    /** Sum of the stored thumbnail blobs in bytes (0 when the database is empty or unreadable). */
+    fun totalBytes(context: Context): Long {
+        val d = runCatching { open(context) }.getOrNull() ?: return 0L
+        synchronized(lock) {
+            return runCatching {
+                d.rawQuery("SELECT COALESCE(SUM(bytes), 0) FROM thumbs", null).use { c ->
+                    if (c.moveToFirst()) c.getLong(0) else 0L
+                }
+            }.getOrDefault(0L)
+        }
+    }
+
+    /** Drops every cached thumbnail (the rows are rebuilt on demand). */
+    fun clear(context: Context) {
+        val d = runCatching { open(context) }.getOrNull() ?: return
+        synchronized(lock) {
+            runCatching {
+                d.execSQL("DELETE FROM thumbs")
+            }
+        }
+    }
+
+
     fun delete(context: Context, key: String) {
         val d = runCatching { open(context) }.getOrNull() ?: return
         synchronized(lock) {
