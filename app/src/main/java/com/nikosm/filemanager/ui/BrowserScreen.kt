@@ -374,8 +374,17 @@ fun BrowserScreen(
             val apps = withContext(Dispatchers.IO) { openWithApps(context, name) }
             if (!ask) {
                 val saved = Prefs.openWithDefault(context, ext)?.let { ComponentName.unflattenFromString(it) }
-                val target = saved?.let { c -> apps.firstOrNull { it.component == c } }
+                val target = saved?.let { c ->
+                    apps.firstOrNull { it.component == c }
+                        // An app can answer with a different activity alias between lookups; the
+                        // same package is the same app, so keep the choice and refresh the alias.
+                        ?: apps.firstOrNull { it.component.packageName == c.packageName }
+                }
                 if (target != null) {
+                    if (saved != null && target.component != saved) {
+                        Prefs.setOpenWithDefault(context, ext, target.component.flattenToString(), target.label)
+                        openWithTick++
+                    }
                     launchOpenWithApp(context, storageId, entry.path, target).onFailure { e ->
                         snack.showSnackbar("Open with failed: ${e.message ?: e::class.simpleName}")
                     }
@@ -419,6 +428,12 @@ fun BrowserScreen(
             onAddToVault(listOf(entry.path))
         } else {
             val name = entry.path.name
+            // Office files (docx/xlsx/pptx/odt/ods/…) are ZIP containers: hand them to an installed
+            // office app instead of letting the sniffer route them to the archive viewer.
+            if (isOfficeDoc(name)) {
+                openWithEntry(entry)
+                return
+            }
             if (dispatchOpen(name, entry.path, null)) return
             // No known extension: look at the first bytes and open it as what it really is
             // (an MP4 with no ".mp4", a renamed 7z, a text file with a random extension, …).
@@ -1249,7 +1264,7 @@ fun BrowserScreen(
         OpenWithDialog(
             fileName = owName,
             apps = req.apps,
-            showOpenAsText = !isText(owName) && !isImage(owName) && !isMedia(owName) && !isPdf(owName),
+            showOpenAsText = !isText(owName) && !isImage(owName) && !isMedia(owName) && !isPdf(owName) && !isOfficeDoc(owName),
             onApp = { app, remember ->
                 openWithDialog = null
                 val owExt = extensionOf(owName)

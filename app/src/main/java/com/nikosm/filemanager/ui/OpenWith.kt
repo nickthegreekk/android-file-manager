@@ -17,9 +17,41 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * Office document types, spelled out instead of trusting the device's MimeTypeMap (older ROMs do
+ * not know ODF/OOXML, and an unknown type would hide every office app from the Open with list).
+ */
+private val OFFICE_MIME = mapOf(
+    "doc" to "application/msword",
+    "dot" to "application/msword",
+    "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "dotx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+    "docm" to "application/vnd.ms-word.document.macroEnabled.12",
+    "xls" to "application/vnd.ms-excel",
+    "xlt" to "application/vnd.ms-excel",
+    "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "xltx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+    "xlsm" to "application/vnd.ms-excel.sheet.macroEnabled.12",
+    "ppt" to "application/vnd.ms-powerpoint",
+    "pot" to "application/vnd.ms-powerpoint",
+    "pps" to "application/vnd.ms-powerpoint",
+    "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "potx" to "application/vnd.openxmlformats-officedocument.presentationml.template",
+    "ppsx" to "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+    "pptm" to "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+    "odt" to "application/vnd.oasis.opendocument.text",
+    "ods" to "application/vnd.oasis.opendocument.spreadsheet",
+    "odp" to "application/vnd.oasis.opendocument.presentation",
+    "odg" to "application/vnd.oasis.opendocument.graphics",
+    "odf" to "application/vnd.oasis.opendocument.formula",
+    "odm" to "application/vnd.oasis.opendocument.text-master",
+    "rtf" to "application/rtf",
+)
+
 /** MIME type for a file name, or application/octet-stream when unknown. */
 fun mimeTypeOf(name: String): String {
     val ext = extensionOf(name)
+    OFFICE_MIME[ext]?.let { return it }
     return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
         ?: when (ext) {
             "md" -> "text/markdown"
@@ -40,11 +72,14 @@ fun openWithApps(context: Context, name: String): List<OpenWithApp> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_VIEW).setType(mimeTypeOf(name))
     val seen = HashSet<String>()
+    val seenPackages = HashSet<String>()
     return pm.queryIntentActivities(intent, 0).mapNotNull { ri ->
         val act = ri.activityInfo ?: return@mapNotNull null
         if (act.packageName == context.packageName) return@mapNotNull null
+        // One row per app: an app whose aliases all match the type may be listed twice by the
+        // system (e.g. OpenDocument Reader's STRICT_CATCH and CATCH_ALL); the first match wins.
         val comp = ComponentName(act.packageName, act.name)
-        if (!seen.add(comp.flattenToString())) return@mapNotNull null
+        if (!seen.add(comp.flattenToString()) || !seenPackages.add(act.packageName)) return@mapNotNull null
         OpenWithApp(comp, ri.loadLabel(pm).toString())
     }.sortedBy { it.label.lowercase() }
 }

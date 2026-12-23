@@ -36,4 +36,19 @@ class FormatTest {
         assertEquals(text, chunks.joinToString(""))
         assertEquals(emptyList<String>(), chunkText(""))
     }
+
+    @Test
+    fun officeDocumentsAreRecognisedAndNotArchives() {
+        for (n in listOf("report.docx", "sheet.xlsx", "slides.pptx", "old.doc", "old.xls", "old.ppt",
+                         "notes.odt", "calc.ods", "deck.odp", "draw.odg", "memo.rtf")) {
+            assertTrue(n, isOfficeDoc(n))
+            assertFalse(n, isArchive(n))
+        }
+        for (n in listOf("photo.jpg", "notes.txt", "data.zip", "video.mp4", "doc.pdf")) {
+            assertFalse(n, isOfficeDoc(n))
+        }
+        // The office MIME types are spelled out in the app (no reliance on the device's MimeTypeMap).
+        assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", mimeTypeOf("report.docx"))
+        assertEquals("application/vnd.oasis.opendocument.spreadsheet", mimeTypeOf("calc.ods"))
+    }
 }

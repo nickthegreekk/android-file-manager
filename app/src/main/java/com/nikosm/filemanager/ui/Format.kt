@@ -33,6 +33,18 @@ val TEXT_EXTENSIONS = setOf(
     "env", "mk", "cmake", "dart", "swift", "scala", "groovy", "proto", "diff", "patch", "rst",
     "vue", "desktop",
 )
+/**
+ * Office documents. Most of them are ZIP containers (OOXML, ODF), so they must be handed to an
+ * installed office app instead of being sniffed as archives by the content detector.
+ */
+val OFFICE_EXTENSIONS = setOf(
+    "doc", "docx", "docm", "dot", "dotx",
+    "xls", "xlsx", "xlsm", "xlt", "xltx",
+    "ppt", "pptx", "pptm", "pot", "potx", "pps", "ppsx",
+    "odt", "ods", "odp", "odg", "odf", "odm",
+    "rtf",
+)
+fun isOfficeDoc(name: String): Boolean = extensionOf(name) in OFFICE_EXTENSIONS
 fun isImage(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 fun isText(name: String): Boolean = extensionOf(name) in TEXT_EXTENSIONS
 fun isVideo(name: String): Boolean = extensionOf(name) in VIDEO_EXTENSIONS
@@ -69,7 +81,7 @@ fun fileIcon(name: String, isDirectory: Boolean): ImageVector {
         ext in AUDIO_EXTENSIONS -> Icons.Filled.MusicNote
         ext in IMAGE_EXTENSIONS || ext == "svg" -> Icons.Filled.Image
         ext == "pdf" -> Icons.Filled.PictureAsPdf
-        ext in TEXT_EXTENSIONS -> Icons.Filled.Description
+        ext in TEXT_EXTENSIONS || ext in OFFICE_EXTENSIONS -> Icons.Filled.Description
         else -> Icons.Filled.InsertDriveFile
     }
 }
