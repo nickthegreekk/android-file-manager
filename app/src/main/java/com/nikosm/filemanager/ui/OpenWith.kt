@@ -65,23 +65,36 @@ fun mimeTypeOf(name: String): String {
 data class OpenWithApp(val component: ComponentName, val label: String)
 
 /**
- * The installed apps that can open [name] (ACTION_VIEW for its MIME type; for an unknown type
- * application/octet-stream, i.e. apps registered for any type), minus this app, sorted by label.
+ * The installed apps that can open [name] (ACTION_VIEW for its MIME type), minus this app,
+ * sorted by label. Queried twice: once with the type only (apps whose filter has no scheme) and
+ * once with a content:// URI (apps like LibreOffice whose filter declares the "content" scheme
+ * only — a type-only query misses them). One row per package (aliases of the same app collapse).
  */
 fun openWithApps(context: Context, name: String): List<OpenWithApp> {
     val pm = context.packageManager
-    val intent = Intent(Intent.ACTION_VIEW).setType(mimeTypeOf(name))
+    val mime = mimeTypeOf(name)
+    // A placeholder content URI just to match "content" scheme filters; the real file is sent as
+    // a FileProvider content URI in launchOpenWithApp().
+    val probe = Uri.parse("content://com.nikosm.filemanager.openwith/${Uri.encode(name)}")
+    val intents = listOf(
+        Intent(Intent.ACTION_VIEW).setType(mime),
+        Intent(Intent.ACTION_VIEW).setDataAndType(probe, mime),
+    )
     val seen = HashSet<String>()
     val seenPackages = HashSet<String>()
-    return pm.queryIntentActivities(intent, 0).mapNotNull { ri ->
-        val act = ri.activityInfo ?: return@mapNotNull null
-        if (act.packageName == context.packageName) return@mapNotNull null
-        // One row per app: an app whose aliases all match the type may be listed twice by the
-        // system (e.g. OpenDocument Reader's STRICT_CATCH and CATCH_ALL); the first match wins.
-        val comp = ComponentName(act.packageName, act.name)
-        if (!seen.add(comp.flattenToString()) || !seenPackages.add(act.packageName)) return@mapNotNull null
-        OpenWithApp(comp, ri.loadLabel(pm).toString())
-    }.sortedBy { it.label.lowercase() }
+    val out = ArrayList<OpenWithApp>()
+    for (intent in intents) {
+        for (ri in pm.queryIntentActivities(intent, 0)) {
+            val act = ri.activityInfo ?: continue
+            if (act.packageName == context.packageName) continue
+            // One row per app: an app whose aliases all match the type may be listed twice by
+            // the system (e.g. OpenDocument Reader's STRICT_CATCH and CATCH_ALL); the first wins.
+            val comp = ComponentName(act.packageName, act.name)
+            if (!seen.add(comp.flattenToString()) || !seenPackages.add(act.packageName)) continue
+            out += OpenWithApp(comp, ri.loadLabel(pm).toString())
+        }
+    }
+    return out.sortedBy { it.label.lowercase() }
 }
 
 /** The app's icon as a bitmap (load off the main thread; null when the app is gone). */
