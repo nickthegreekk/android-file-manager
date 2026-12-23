@@ -52,8 +52,11 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
     or **Skip existing**.
   - Deletes on local storage go to an app-managed **Trash** (restore or delete forever); remote
     storages delete permanently with explicit wording.
-- **Folder scroll position**: each folder list remembers where it was scrolled — going into a
-  subfolder and coming back returns to the same spot instead of the top.
+- **Folder scroll position**: each folder list — and the Photos / Videos / Music screens — remembers
+  where it was scrolled: going into a subfolder, or opening a file in the editor or a viewer and
+  coming back, returns to the same spot instead of the top.
+- **Pull to refresh**: swipe down on a folder list (at the top, or on an empty folder) to re-read
+  it in place — the list stays on screen with the refresh indicator while it reloads.
 - **Opened by content, not just the name**: a file with no extension (or one that lies) is
   recognised by its first bytes — MP4/MOV/3GP/MKV/WebM/AVI/FLV/MPEG-TS/PS/WMV and M4A/MP3/FLAC/OGG
   media, JPEG/PNG/GIF/WebP/BMP/TIFF/ICO/HEIF images, PDF, plain text, and archives (7z, zip, rar,
@@ -78,7 +81,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   detected from the file's bytes too, so renamed archives still work. Tapping a file inside an
   archive extracts only that entry to a temporary copy and opens it straight away (text editor,
   image, PDF or player) without extracting the whole archive first; tapping an archive that is
-  inside another archive opens it in the archive viewer (nested archives).
+  inside another archive opens it in the archive viewer (nested archives), and its **Extract here**
+  writes next to the outer archive (not into the invisible temporary folder).
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
 - **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot
@@ -87,7 +91,11 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   screen). Sort by name / size and the Show system apps toggle are in the top-bar **⋮** menu.
   The installer screen for an APK shows the already-installed copy when the app is on the phone —
   "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
-  "Not installed on this phone") — and refreshes after an install.
+  "Not installed on this phone") — and refreshes after an install. If the APK is signed with a
+  different key than the installed app, the screen says so plainly and offers **Uninstall the
+  installed app** (its system page) instead of only the raw installer failure. Backups run in
+  parallel: several apps can be backed up at once (up to four copies at a time, a spinner on each
+  row, one summary snackbar at the end).
 - **Transfers**: a foreground service mirrors copy/move progress into a notification with a Cancel
   action; the in-app progress banner shows the file name, bytes and the current speed (MB/s) on its
   own line, and can be hidden or cancelled.
@@ -113,10 +121,12 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
     (Yes moves the vault item to the vault trash).
   - The vault has its own **Vault trash** (restore, delete forever, empty — all with
     confirmations) — separate from the normal Trash. Search never enters the vault.
-  - Leaving the vault, switching tabs, backgrounding the app, or **3 minutes without a touch**
-    locks it; a locked vault asks for the password/fingerprint first. The lock waits while a
-    copy/move that reads or writes the vault is running, then locks as soon as the transfer ends.
-    Settings → Security has **Change vault password**, **Vault settings** (fingerprint, lock now),
+  - Leaving the vault, switching tabs, backgrounding the app, or **the auto-lock time without a
+    touch** locks it (Settings → Security → **Vault auto-lock**, or Vault settings: Never / 1 / 3 /
+    5 / 10 minutes; default 3); a locked vault asks for the password/fingerprint first. The lock
+    waits while a copy/move that reads or writes the vault is running, then locks as soon as the
+    transfer ends. Settings → Security has **Change vault password**, **Vault settings**
+    (fingerprint, lock now),
     **Vault trash** and **Backup & restore** rows, each opening its screen with inline unlock.
 - **Encrypted backup** (Settings → Security → **Backup & restore**): exports a password-protected
   file via the SAF picker containing settings, servers and their passwords, SFTP keys, sync pairs,
@@ -170,6 +180,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   e.g. a 3GP the built-in player cannot decode goes to VLC, or a broken ZIP to another archive app.
   Local files are shared in place; remote (SMB/SFTP) files are copied to the cache for the
   receiving app.
+- **Office documents** (`docx`, `xlsx`, `pptx`, `doc`, `xls`, `ppt`, `odt`, `ods`, `odp`, `odg`,
+  `rtf`, …) are never opened as archives: tapping one opens the **Open with** chooser for the
+  installed office apps (OpenDocument Reader, Microsoft Word/Excel, Google Docs/Sheets, …) and
+  remembers the choice per extension like any other type.
 - **Saving a shared file**: when another app shares a file to File Manager (Share → File
   Manager), a **Save to…** dialog asks where it goes: pick a storage (Internal storage, App files,
   removable volumes or a server), browse to the folder, optionally create one, then **Use this
@@ -190,7 +204,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   extension so AC-3/E-AC3/DTS/TrueHD tracks the platform cannot decode still play. An **(i) Info**
   button (top bar for audio, controls row for video) opens **Video info** / **Audio info**: size,
   duration, resolution, video codec, frame rate, video bitrate, audio codec, channels, sample
-  rate, audio bitrate, container and total bitrate.
+  rate, audio bitrate, container and total bitrate. **Picture-in-picture**: leaving the app while a
+  video plays shrinks it into a floating window (or tap the PiP button in the video controls); the
+  player's own controls and gestures stay out of the way while in the small window.
 - **Text editor** (save, discard guard; keeps the file's encoding — UTF-8, UTF-16 with BOM, or
   Latin-1 as a fallback — so non-UTF-8 text is neither garbled on open nor corrupted on save).
   A file that does not look like text (NUL or many control characters — encrypted or binary data)
@@ -199,7 +215,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   so large files (e.g. an encrypted 1.3 MB JSON backup) stay responsive; over 2 MB is refused.
   The **⋮** menu has **Find in text** (search bar with match count and Previous/Next, every match
   highlighted, the current one stronger), **Wrap lines**, **Line numbers** (gutter), and **Text
-  size** (Small / Medium / Large / Extra large) — all persisted.
+  size** (Small / Medium / Large / Extra large) — all persisted. Find also offers **Replace** and
+  **Replace all** (with a "Replaced N" note), and the top bar has **Undo / Redo** (a quick typing
+  burst counts as one step).
   **PDF viewer** (pager, pinch/double-tap zoom). Print is in the **⋮** menu on both.
 - **Print** PDFs, images and text through the system print dialog (Save as PDF or a print service).
 - **Photos / Videos / Music** screens from Home: MediaStore lists, the same **View** button (List,
@@ -232,7 +250,9 @@ navigation rows with a chevron.
   connection failures reconnect once.
 - **Thumbnails & metadata**: thumbnails (browser, Photos/Videos, Immich) are stored as rows in a
   SQLite database (`databases/thumbs.db`) instead of loose image files, bounded by age (30 days)
-  and total size (100 MB); at most four thumbnails are built at once; EXIF (orientation and
+  and total size (100 MB); **Settings → Cache** shows that size together with the archive temporary
+  files and has a **Clear** button, and the archive temp folder is emptied on every app start; at
+  most four thumbnails are built at once; EXIF (orientation and
   Picture info) is read from the first 256 KB of a file instead of the whole photo, and the
   photo/video date extraction is cached per file version.
 - **Large folders**: filtering and sorting are memoized, so a folder with thousands of files opens

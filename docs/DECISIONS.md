@@ -2698,3 +2698,63 @@ Ships the seven unreleased commits after 1.0.30:
 - 2e1dea9 README + DECISIONS for the batch.
 Version 1.0.31 (code 33). 141 tests green (app 47, fs 21, sync 39, sftp 17, smb 6, vault 11).
 
+## Unreleased (after 1.0.31) — batch 2: pull-to-refresh, office docs, parallel app backup, scroll restore across screens, cache cleanup, nested extract target, editor replace/undo, installer key check, vault auto-lock, video PiP
+
+User batch ("go slow, test then continue"), each committed and checked on the Redmi debug build:
+- ee300a3 **Pull to refresh** on the browser folder list: material3 PullToRefreshBox around the
+  list; refreshFromPull() re-lists without setting loading (no spinner swap, no scroll clamp);
+  EmptyState wrapped in a verticalScroll+BoxWithConstraints so an empty folder accepts the pull;
+  string 0532.
+- 1b59822 **Office documents**: OFFICE_EXTENSIONS/isOfficeDoc in Format.kt (doc, docx, docm, dot,
+  dotx, xls, xlsx, xlsm, xlt, xltx, ppt, pptx, pptm, pot, potx, pps, ppsx, odt, ods, odp, odg,
+  odf, odm, rtf); BrowserScreen.openEntry routes them to openWithEntry BEFORE sniffing (they are
+  ZIPs and would have opened in the archive viewer); OFFICE_MIME table in OpenWith.kt checked
+  before MimeTypeMap (devices without ODF/OOXML types); openWithApps dedupes per package (an app
+  with several matching aliases shows once); remembered default falls back to the same package
+  when the activity alias changes (ODR STRICT_CATCH ↔ CATCH_ALL) and refreshes the stored
+  component; showOpenAsText off for office docs; fileIcon Description; FormatTest
+  officeDocumentsAreRecognisedAndNotArchives.
+- 5f207a6 **App backup in parallel**: AppsScreen busy = SnapshotStateList of packageNames,
+  Semaphore(4) gate, one coroutine per app, doneNames summary → one snackbar ("Saved backups to
+  Download/AppBackups (N)") or the single Saved message; failures name the app; string 0533.
+- 54af423 **Scroll restore across a file visit**: new ui/BrowserScroll.kt (object, map key
+  storage|path → Pos(index, offset) for list and grid separately, forget(), saves drop 0/0);
+  BrowserScreen creates LazyListState/LazyGridState from the saved Pos when the remember map has
+  no state for the path, keeps it updated with snapshotFlow and DisposableEffect onDispose;
+  BrowserScrollTest.
+- 7f72f35 **Media screens scroll restore**: MediaScreen list/grid states keyed
+  "media|kind|sort|album" in BrowserScroll, same snapshotFlow/onDispose saving.
+- c693cd3 **Cache**: FsFactory.clearTempRoot() called from MainActivity.onCreate next to
+  clearOpenWithCache/clearShareCache; ThumbDb.totalBytes()/clear(); Settings → Cache card shows
+  thumbnails DB + archive_tmp size with a Clear button (ThumbDb.clear, clearTempRoot,
+  Thumbs.clearMemory, toast "Cache cleared (freed)"); strings 0534-0536.
+- 74bed75 **Nested Extract here**: extractArchive(fs, path, cacheDir, destFs = fs,
+  destParent = null, onProgress) writes via destFs into destParent; ArchiveScreen(extractTo:
+  Pair<sid, folder>?) uses it (resolves destFs) and disables Extract here for temp without a
+  target; archive route has xstorage/xpath args; FileManagerApp passes the outer archive's folder
+  when opening an archive from another archive; unit test extractArchiveIntoAnotherFolder.
+- a735b7a **Editor Replace + Undo/Redo**: replaceWith field row (Replace / Replace all), replace
+  adds an undo snapshot, re-finds next match, "Replaced N" snackbar; undoStack/redoStack of
+  TextFieldValue (cap 100), typing burst (<700 ms, ±1 char) coalesced, top-bar Undo/Redo
+  IconButtons (AutoMirrored Undo/Redo), programmatic edits reset burst; strings 0537-0542.
+- eceec54 + c75f253 **Installer key check**: ApkFileInfo.signerDigest (SHA-256 of base APK signing
+  cert via getPackageArchiveInfo GET_SIGNING_CERTIFICATES), SignatureMatch {MATCH, DIFFERENT,
+  UNKNOWN}, signatureMatch() compares with getPackageInfo(pkg, GET_SIGNING_CERTIFICATES),
+  isSignatureMismatchMessage() catches UPDATE_INCOMPATIBLE / "signatures do not match",
+  uninstallApp() (packageInstaller.uninstall else app details page). InstallerScreen shows the
+  different-key notice + "Uninstall the installed app" button, maps mismatch failures, and
+  refreshes installed + signature on ON_RESUME; strings 0543-0544. (Device: uninstall call threw
+  and fell back to the app info page; acceptable.)
+- 4bfc4ef **Vault auto-lock**: Prefs vault_lock_minutes (default 3; choices 0,1,3,5,10; setter
+  validates), VAULT_IDLE_LOCK_MS const removed, FileManagerApp idle loop keyed on
+  (vaultUnlocked, vaultLockMinutes), 0 = never; dropdown in Settings → Security ("Vault auto-lock")
+  and in Vault settings (vaultLockLabel()); strings 0545-0551.
+- 0e2f68d **Video PiP**: manifest supportsPictureInPicture; VideoPip object + MainActivity
+  onUserLeaveHint → tryEnter(); PlayerScreen builds PictureInPictureParams with aspect ratio from
+  ExoPlayer.videoSize (clamped 0.42..2.39, fallback 16:9), registers the action while video &&
+  playing, PiP button in the video controls (Icons.Filled.PictureInPictureAlt), inPip from
+  LocalConfiguration + isInPictureInPictureMode hides controls/notices, disables gesture
+  pointerInputs, keys the full-screen bars effect on (video, inPip); string 0552.
+Tests: 144 (app 50, fs 21, sync 39, sftp 17, smb 6, vault 11) green. README sections updated.
+Version still 1.0.31 (code 33) / unreleased; next release 1.0.32.
+
