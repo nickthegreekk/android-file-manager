@@ -509,3 +509,6 @@
 0510 = instalada a
 0511 = atualizada a
 0512 = Não está instalada neste telemóvel
+0513 = Isto não parece um ficheiro de texto
+0514 = Pode ser um ficheiro encriptado ou binário. Ainda pode tentar vê-lo como texto.
+0515 = Mostrar como texto

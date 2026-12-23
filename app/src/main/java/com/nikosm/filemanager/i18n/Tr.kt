@@ -514,6 +514,9 @@ object Tr {
         "installed on" to "εγκαταστάθηκε στις",
         "updated on" to "ενημερώθηκε στις",
         "Not installed on this phone" to "Δεν είναι εγκατεστημένη σε αυτό το τηλέφωνο",
+        "This does not look like a text file" to "Αυτό δεν μοιάζει με αρχείο κειμένου",
+        "It may be an encrypted or binary file. You can still try to view it as text." to "Μπορεί να είναι κρυπτογραφημένο ή δυαδικό αρχείο. Μπορείτε να δοκιμάσετε να το δείτε ως κείμενο.",
+        "Show as text" to "Εμφάνιση ως κείμενο",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1012,6 +1015,9 @@ object Tr {
         "installed on" to "instalada el",
         "updated on" to "actualizada el",
         "Not installed on this phone" to "No está instalada en este teléfono",
+        "This does not look like a text file" to "Esto no parece un archivo de texto",
+        "It may be an encrypted or binary file. You can still try to view it as text." to "Puede ser un archivo cifrado o binario. Aun así puedes intentar verlo como texto.",
+        "Show as text" to "Mostrar como texto",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1510,6 +1516,9 @@ object Tr {
         "installed on" to "instalada a",
         "updated on" to "atualizada a",
         "Not installed on this phone" to "Não está instalada neste telemóvel",
+        "This does not look like a text file" to "Isto não parece um ficheiro de texto",
+        "It may be an encrypted or binary file. You can still try to view it as text." to "Pode ser um ficheiro encriptado ou binário. Ainda pode tentar vê-lo como texto.",
+        "Show as text" to "Mostrar como texto",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2006,6 +2015,9 @@ object Tr {
         "installed on" to "instalado em",
         "updated on" to "atualizado em",
         "Not installed on this phone" to "Não está instalado neste celular",
+        "This does not look like a text file" to "Isto não parece um arquivo de texto",
+        "It may be an encrypted or binary file. You can still try to view it as text." to "Pode ser um arquivo criptografado ou binário. Você ainda pode tentar visualizá-lo como texto.",
+        "Show as text" to "Mostrar como texto",
     )
 
     private fun current(): String {

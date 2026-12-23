@@ -509,3 +509,6 @@
 0510 = instalada el
 0511 = actualizada el
 0512 = No está instalada en este teléfono
+0513 = Esto no parece un archivo de texto
+0514 = Puede ser un archivo cifrado o binario. Aun así puedes intentar verlo como texto.
+0515 = Mostrar como texto

@@ -509,3 +509,6 @@
 0510 = installed on
 0511 = updated on
 0512 = Not installed on this phone
+0513 = This does not look like a text file
+0514 = It may be an encrypted or binary file. You can still try to view it as text.
+0515 = Show as text

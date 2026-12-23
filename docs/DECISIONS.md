@@ -2571,3 +2571,18 @@ User: "nothing more, can you check for bugs and logic errors?"
   password error mapping, openWithApps dedupe/self-exclusion, launchOpenWithApp explicit intent +
   URI grant, openWithEntry stale-default forgetting, InstallerScreen refresh on Finished, player
   error overlay, vault resetBiometric/enroll flow, RootFs quoting/parsing. 128 tests green.
+
+## Unreleased (after 1.0.29) — non-text guard in the editor (encrypted/binary ".json" crash report)
+
+User: "whenever i try to read an encrypted json file the app crashes (a backup export of my other
+app)".
+- Could not reproduce a crash on the Redmi (Android 13, debug): 4 KB random bytes named .json,
+  UTF-16LE-BOM + random, Latin-1 0x80 run, base64 JSON — all opened with the app alive (the
+  uiautomator dump crashes on U+0000, the app does not). Root cause on the daily driver (Android
+  16) not known yet — stack trace requested.
+- TextCodec.looksBinary(text): NUL character, or > 3 % C0 control chars (tab/newline/CR/FF
+  excluded) in the first 8192 chars → binary. TextEditorScreen: binary content is NOT put in the
+  editor; shows ErrorState "This does not look like a text file" / "It may be an encrypted or
+  binary file. You can still try to view it as text." with buttons "Show as text" (forceText →
+  view raw anyway) and Open with…. Strings 0513–0515 ×5. Test binaryContentIsDetected (129 tests).
+- Redmi check: random bin.json → notice shown; Show as text → editor with the bytes, app alive.

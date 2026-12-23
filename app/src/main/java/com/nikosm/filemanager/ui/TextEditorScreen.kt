@@ -79,6 +79,8 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
+    var binaryNotice by remember { mutableStateOf(false) }
+    var forceText by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var size by remember { mutableLongStateOf(0L) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -99,10 +101,17 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                 error = Tr.t("Too large to edit here (limit 2 MB)")
             } else {
                 val decoded = TextCodec.decode(loaded)
-                text = decoded.text
-                encoding = decoded.encoding
-                original = text
-                size = loaded.size.toLong()
+                if (!forceText && TextCodec.looksBinary(decoded.text)) {
+                    // Encrypted/compressed/binary content: do not dump it into the editor as
+                    // garbage (and do not risk the UI with control characters); offer a choice.
+                    binaryNotice = true
+                } else {
+                    binaryNotice = false
+                    text = decoded.text
+                    encoding = decoded.encoding
+                    original = text
+                    size = loaded.size.toLong()
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -193,6 +202,20 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                 loading = true
                                 reload++
                             }) { Text(Tr.t("Retry")) }
+                            OpenWithFallbackButton(storageId = storageId, path = path)
+                        }
+                    },
+                )
+                binaryNotice -> ErrorState(
+                    title = Tr.t("This does not look like a text file"),
+                    message = Tr.t("It may be an encrypted or binary file. You can still try to view it as text."),
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                forceText = true
+                                loading = true
+                                reload++
+                            }) { Text(Tr.t("Show as text")) }
                             OpenWithFallbackButton(storageId = storageId, path = path)
                         }
                     },

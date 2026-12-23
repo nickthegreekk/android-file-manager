@@ -2,6 +2,8 @@ package com.nikosm.filemanager.data
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextCodecTest {
@@ -43,5 +45,13 @@ class TextCodecTest {
         val enc = TextCodec.encode("café Ελλάδα", TextCodec.Encoding.LATIN1)
         assertEquals(TextCodec.Encoding.UTF8, enc.encoding)
         assertEquals("café Ελλάδα", enc.bytes.toString(Charsets.UTF_8))
+    }
+
+    @Test fun binaryContentIsDetected() {
+        assertTrue(TextCodec.looksBinary(TextCodec.decode(ByteArray(512) { (it * 37 + 11).toByte() }).text))
+        assertTrue(TextCodec.looksBinary("plain\u0000text"))
+        assertFalse(TextCodec.looksBinary("just some text\nwith lines\tand tabs\r\n"))
+        assertFalse(TextCodec.looksBinary("café ✓ Ελληνικά"))
+        assertFalse(TextCodec.looksBinary(""))
     }
 }

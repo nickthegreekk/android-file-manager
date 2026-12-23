@@ -39,6 +39,23 @@ object TextCodec {
         }
     }
 
+    /**
+     * True when decoded text looks like binary data rather than text: a NUL character, or more
+     * than 3% control characters (other than tab, newline, carriage return, form feed) in the
+     * first 8192 characters. Encrypted or compressed files decoded through Latin-1 look like this.
+     */
+    fun looksBinary(text: String): Boolean {
+        if (text.isEmpty()) return false
+        val n = minOf(text.length, 8192)
+        var bad = 0
+        for (i in 0 until n) {
+            val c = text[i]
+            if (c == '\u0000') return true
+            if (c < ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\u000C') bad++
+        }
+        return bad * 100 > n * 3
+    }
+
     fun encode(text: String, encoding: Encoding): Encoded = when {
         encoding == Encoding.LATIN1 && text.any { it.code > 0xFF } ->
             Encoded(text.toByteArray(Charsets.UTF_8), Encoding.UTF8)
