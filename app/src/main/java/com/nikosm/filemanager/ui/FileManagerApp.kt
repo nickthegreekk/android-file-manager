@@ -490,20 +490,33 @@ fun FileManagerApp(
                 }
             }
             composable(
-                route = "archive?storage={storage}&path={path}",
+                route = "archive?storage={storage}&path={path}&xstorage={xstorage}&xpath={xpath}",
                 arguments = listOf(
                     navArgument("storage") { type = NavType.StringType },
                     navArgument("path") { type = NavType.StringType },
+                    navArgument("xstorage") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("xpath") { type = NavType.StringType; defaultValue = "" },
                 ),
             ) { entry ->
+                val aSid = entry.arguments?.getString("storage") ?: APP_FILES_ID
+                val aPath = decodePath(entry.arguments?.getString("path"))
+                // Where an extraction of a nested archive goes: the folder of the outer archive
+                // (passed along as xstorage/xpath while browsing archives inside the temp folder).
+                val xSid = entry.arguments?.getString("xstorage")?.takeIf { it.isNotEmpty() }
+                val xEnc = entry.arguments?.getString("xpath")
+                val extractTo = if (xSid != null && !xEnc.isNullOrEmpty()) xSid to decodePath(xEnc) else null
                 ArchiveScreen(
-                    storageId = entry.arguments?.getString("storage") ?: APP_FILES_ID,
-                    path = decodePath(entry.arguments?.getString("path")),
+                    storageId = aSid,
+                    path = aPath,
                     onBack = { nav.popBackStack() },
+                    extractTo = extractTo,
                     onOpenKind = { kind, sid, file ->
                         val enc = encodePath(file)
                         val route = when (kind) {
-                            "archive" -> "archive?storage=$sid&path=$enc"
+                            "archive" -> {
+                                val dest = extractTo ?: (aSid to (aPath.parent ?: FsPath.Root))
+                                "archive?storage=$sid&path=$enc&xstorage=${dest.first}&xpath=${encodePath(dest.second)}"
+                            }
                             "text" -> "text?storage=$sid&path=$enc"
                             "image" -> "image?storage=$sid&path=$enc&gallery=0"
                             "pdf" -> "pdf?storage=$sid&path=$enc"

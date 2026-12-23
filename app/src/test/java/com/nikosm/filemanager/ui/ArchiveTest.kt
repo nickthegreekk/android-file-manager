@@ -236,4 +236,21 @@ class ArchiveTest {
         assertEquals(listOf("inside.txt"), listArchive(LocalFs(dir2.toPath()), FsPath.of("inner.zip"), dir2).map { it.name })
         assertTrue(nested.length() > 0)
     }
+
+    @Test
+    fun extractArchiveIntoAnotherFolder() = runBlocking {
+        val srcDir = tmp.newFolder()
+        val dstDir = tmp.newFolder()
+        val f = fs(srcDir)
+        val dst = fs(dstDir)
+        f.put("t.zip", zipWith("a.txt" to "hello", "d/b.txt" to "deep"))
+        // Like a nested archive opened from the temp folder: the source is elsewhere, the files
+        // must land in the destination folder / storage, not next to the source.
+        val summary = extractArchive(f, FsPath.of("t.zip"), srcDir, destFs = dst, destParent = FsPath.Root) { }
+        assertTrue(summary, summary.contains("into t/"))
+        assertEquals("hello", dst.text("t/a.txt"))
+        assertEquals("deep", dst.text("t/d/b.txt"))
+        assertFalse(File(srcDir, "t").exists())
+        assertFalse(File(srcDir, "t.zip").isDirectory)
+    }
 }

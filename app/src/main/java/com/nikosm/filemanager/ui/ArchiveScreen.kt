@@ -64,6 +64,7 @@ fun ArchiveScreen(
     path: FsPath,
     onBack: () -> Unit,
     onOpenKind: ((String, String, FsPath) -> Unit)? = null,
+    extractTo: Pair<String, FsPath>? = null,
 ) {
     val context = LocalContext.current
     val store = remember { AppStore(context) }
@@ -153,7 +154,16 @@ fun ArchiveScreen(
         scope.launch {
             try {
                 val summary = withContext(Dispatchers.IO) {
-                    extractArchive(f, path, context.cacheDir) { line -> status = line }
+                    // A nested archive lives in the temporary folder: its "Extract here" writes to
+                    // the folder of the outer archive (extractTo), not into the invisible temp dir.
+                    val dest = extractTo
+                    val destFs = if (dest != null) {
+                        FsFactory.resolve(context, store, dest.first)
+                            ?: throw IllegalStateException(Tr.t("Storage not available"))
+                    } else {
+                        f
+                    }
+                    extractArchive(f, path, context.cacheDir, destFs = destFs, destParent = dest?.second) { line -> status = line }
                 }
                 status = summary
                 snack.showSnackbar(summary)
@@ -174,7 +184,7 @@ fun ArchiveScreen(
                 title = { Text(path.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) } },
                 actions = {
-                    TextButton(onClick = { extract() }, enabled = !extracting && !loading && error == null) {
+                    TextButton(onClick = { extract() }, enabled = !extracting && !loading && error == null && (storageId != FsFactory.STORAGE_TEMP || extractTo != null)) {
                         Text(if (extracting) Tr.t("Extracting…") else Tr.t("Extract here"))
                     }
                 },

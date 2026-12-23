@@ -292,16 +292,18 @@ private suspend fun copyStream(input: InputStream, out: OutputStream): Long {
  * for a plain .gz/.xz/.bz2/…). Call on an IO dispatcher. Returns a human summary line. Entry names
  * that would escape the target (absolute, `..`) are skipped; tar symlinks/hard links are skipped.
  */
-internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProgress: (String) -> Unit): String {
+internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, destFs: Fs = fs, destParent: FsPath? = null, onProgress: (String) -> Unit): String {
     val spec = specFor(fs, path) ?: throw IOException("Not a supported archive")
-    val parent = path.parent ?: FsPath.Root
+    // Where the extracted files go: next to the archive by default, or in destParent on destFs
+    // (a nested archive opened from the temporary folder extracts next to the outer archive).
+    val parent = destParent ?: path.parent ?: FsPath.Root
 
     if (spec.container == Container.SINGLE) {
-        val target = parent.child(uniqueExtractName(fs, parent, outputName(spec, path.name)))
+        val target = parent.child(uniqueExtractName(destFs, parent, outputName(spec, path.name)))
         val bytes = try {
             fs.openRead(path).use { raw ->
                 decompress(spec.comp!!, raw).use { inp ->
-                    fs.openWrite(target, WriteMode.Truncate).use { out -> copyStream(inp, out) }
+                    destFs.openWrite(target, WriteMode.Truncate).use { out -> copyStream(inp, out) }
                 }
             }
         } catch (e: CancellationException) {
@@ -313,8 +315,8 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProg
     }
 
     val baseName = spec.stem.ifEmpty { path.name.replace('.', '_') + "_extracted" }
-    val targetRoot = parent.child(uniqueExtractName(fs, parent, baseName))
-    fs.createDirectory(targetRoot)
+    val targetRoot = parent.child(uniqueExtractName(destFs, parent, baseName))
+    destFs.createDirectory(targetRoot)
     var count = 0
     var skipped = 0
     var bytes = 0L
@@ -326,13 +328,13 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, onProg
             return
         }
         if (isDir) {
-            fs.createDirectory(rel.under(targetRoot))
+            destFs.createDirectory(rel.under(targetRoot))
             return
         }
         val dest = rel.under(targetRoot)
-        dest.parent?.let { fs.createDirectory(it) }
+        dest.parent?.let { destFs.createDirectory(it) }
         onProgress("Extracting $entryName")
-        fs.openWrite(dest, WriteMode.Truncate).use { out -> bytes += copyStream(input!!, out) }
+        destFs.openWrite(dest, WriteMode.Truncate).use { out -> bytes += copyStream(input!!, out) }
         count++
     }
 
