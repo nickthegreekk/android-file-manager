@@ -2687,3 +2687,14 @@ Tests: 141 (app 47, fs 21, sync 39, sftp 17, smb 6, vault 11) all green. Device:
 checked for all six items (share save into Download, renamed 7z, extensionless mp4/mkv/mpeg, nested
 zip, archive entry open, editor options + find 1/22, scroll; thumbs.db rows).
 
+## 1.0.31 (code 33) — release: backup restore fix + the six-item batch
+
+Ships the seven unreleased commits after 1.0.30:
+- 0801de7 backup restore AAD fix (restore authenticated the nonce in the header; now headerEnd = after salt like export; BackupCodecTest).
+- 6290a69 shared files choose storage+folder ("Save to…"); per-folder scroll state; thumbnails in SQLite (ThumbDb, databases/thumbs.db).
+- 14bac4a content sniffing (Sniff.kt; archives specFor by bytes, tar inside plain gz; extensionless media/text; player video hint) and archive entries opened from temp + nested archives (STORAGE_TEMP, extractEntryTo).
+- e4b1122 text editor: text size, wrap, line numbers, find in text (Prevs 0517-0531).
+- 09b320d scroll restore fix (loadedPath guard — stale entries clamped scroll to 0).
+- 2e1dea9 README + DECISIONS for the batch.
+Version 1.0.31 (code 33). 141 tests green (app 47, fs 21, sync 39, sftp 17, smb 6, vault 11).
+

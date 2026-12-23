@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.30** (versionCode 32). No ads, no analytics, no cloud; root is optional and off by default
+**Status: 1.0.31** (versionCode 33). No ads, no analytics, no cloud; root is optional and off by default
 (only System storage uses it, when you turn it on in Settings).
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
@@ -121,7 +121,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Encrypted backup** (Settings → Security → **Backup & restore**): exports a password-protected
   file via the SAF picker containing settings, servers and their passwords, SFTP keys, sync pairs,
   bookmarks and SSH host-key pins (AES-256-GCM, PBKDF2 600 000 iterations). Restore merges by id;
-  the vault and Trash are not included.
+  the vault and Trash are not included. Backups exported by earlier versions restore too (1.0.31
+  fixed a header check that made every restore fail).
 
 ### Immich (read-only)
 - **Immich**: sign in with your server address, email and password (the session is kept in the
