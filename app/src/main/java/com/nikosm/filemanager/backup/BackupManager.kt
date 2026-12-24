@@ -210,12 +210,26 @@ object BackupManager {
                 // Only restore a value whose type matches the setting already on this phone: a
                 // mistyped/tampered backup must not make a later getBoolean/getInt throw.
                 if (cur != null && !samePrefType(cur, v)) continue
+                // Store the value as the type the setting already has (JSON numbers may come back
+                // as Int, Long or Double; getLong()/getFloat() would throw on the wrong type).
                 when (v) {
                     is Boolean -> ed.putBoolean(k, v)
                     is String -> ed.putString(k, v)
-                    is Int -> ed.putInt(k, v)
-                    is Long -> if (cur is Int) ed.putInt(k, v.toInt()) else ed.putLong(k, v)
-                    is Double -> ed.putFloat(k, v.toFloat())
+                    is Int -> when (cur) {
+                        is Long -> ed.putLong(k, v.toLong())
+                        is Float -> ed.putFloat(k, v.toFloat())
+                        else -> ed.putInt(k, v)
+                    }
+                    is Long -> when (cur) {
+                        is Int -> ed.putInt(k, v.toInt())
+                        is Float -> ed.putFloat(k, v.toFloat())
+                        else -> ed.putLong(k, v)
+                    }
+                    is Double -> when (cur) {
+                        is Int -> ed.putInt(k, v.toInt())
+                        is Long -> ed.putLong(k, v.toLong())
+                        else -> ed.putFloat(k, v.toFloat())
+                    }
                 }
             }
             ed.apply()

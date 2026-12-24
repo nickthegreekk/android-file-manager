@@ -94,6 +94,7 @@ object VaultManager {
     /** Creates the vault dir and a new random key wrapped by [password]. */
     fun create(context: Context, password: String) {
         appContext = context.applicationContext
+        lockWhenIdle = false
         val (meta, key) = VaultMeta.newVault(password)
         dir(context).mkdirs()
         metaDir(context).mkdirs()
@@ -137,7 +138,7 @@ object VaultManager {
         if (now - lastThumbPrune < 5_000L) return
         lastThumbPrune = now
         runCatching {
-            val keep = HashSet<String >()
+            val keep = HashSet<String>()
             for (e in idx.all()) {
                 // Build the FsPath from segments: FsPath.of("/…") would split a backslash in a name.
                 val p = com.nikosm.filemanager.fs.FsPath(idx.pathOf(e))
@@ -148,6 +149,7 @@ object VaultManager {
     }
 
     fun unlockPassword(context: Context, password: String) {
+        lockWhenIdle = false
         appContext = context.applicationContext
         val meta = readMeta(context) ?: throw IOException("no vault")
         val now = System.currentTimeMillis()
@@ -167,6 +169,7 @@ object VaultManager {
 
     /** Called after a biometric (Keystore) unwrap returned the vault key. */
     fun unlockWithKey(context: Context, k: ByteArray) {
+        lockWhenIdle = false
         appContext = context.applicationContext
         val meta = readMeta(context) ?: throw IOException("no vault")
         val idx = loadIndex(context, k)
@@ -177,13 +180,48 @@ object VaultManager {
     }
 
     fun lock() {
+        lockWhenIdle = false
         synchronized(indexLock) {
             com.nikosm.filemanager.ui.Thumbs.clearMemory()
             vaultKey = null
             index = null
             _unlocked.value = false
-            // Plaintext copies handed to other apps (Open with) from the vault must not outlive it.
-            appContext?.let { runCatching { com.nikosm.filemanager.ui.clearOpenWithCache(it) } }
+        }
+        // Plaintext copies handed to other apps (Open with) from the vault must not outlive it.
+        // Delete them off the calling thread (lock() runs on the main thread from onStop()) and
+        // outside indexLock so disk I/O never blocks the vault.
+        val ctx = appContext
+        if (ctx != null) {
+            Thread {
+                runCatching { com.nikosm.filemanager.ui.clearOpenWithCache(ctx) }
+            }.start()
+        }
+    }
+
+    @Volatile private var lockWhenIdle = false
+
+    /**
+     * Called when the app goes to the background: lock now, or — when a copy/move/export that
+     * touches the vault is still running — as soon as it finishes (locking mid-transfer would
+     * fail the write). [onVaultTransferFinished] completes the deferred lock.
+     */
+    fun lockOnBackground() {
+        if (com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) {
+            lockWhenIdle = true
+        } else {
+            lock()
+        }
+    }
+
+    /** Called when the user comes back to the app: a backgrounded lock no longer applies. */
+    fun cancelBackgroundLock() {
+        lockWhenIdle = false
+    }
+
+    /** Called by FileCopier when its run ended (whether it touched the vault or not). */
+    fun onVaultTransferFinished() {
+        if (lockWhenIdle && !com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) {
+            lock()
         }
     }
 

@@ -100,13 +100,16 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // A copy/move/export that touches the vault may still be running (the transfer foreground
-        // service keeps the process alive). Locking now would wipe the key mid-transfer and the
-        // write would fail with "vault locked" (and drop its part file). In that case the vault is
-        // locked when the transfer ends or by the idle timer (pendingVaultLock in FileManagerApp).
-        if (!com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) {
-            com.nikosm.filemanager.vault.VaultManager.lock()
-        }
+        // Lock the vault; when a copy/move/export that touches the vault is still running the lock
+        // is deferred to the moment that transfer ends (locking mid-transfer would wipe the key and
+        // fail the write with "vault locked"). VaultManager.lockOnBackground() records that.
+        com.nikosm.filemanager.vault.VaultManager.lockOnBackground()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back in the foreground: a lock deferred while backgrounded no longer applies.
+        com.nikosm.filemanager.vault.VaultManager.cancelBackgroundLock()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

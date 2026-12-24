@@ -2855,3 +2855,25 @@ reset/Print guard, ImageViewer keys/single read/MediaScanner, AppBackup .part, B
 FileTransfer clipboard/REPLACE/walk failures, Thumbs vault AAD + 4 MB, Settings/Home threading,
 new text file name), 0303cb4 docs. Version 1.0.33 (code 35), 144 tests green.
 
+## Unreleased (after 1.0.33, next 1.0.34) — follow-up review fixes
+
+Second review pass on the 1.0.33 batch:
+- FileTransfer REPLACE: no pre-delete of the destination. Replacing a same-type file relies on copyTree's
+  .part→rename; a type swap (folder ↔ file) renames the old target aside (".<name>.afm-old" unique) and
+  renames it back if the copy fails, deleting the aside only after success. Same-folder Copy with
+  REPLACE/SKIP skips (it would target the source itself); only Keep both (numbered copy) proceeds.
+- Vault deferred background lock: VaultManager.lockOnBackground() (MainActivity.onStop) locks now or
+  sets lockWhenIdle when a vault transfer is running; FileCopier's finally calls
+  VaultManager.onVaultTransferFinished() which locks then; MainActivity.onResume cancels the pending
+  background lock; create/unlock reset it.
+- FileClipboard.remove(entry) posted to the main looper (Compose snapshot state must not be mutated
+  from Dispatchers.IO).
+- BackupManager pref restore stores by the existing setting type: Int/Long/Double widen/cast to
+  Long/Float/Int as needed (no ClassCastException on getLong/getFloat).
+- Installer confirm: needsContinue always true while a confirmation is pending (BAL may be suppressed
+  silently); EXTRA_CONFIRM_PENDING removed; Finished (install or uninstall) always clears
+  InstallConfirm.pending/needsContinue.
+- VaultManager.lock(): clearOpenWithCache moved out of indexLock onto a background thread; whitespace
+  typo HashSet<… >() fixed.
+Tests: 144 green. Not published; version still 1.0.33 (code 35).
+

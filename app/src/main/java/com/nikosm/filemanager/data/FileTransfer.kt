@@ -188,10 +188,14 @@ object FileCopier {
                     try {
                         val srcFs = fsFor(entry.storageId)
                         val top = srcFs.stat(entry.path)
-                        if (move && entry.storageId == destStorageId && entry.path.parent == destDir) {
-                            // Moving an entry into the folder it already is in: nothing to do.
-                            skipped++
-                            continue
+                        if (entry.storageId == destStorageId && entry.path.parent == destDir) {
+                            // Same folder: a move has nothing to do, and REPLACE/SKIP would target the
+                            // source itself (deleting it as the "old" destination). Only Keep both
+                            // (a numbered copy next to the original) makes sense here.
+                            if (move || onConflict != CopyConflict.KEEP_BOTH) {
+                                skipped++
+                                continue
+                            }
                         }
                         if (top.isDirectory && entry.storageId == destStorageId &&
                             destDir.relativeTo(entry.path) != null
@@ -247,28 +251,55 @@ object FileCopier {
                         current = entry.path.name
                         emit()
                         val dstPath = destDir.child(dstName)
+                        // REPLACE: a same-type file is replaced by copyTree's atomic .part→rename; a
+                        // type swap (folder ↔ file) needs the old target moved aside first. The old
+                        // target is never deleted up front: it is put back if the copy fails.
+                        var aside: FsPath? = null
                         if (targetExists && onConflict == CopyConflict.REPLACE) {
-                            // A file replacing a folder (or a folder replacing a file) cannot be written
-                            // in place; remove the old target first.
-                            try {
-                                dstFs.delete(dstPath, recursive = true)
+                            val dstStat = try {
+                                dstFs.stat(dstPath)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                errors += "${entry.path.name}: ${e.message ?: e::class.simpleName}"
-                                continue
+                                null
+                            }
+                            if (dstStat != null && dstStat.isDirectory != top.isDirectory) {
+                                val backup = destDir.child(uniqueName(".$dstName.afm-old", existing ?: mutableSetOf()))
+                                try {
+                                    dstFs.rename(dstPath, backup, replace = false)
+                                    aside = backup
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    errors += "${entry.path.name}: ${e.message ?: e::class.simpleName}"
+                                    continue
+                                }
                             }
                         }
-                        copyTree(srcFs, entry.path, dstFs, dstPath, top.isDirectory, c) { name ->
-                            current = name
-                            emit()
+                        try {
+                            copyTree(srcFs, entry.path, dstFs, dstPath, top.isDirectory, c) { name ->
+                                current = name
+                                emit()
+                            }
+                        } catch (e: Exception) {
+                            if (aside != null) {
+                                withContext(NonCancellable) {
+                                    runCatching {
+                                        dstFs.delete(dstPath, recursive = true)
+                                        dstFs.rename(aside, dstPath, replace = true)
+                                    }
+                                }
+                            }
+                            throw e
                         }
+                        if (aside != null) runCatching { dstFs.delete(aside, recursive = true) }
                         if (move) {
                             // The copy is committed (renamed into place); only now drop the source.
                             try {
                                 srcFs.delete(entry.path, recursive = top.isDirectory)
-                                // Only the entries still to move stay on the clipboard.
-                                FileClipboard.remove(entry)
+                                // Only the entries still to move stay on the clipboard. FileClipboard is
+                                // Compose snapshot state: update it on the main thread, not on IO.
+                                android.os.Handler(android.os.Looper.getMainLooper()).post { FileClipboard.remove(entry) }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -321,6 +352,8 @@ object FileCopier {
             } finally {
                 _vaultTransfer.value = false
                 for (f in opened.values) FsFactory.close(f)
+                // A lock asked for while this (vault) transfer was running happens now that it ended.
+                com.nikosm.filemanager.vault.VaultManager.onVaultTransferFinished()
             }
         }
     }

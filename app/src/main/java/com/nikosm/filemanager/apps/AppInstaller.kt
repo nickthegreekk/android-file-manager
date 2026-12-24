@@ -21,7 +21,6 @@ import java.util.zip.ZipInputStream
 
 const val INSTALL_RESULT_ACTION = "com.nikosm.filemanager.INSTALL_RESULT"
 const val EXTRA_UNINSTALL = "uninstall"
-const val EXTRA_CONFIRM_PENDING = "confirm_pending"
 
 /**
  * The system confirmation dialog of an install arrives as an Intent sent to this receiver. When
@@ -61,19 +60,20 @@ class InstallResultReceiver : BroadcastReceiver() {
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 InstallConfirm.pending = confirm
-                InstallConfirm.needsContinue = !runCatching { context.startActivity(confirm) }.isSuccess
+                // A blocked launch does not always throw (Android may suppress it silently), so
+                // the Continue button is offered for as long as the confirmation is pending.
+                InstallConfirm.needsContinue = true
+                runCatching { context.startActivity(confirm) }
             }
             InstallBus.post(InstallEvent.Confirm)
             return
         }
         val ok = status == PackageInstaller.STATUS_SUCCESS
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-        val isUninstall = intent.getBooleanExtra(EXTRA_UNINSTALL, false) ||
-            intent.getBooleanExtra(EXTRA_CONFIRM_PENDING, false)
-        if (isUninstall) {
-            InstallConfirm.pending = null
-            InstallConfirm.needsContinue = false
-        }
+        val isUninstall = intent.getBooleanExtra(EXTRA_UNINSTALL, false)
+        // A finished session (install or uninstall) never needs the old confirmation again.
+        InstallConfirm.pending = null
+        InstallConfirm.needsContinue = false
         InstallBus.post(InstallEvent.Finished(ok, message, uninstall = isUninstall))
     }
 }
