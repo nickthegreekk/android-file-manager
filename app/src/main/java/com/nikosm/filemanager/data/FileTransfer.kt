@@ -46,18 +46,31 @@ object FileClipboard {
     val items = mutableStateListOf<ClipEntry>()
     /** True when the entries were cut: Paste moves them (copies, then removes the source). */
     var cut by mutableStateOf(false)
+
+    /** Bumped on every put()/clear(): a late [remove] from a transfer only applies to the same generation. */
+    @Volatile
+    var generation: Int = 0
+        private set
+
     fun put(entries: List<ClipEntry>, cut: Boolean = false) {
+        generation++
         items.clear()
         items.addAll(entries)
         this.cut = cut
     }
     fun clear() {
+        generation++
         items.clear()
         cut = false
     }
 
-    /** Drops one entry (after a moved item left its source behind): a partial move keeps only what stayed. */
-    fun remove(entry: ClipEntry) {
+    /**
+     * Drops one entry (after a moved item left its source behind): a partial move keeps only what
+     * stayed. [expectedGeneration] is the clipboard generation when the move started — if the user
+     * put something else on the clipboard since, this is a no-op.
+     */
+    fun remove(entry: ClipEntry, expectedGeneration: Int = generation) {
+        if (generation != expectedGeneration) return
         items.remove(entry)
         if (items.isEmpty()) cut = false
     }
@@ -188,6 +201,7 @@ object FileCopier {
                     try {
                         val srcFs = fsFor(entry.storageId)
                         val top = srcFs.stat(entry.path)
+                        val clipGen = FileClipboard.generation
                         if (entry.storageId == destStorageId && entry.path.parent == destDir) {
                             // Same folder: a move has nothing to do, and REPLACE/SKIP would target the
                             // source itself (deleting it as the "old" destination). Only Keep both
@@ -264,7 +278,16 @@ object FileCopier {
                                 null
                             }
                             if (dstStat != null && dstStat.isDirectory != top.isDirectory) {
-                                val backup = destDir.child(uniqueName(".$dstName.afm-old", existing ?: mutableSetOf()))
+                                // With no listing (existing == null) probe each candidate name with stat.
+                                var backupName = ".$dstName.afm-old"
+                                if (existing != null) {
+                                    backupName = uniqueName(backupName, existing)
+                                } else if (pathExists(dstFs, destDir.child(backupName))) {
+                                    var i = 2
+                                    while (pathExists(dstFs, destDir.child(".$dstName.afm-old ($i)"))) i++
+                                    backupName = ".$dstName.afm-old ($i)"
+                                }
+                                val backup = destDir.child(backupName)
                                 try {
                                     dstFs.rename(dstPath, backup, replace = false)
                                     aside = backup
@@ -299,7 +322,7 @@ object FileCopier {
                                 srcFs.delete(entry.path, recursive = top.isDirectory)
                                 // Only the entries still to move stay on the clipboard. FileClipboard is
                                 // Compose snapshot state: update it on the main thread, not on IO.
-                                android.os.Handler(android.os.Looper.getMainLooper()).post { FileClipboard.remove(entry) }
+                                android.os.Handler(android.os.Looper.getMainLooper()).post { FileClipboard.remove(entry, clipGen) }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

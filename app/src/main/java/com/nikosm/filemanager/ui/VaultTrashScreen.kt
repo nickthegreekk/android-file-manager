@@ -30,6 +30,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +75,7 @@ fun VaultTrashScreen(onBack: () -> Unit, onOpenVault: () -> Unit) {
 @Composable
 private fun VaultTrashContent(mod: Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf<String?>(null) }
     var confirmEmpty by remember { mutableStateOf(false) }
@@ -99,26 +104,31 @@ private fun VaultTrashContent(mod: Modifier) {
                     Text(e.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = {
                         // Restore and save the index as one transaction: the index lock is held
-                        // across both (VaultFs and VaultManager do the same), and a failed save
-                        // rolls the in-memory tree back.
-                        val idx = VaultManager.indexOrNull()
-                        if (idx != null) {
-                            synchronized(VaultManager.indexLock) {
-                                val snapshot = VaultIndex(idx.all())
-                                idx.restore(e.id)
-                                try {
-                                    VaultManager.saveIndex(context)
-                                } catch (ex: Exception) {
-                                    idx.replaceWith(snapshot)
-                                    Toast.makeText(
-                                        context,
-                                        Tr.t("Could not restore:") + " " + (ex.message ?: ex::class.simpleName),
-                                        Toast.LENGTH_LONG,
-                                    ).show()
+                        // across both (VaultFs and VaultManager do the same), a failed save rolls
+                        // the in-memory tree back, and the encrypted I/O runs off the UI thread.
+                        scope.launch {
+                            val failure = withContext(Dispatchers.IO) {
+                                var err: String? = null
+                                synchronized(VaultManager.indexLock) {
+                                    val idx = VaultManager.indexOrNull()
+                                    if (idx != null) {
+                                        val snapshot = VaultIndex(idx.all())
+                                        idx.restore(e.id)
+                                        try {
+                                            VaultManager.saveIndex(context)
+                                        } catch (ex: Exception) {
+                                            idx.replaceWith(snapshot)
+                                            err = ex.message ?: ex::class.simpleName
+                                        }
+                                    }
                                 }
+                                err
                             }
+                            if (failure != null) {
+                                Toast.makeText(context, Tr.t("Could not restore:") + " " + failure, Toast.LENGTH_LONG).show()
+                            }
+                            tick++
                         }
-                        tick++
                     }) { Text(Tr.t("Restore")) }
                     TextButton(onClick = { confirmDelete = e.id }) { Text(Tr.t("Delete forever")) }
                 }
@@ -139,16 +149,20 @@ private fun VaultTrashContent(mod: Modifier) {
                     val id = confirmDelete
                     confirmDelete = null
                     if (id != null) {
-                        try {
-                            VaultManager.deleteForever(context, id)
-                        } catch (ex: Exception) {
-                            Toast.makeText(
-                                context,
-                                Tr.t("Could not delete:") + " " + (ex.message ?: ex::class.simpleName),
-                                Toast.LENGTH_LONG,
-                            ).show()
+                        scope.launch {
+                            val failure = withContext(Dispatchers.IO) {
+                                try {
+                                    VaultManager.deleteForever(context, id)
+                                    null
+                                } catch (ex: Exception) {
+                                    ex.message ?: ex::class.simpleName
+                                }
+                            }
+                            if (failure != null) {
+                                Toast.makeText(context, Tr.t("Could not delete:") + " " + failure, Toast.LENGTH_LONG).show()
+                            }
+                            tick++
                         }
-                        tick++
                     }
                 }) { Text(Tr.t("Yes")) }
             },
@@ -163,16 +177,20 @@ private fun VaultTrashContent(mod: Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
-                    try {
-                        VaultManager.emptyTrash(context)
-                    } catch (ex: Exception) {
-                        Toast.makeText(
-                            context,
-                            Tr.t("Could not delete:") + " " + (ex.message ?: ex::class.simpleName),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                    scope.launch {
+                        val failure = withContext(Dispatchers.IO) {
+                            try {
+                                VaultManager.emptyTrash(context)
+                                null
+                            } catch (ex: Exception) {
+                                ex.message ?: ex::class.simpleName
+                            }
+                        }
+                        if (failure != null) {
+                            Toast.makeText(context, Tr.t("Could not delete:") + " " + failure, Toast.LENGTH_LONG).show()
+                        }
+                        tick++
                     }
-                    tick++
                 }) { Text(Tr.t("Yes")) }
             },
             dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(Tr.t("No")) } },

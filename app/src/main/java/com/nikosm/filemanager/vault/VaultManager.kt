@@ -181,19 +181,24 @@ object VaultManager {
 
     fun lock() {
         lockWhenIdle = false
-        synchronized(indexLock) {
+        val hadKey = synchronized(indexLock) {
+            val had = vaultKey != null
             com.nikosm.filemanager.ui.Thumbs.clearMemory()
             vaultKey = null
             index = null
             _unlocked.value = false
+            had
         }
+        if (!hadKey) return
         // Plaintext copies handed to other apps (Open with) from the vault must not outlive it.
         // Delete them off the calling thread (lock() runs on the main thread from onStop()) and
-        // outside indexLock so disk I/O never blocks the vault.
+        // outside indexLock so disk I/O never blocks the vault. Only files written before the lock
+        // are removed: after an immediate re-unlock a newly opened vault file keeps its copy.
         val ctx = appContext
+        val stamp = System.currentTimeMillis()
         if (ctx != null) {
             Thread {
-                runCatching { com.nikosm.filemanager.ui.clearOpenWithCache(ctx) }
+                runCatching { com.nikosm.filemanager.ui.clearOpenWithCache(ctx, stamp) }
             }.start()
         }
     }
@@ -206,11 +211,16 @@ object VaultManager {
      * fail the write). [onVaultTransferFinished] completes the deferred lock.
      */
     fun lockOnBackground() {
-        if (com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) {
-            lockWhenIdle = true
-        } else {
-            lock()
+        if (!isUnlocked()) {
+            lockWhenIdle = false
+            return
         }
+        // Set the flag BEFORE re-checking the transfer: if FileCopier finished between its own
+        // check and this call, its onVaultTransferFinished() saw the flag false and returned, and
+        // this re-check (now seeing vaultTransfer false) does the lock instead. Both sides write a
+        // volatile and then read the other's, so at least one of them always sees the other.
+        lockWhenIdle = true
+        if (!com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) lock()
     }
 
     /** Called when the user comes back to the app: a backgrounded lock no longer applies. */

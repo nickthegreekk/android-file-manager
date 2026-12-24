@@ -176,7 +176,18 @@ fun localFileFor(context: Context, storageId: String, path: FsPath): File? {
     return File(root, path.segments.joinToString("/"))
 }
 
-/** Deletes copies made for "Open with" — called when the app starts. */
-fun clearOpenWithCache(context: Context) {
-    runCatching { File(context.cacheDir, "openwith").deleteRecursively() }
+/**
+ * Deletes copies made for "Open with" — called when the app starts (everything) and when the
+ * vault locks ([olderThan] = the lock time, so only files written before the lock go and an
+ * immediate re-unlock's fresh copy survives).
+ */
+fun clearOpenWithCache(context: Context, olderThan: Long = Long.MAX_VALUE) {
+    runCatching {
+        val dir = File(context.cacheDir, "openwith")
+        if (olderThan == Long.MAX_VALUE) {
+            dir.deleteRecursively()
+        } else {
+            dir.listFiles()?.forEach { f -> if (f.isFile && f.lastModified() <= olderThan) f.delete() }
+        }
+    }
 }

@@ -2889,3 +2889,23 @@ Tests: 144 green. Not published; version still 1.0.33 (code 35).
   ("Could not restore:", 0561); deleteForever/emptyTrash failures show "Could not delete:" (0562) instead of crashing.
 Tests: 145 (app 51 + core 94).
 
+### Third review pass (minor) — same unreleased batch
+- VaultManager.lockOnBackground(): sets lockWhenIdle=true first, then re-checks vaultTransfer and locks if the
+  transfer already ended (volatile write-then-read on both sides closes the finish-between-lines race); does
+  nothing when the vault is not unlocked.
+- VaultManager.lock(): the openwith cache clear thread only deletes files with lastModified <= the lock
+  timestamp (clearOpenWithCache(ctx, olderThan)) so an immediate re-unlock's fresh plaintext copy survives;
+  the thread is only started when the vault was actually unlocked.
+- FileTransfer: type-swap backup name probes with stat when the destination listing failed (existing == null)
+  so a leftover .name.afm-old no longer aborts the entry; FileClipboard has a generation counter bumped on
+  put/clear — FileCopier captures it per entry and the posted remove(entry, gen) is a no-op if the user put
+  something else on the clipboard meanwhile.
+- Format.kt: duplicate "tsx" removed; comment corrected (.ts stays in video/media sets; not in the text set;
+  the browser sniffs it on tap).
+- VaultTrashScreen: restore / delete forever / empty trash run under Dispatchers.IO with the index locked
+  across the mutation + saveIndex, rollback and Toasts on the main thread.
+- Not changed (no schema needed): backed-up "settings" prefs hold only Boolean/Int/String (Long/Float prefs live
+  in playback_positions / update_check files that are not part of the backup), so a missing-key (cur == null)
+  Long/Float ambiguity cannot occur.
+Tests: 145 green (app 51 + core 94).
+

@@ -29,12 +29,13 @@ val TEXT_EXTENSIONS = setOf(
     "txt", "md", "log", "json", "xml", "csv", "kt", "kts", "java", "py", "js", "jsx", "tsx",
     "html", "htm", "css", "yml", "yaml", "ini", "conf", "cfg", "sh", "bash", "bat", "cmd", "ps1",
     "psm1", "vbs", "reg", "properties", "toml", "gradle", "c", "h", "cc", "cpp", "cxx", "hpp",
-    "cs", "tsx", "rs", "go", "php", "rb", "pl", "lua", "r", "sql", "srt", "ass", "ssa", "vtt", "tex",
+    "cs", "rs", "go", "php", "rb", "pl", "lua", "r", "sql", "srt", "ass", "ssa", "vtt", "tex",
     "env", "mk", "cmake", "dart", "swift", "scala", "groovy", "proto", "diff", "patch", "rst",
     "vue", "desktop",
 )
-// ".ts" is deliberately in neither list: it is both MPEG-TS video and TypeScript source, so a
-// .ts file is sniffed (video sync bytes vs text) when tapped instead of trusting the extension.
+// ".ts" is deliberately not in the text set: it is both MPEG-TS video and TypeScript source. The
+// video/media sets keep it (icons, thumbnails, players); the browser sniffs a .ts file on tap —
+// text → text editor, otherwise the video player.
 /**
  * Office documents. Most of them are ZIP containers (OOXML, ODF), so they must be handed to an
  * installed office app instead of being sniffed as archives by the content detector.
