@@ -98,6 +98,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -218,6 +219,8 @@ fun BrowserScreen(
     val listStates = remember(storageId) { HashMap<String, LazyListState>() }
     val gridStates = remember(storageId) { HashMap<String, LazyGridState>() }
     val listKey = path.toString()
+    val pathRef = rememberUpdatedState(path)
+    val keyRef = rememberUpdatedState(listKey)
     val scrollKey = BrowserScroll.key(storageId, path)
     // A state created after the browser was closed for a file viewer/editor starts at the
     // position BrowserScroll kept for this folder, so coming back is where the user left it.
@@ -259,12 +262,20 @@ fun BrowserScreen(
         val f = fs ?: return
         if (refreshing) return
         refreshing = true
+        val wantedPath = path
+        val wantedKey = listKey
+        val pathNow = pathRef
+        val keyNow = keyRef
         scope.launch {
             try {
-                val list = withContext(Dispatchers.IO) { f.list(path) }
-                entries = list
-                loadedPath = listKey
-                error = null
+                val list = withContext(Dispatchers.IO) { f.list(wantedPath) }
+                // The user may have opened another folder while the refresh was in flight:
+                // its listing must not be overwritten with this folder's entries.
+                if (pathNow.value == wantedPath && keyNow.value == wantedKey) {
+                    entries = list
+                    loadedPath = wantedKey
+                    error = null
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

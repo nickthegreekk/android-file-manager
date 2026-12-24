@@ -108,8 +108,13 @@ fun ArchiveScreen(
                 val result = withContext(Dispatchers.IO) {
                     val dir = FsFactory.tempRoot(context)
                     val base = entry.name.replace('\\', '/').substringAfterLast('/').ifEmpty { "entry" }
-                    val safe = base.replace("\u0000", "_").ifEmpty { "entry" }
-                    val file = File(dir, safe)
+                    val cleaned = base.replace("\u0000", "_").ifEmpty { "entry" }
+                    val safe = if (cleaned == "." || cleaned == "..") "entry" else cleaned
+                    // Two entries with the same basename in different folders (a.txt, dir/a.txt)
+                    // get their own short subfolder in the temp root instead of overwriting.
+                    val sub = "e" + (entry.name.hashCode().toUInt().toString(16))
+                    val folder = File(dir, sub).apply { mkdirs() }
+                    val file = File(folder, safe)
                     if (!extractEntryTo(f, path, context.cacheDir, entry.name, file)) return@withContext null
                     val head = file.inputStream().use { Sniff.readHead(it) }
                     val sniff = Sniff.kindOf(head)
@@ -128,7 +133,7 @@ fun ArchiveScreen(
                         sniff == SniffKind.TEXT -> "text"
                         else -> "unknown"
                     }
-                    safe to kind
+                    "$sub/$safe" to kind
                 }
                 status = null
                 when {

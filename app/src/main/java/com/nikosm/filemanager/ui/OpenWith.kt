@@ -114,9 +114,28 @@ suspend fun prepareOpenWithFile(context: Context, storageId: String, path: FsPat
     val store = AppStore(context)
     val fs = FsFactory.resolve(context, store, storageId) ?: error("Storage not available")
     val dir = File(context.cacheDir, "openwith").apply { mkdirs() }
-    val dest = File(dir, path.name)
+    // Unique per storage + path (two files with the same name from different folders must not
+    // overwrite each other), and ".part" then rename so a failed/cancelled copy never looks
+    // complete. Vault copies live here in plaintext until the vault locks or the app restarts.
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest("$storageId|${path.toString()}".toByteArray())
+        .joinToString("") { "%02x".format(it) }.take(10)
+    val dot = path.name.lastIndexOf('.')
+    val stem = if (dot > 0) path.name.substring(0, dot) else path.name
+    val ext = if (dot > 0) path.name.substring(dot) else ""
+    val dest = File(dir, "$stem-$digest$ext")
+    val part = File(dir, dest.name + ".part")
     withContext(Dispatchers.IO) {
-        fs.openRead(path).use { input -> dest.outputStream().use { input.copyTo(it) } }
+        try {
+            fs.openRead(path).use { input -> part.outputStream().use { input.copyTo(it) } }
+            if (!part.renameTo(dest)) {
+                dest.delete()
+                if (!part.renameTo(dest)) throw java.io.IOException("could not commit " + dest.name)
+            }
+        } catch (e: Exception) {
+            runCatching { part.delete() }
+            throw e
+        }
     }
     return dest
 }

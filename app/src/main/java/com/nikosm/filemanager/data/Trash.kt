@@ -78,8 +78,17 @@ object Trash {
                     lastError = e
                 }
             }
-            if (moved == 0 && lastError != null) {
-                Result.failure(lastError)
+            if (lastError != null) {
+                // A partial move reports the failure: the moved items are in the Trash, the rest
+                // stayed; the caller shows the message instead of silently treating it as done.
+                val e = lastError!!
+                Result.failure(
+                    IOException(
+                        if (moved > 0) "Moved $moved item(s), then failed: ${e.message ?: e::class.simpleName}"
+                        else (e.message ?: e::class.simpleName ?: "move failed"),
+                        e,
+                    ),
+                )
             } else {
                 Result.success(moved)
             }
@@ -101,11 +110,9 @@ object Trash {
                 ?: return@withContext Result.failure(IllegalStateException("Storage \"${entry.storageName}\" is not available"))
             val original = FsPath.of(entry.originalPath)
             val parent = original.parent ?: FsPath.Root
-            val existing = try {
-                fs.list(parent).map { it.path.name }.toMutableSet()
-            } catch (e: Exception) {
-                mutableSetOf<String>()
-            }
+            // If the folder cannot be listed, restore fails instead of guessing it is empty
+            // (an existing file of the same name would otherwise be overwritten).
+            val existing = fs.list(parent).map { it.path.name }.toMutableSet()
             var name = original.name
             if (name in existing) {
                 val dot = name.lastIndexOf('.')
@@ -175,7 +182,7 @@ object Trash {
             val part = parent.child(dst.name + ".part")
             try {
                 src.inputStream().use { input -> fs.openWrite(part, WriteMode.Truncate).use { input.copyTo(it) } }
-                fs.rename(part, dst, replace = true)
+                fs.rename(part, dst, replace = false)
             } catch (e: Exception) {
                 runCatching { fs.delete(part) }
                 throw e

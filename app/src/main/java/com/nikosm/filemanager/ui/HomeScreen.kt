@@ -85,6 +85,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.Bookmark
+import com.nikosm.filemanager.data.ClipEntry
+import com.nikosm.filemanager.data.CopyConflict
+import com.nikosm.filemanager.fs.FsException
 import com.nikosm.filemanager.data.FileClipboard
 import com.nikosm.filemanager.data.FileCopier
 import com.nikosm.filemanager.data.FsFactory
@@ -155,6 +158,8 @@ fun HomeScreen(
     val copyState by FileCopier.state.collectAsState()
     val clip = FileClipboard.items
     var aboutOpen by remember { mutableStateOf(false) }
+    var pasteClash by remember { mutableStateOf<List<ClipEntry>?>(null) }
+    var pasteClashStorage by remember { mutableStateOf<String?>(null) }
     var homeMenu by remember { mutableStateOf<HomeMenu?>(null) }
     var bookmarksOpen by rememberSaveable { mutableStateOf(false) }
     var storagesOpen by rememberSaveable { mutableStateOf(false) }
@@ -178,7 +183,36 @@ fun HomeScreen(
             scope.launch { snack.showSnackbar(Tr.t("A transfer is already running — wait for it or cancel it")) }
             return
         }
-        FileCopier.start(context, FileClipboard.items.toList(), storageId, FsPath.Root, move = FileClipboard.cut)
+        val items = FileClipboard.items.toList()
+        val moving = FileClipboard.cut
+        scope.launch {
+            // Same rule as the browser's Paste: ask before overwriting a name already at the root.
+            val clashes = withContext(Dispatchers.IO) {
+                val fs = FsFactory.resolve(context, store, storageId)
+                if (fs == null) items else items.filter { e ->
+                    if (moving && e.storageId == storageId && e.path.parent == FsPath.Root) {
+                        false
+                    } else {
+                        try {
+                            fs.stat(FsPath.Root.child(e.path.name))
+                            true
+                        } catch (ex: kotlinx.coroutines.CancellationException) {
+                            throw ex
+                        } catch (ex: FsException.NotFound) {
+                            false
+                        } catch (ex: Exception) {
+                            true
+                        }
+                    }
+                }
+            }
+            if (clashes.isEmpty()) {
+                FileCopier.start(context, items, storageId, FsPath.Root, move = moving)
+            } else {
+                pasteClashStorage = storageId
+                pasteClash = clashes
+            }
+        }
     }
 
     val usage = remember(refresh) {
@@ -528,6 +562,45 @@ fun HomeScreen(
                 }) { Text(Tr.t("Delete")) }
             },
             dismissButton = { TextButton({ deletePair = null }) { Text(Tr.t("Cancel")) } },
+        )
+    }
+
+    pasteClash?.let { clashes ->
+        val target = pasteClashStorage
+        val names = clashes.joinToString("\n") { "• ${it.path.name}" }
+        AlertDialog(
+            onDismissRequest = { pasteClash = null; pasteClashStorage = null },
+            title = { Text(Tr.t("Already exists")) },
+            text = {
+                Column {
+                    Text(
+                        if (clashes.size == 1) Tr.t("This item already exists in the folder:")
+                        else "These ${clashes.size} items already exist in the folder:",
+                    )
+                    Text(names, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+                    fun start(conflict: CopyConflict) {
+                        val items = FileClipboard.items.toList()
+                        pasteClash = null
+                        pasteClashStorage = null
+                        if (target != null) {
+                            FileCopier.start(context, items, target, FsPath.Root, move = FileClipboard.cut, onConflict = conflict)
+                        }
+                    }
+                    TextButton(onClick = { start(CopyConflict.KEEP_BOTH) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(Tr.t("Keep both (number the new copy)"))
+                    }
+                    TextButton(onClick = { start(CopyConflict.REPLACE) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(Tr.t("Replace existing"))
+                    }
+                    TextButton(onClick = { start(CopyConflict.SKIP) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(Tr.t("Skip existing"))
+                    }
+                    TextButton(onClick = { pasteClash = null; pasteClashStorage = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text(Tr.t("Cancel"))
+                    }
+                }
+            },
+            confirmButton = {},
         )
     }
 

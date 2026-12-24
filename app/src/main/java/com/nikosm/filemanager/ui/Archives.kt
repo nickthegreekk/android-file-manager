@@ -6,6 +6,8 @@ import com.nikosm.filemanager.fs.Fs
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.ar.ArArchiveInputStream
 import org.apache.commons.compress.archivers.arj.ArjArchiveEntry
@@ -275,10 +277,19 @@ private fun safeRelative(entryName: String): FsPath? {
     }
 }
 
+/** Archive entry name with backslashes normalised and any leading "./" segments removed. */
+private fun normalizedEntry(name: String): String {
+    var n = name.replace('\\', '/')
+    while (n.startsWith("./")) n = n.removePrefix("./")
+    return n
+}
+
 private suspend fun copyStream(input: InputStream, out: OutputStream): Long {
     val buffer = ByteArray(64 * 1024)
     var total = 0L
     while (true) {
+        // Cancelling a sync/extraction must stop at the current chunk, not after the whole file.
+        currentCoroutineContext().ensureActive()
         val n = input.read(buffer)
         if (n < 0) break
         out.write(buffer, 0, n)
@@ -300,18 +311,23 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, destFs
 
     if (spec.container == Container.SINGLE) {
         val target = parent.child(uniqueExtractName(destFs, parent, outputName(spec, path.name)))
-        val bytes = try {
+        val part = (target.parent ?: FsPath.Root).child(target.name + ".part")
+        var written = 0L
+        try {
             fs.openRead(path).use { raw ->
                 decompress(spec.comp!!, raw).use { inp ->
-                    destFs.openWrite(target, WriteMode.Truncate).use { out -> copyStream(inp, out) }
+                    destFs.openWrite(part, WriteMode.Truncate).use { out -> written = copyStream(inp, out) }
                 }
             }
+            destFs.rename(part, target, replace = false)
         } catch (e: CancellationException) {
+            runCatching { destFs.delete(part) }
             throw e
         } catch (e: Exception) {
+            runCatching { destFs.delete(part) }
             throw archiveError(e)
         }
-        return "Extracted ${target.name} (${formatBytes(bytes)})"
+        return "Extracted ${target.name} (${formatBytes(written)})"
     }
 
     val baseName = spec.stem.ifEmpty { path.name.replace('.', '_') + "_extracted" }
@@ -334,7 +350,16 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, destFs
         val dest = rel.under(targetRoot)
         dest.parent?.let { destFs.createDirectory(it) }
         onProgress("Extracting $entryName")
-        destFs.openWrite(dest, WriteMode.Truncate).use { out -> bytes += copyStream(input!!, out) }
+        // Write to a ".part" and rename on completion: an interrupted extraction (cancel, error)
+        // never leaves a truncated file under the real name.
+        val part = (dest.parent ?: FsPath.Root).child(dest.name + ".part")
+        try {
+            destFs.openWrite(part, WriteMode.Truncate).use { out -> bytes += copyStream(input!!, out) }
+            destFs.rename(part, dest, replace = false)
+        } catch (ex: Exception) {
+            runCatching { destFs.delete(part) }
+            throw ex
+        }
         count++
     }
 
@@ -409,7 +434,7 @@ internal suspend fun extractArchive(fs: Fs, path: FsPath, cacheDir: File, destFs
  */
 internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryName: String, dest: File): Boolean {
     val spec = specFor(fs, path) ?: throw IOException("Not a supported archive")
-    val want = entryName.replace('\\', '/').removePrefix("./")
+    val want = normalizedEntry(entryName)
     dest.parentFile?.let { if (!it.exists()) it.mkdirs() }
     try {
         val found: Boolean = when (spec.container) {
@@ -426,7 +451,7 @@ internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryN
                     SevenZFile.builder().setFile(tmp).get().use { z ->
                         while (true) {
                             val e = z.nextEntry ?: break
-                            if (e.isDirectory || e.name.replace('\\', '/') != want) continue
+                            if (e.isDirectory || normalizedEntry(e.name) != want) continue
                             z.getInputStream(e).use { inp -> dest.outputStream().use { copyStream(inp, it) } }
                             return true
                         }
@@ -441,7 +466,7 @@ internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryN
                 try {
                     RarArchive(tmp).use { a ->
                         for (h in a.fileHeaders) {
-                            if (h.isDirectory || h.fileName.replace('\\', '/') != want) continue
+                            if (h.isDirectory || normalizedEntry(h.fileName) != want) continue
                             if (h.isEncrypted) throw IOException(passwordMessage())
                             if (h.fileAttr and 0xF000 == 0xA000) return false
                             a.getInputStream(h).use { inp -> dest.outputStream().use { copyStream(inp, it) } }
@@ -457,7 +482,7 @@ internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryN
                 openStreamArchive(spec.container, spec.comp, raw).use { arc ->
                     while (true) {
                         val e = arc.nextEntry ?: break
-                        if (e.isDirectory || e.name.replace('\\', '/') != want) continue
+                        if (e.isDirectory || normalizedEntry(e.name) != want) continue
                         if (e is ZipArchiveEntry && e.generalPurposeBit?.usesEncryption() == true) throw IOException(passwordMessage())
                         if (e is TarArchiveEntry && (e.isSymbolicLink || e.isLink)) return false
                         dest.outputStream().use { out -> copyStream(arc, out) }
@@ -481,11 +506,10 @@ internal suspend fun extractEntryTo(fs: Fs, path: FsPath, cacheDir: File, entryN
 
 /** A name in [parent] that is not taken yet: extraction never overwrites an existing entry. */
 private suspend fun uniqueExtractName(fs: Fs, parent: FsPath, wanted: String): String {
-    val existing = try {
-        fs.list(parent).map { it.path.name }.toSet()
-    } catch (e: Exception) {
-        emptySet()
-    }
+    // A failed listing must not be treated as "empty folder": that could overwrite an existing
+    // entry with the same name. Let the error propagate.
+    val existing = fs.list(parent).map { it.path.name }.toSet()
+
     if (wanted !in existing) return wanted
     val dot = wanted.lastIndexOf('.')
     val base = if (dot > 0) wanted.substring(0, dot) else wanted

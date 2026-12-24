@@ -142,6 +142,10 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
     var lastTypingAt by remember { mutableLongStateOf(0L) }
     val needle = query.trim()
     val matches = remember(value.text, needle) { findMatches(value.text, needle) }
+    // The current match can disappear or move when the text changes: keep its index valid.
+    LaunchedEffect(matches) {
+        if (matchIdx !in matches.indices) matchIdx = 0
+    }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val vScroll = rememberScrollState()
     val hScroll = rememberScrollState()
@@ -173,6 +177,10 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     original = decoded.text
                     size = loaded.size.toLong()
                     paged = decoded.text.length > MAX_EDIT_CHARS
+                    // A reloaded file starts with a fresh history.
+                    undoStack.clear()
+                    redoStack.clear()
+                    lastTypingAt = 0L
                 }
             }
         } catch (e: CancellationException) {
@@ -364,11 +372,13 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                                 searchOpen = true
                             }
                         }
-                        ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
-                            close()
-                            scope.launch {
-                                launchPrintText(context, path.name) { value.text }.onFailure { e ->
-                                    snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                        if (!loading && error == null && !binaryNotice) {
+                            ActionMenuItem(Tr.t("Print"), Icons.Filled.Print) {
+                                close()
+                                scope.launch {
+                                    launchPrintText(context, path.name) { value.text }.onFailure { e ->
+                                        snack.showSnackbar("Print failed: ${e.message ?: e::class.simpleName}")
+                                    }
                                 }
                             }
                         }
@@ -491,7 +501,7 @@ fun TextEditorScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         val highlight = remember(needle, matchIdx) {
-                            highlightTransformation(needle, matches.getOrNull(matchIdx) ?: -1)
+                            highlightTransformation(needle, matchIdx)
                         }
                         val textModifier = Modifier
                             .fillMaxWidth()
@@ -612,19 +622,21 @@ internal fun findMatches(text: String, query: String): List<Int> {
 }
 
 /**
- * Colours every occurrence of [query] in the editor text; the occurrence at [current] (the one the
- * find bar is on) gets a stronger highlight. Offset mapping is unchanged, so editing is unaffected.
+ * Colours every occurrence of [query] in the editor text; the occurrence with index [currentIndex]
+ * (the one the find bar is on) gets a stronger highlight. The matches are recomputed from the text
+ * being laid out, so an edit or a replace never points the highlight at a stale offset. Offset
+ * mapping is unchanged, so editing is unaffected.
  */
-private fun highlightTransformation(query: String, current: Int): VisualTransformation {
+private fun highlightTransformation(query: String, currentIndex: Int): VisualTransformation {
     if (query.isEmpty()) return VisualTransformation.None
     return object : VisualTransformation {
         override fun filter(text: AnnotatedString): TransformedText {
             val ms = findMatches(text.text, query)
             if (ms.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
-            val spans = ms.map { start ->
+            val spans = ms.mapIndexed { i, start ->
                 val end = (start + query.length).coerceAtMost(text.text.length)
                 AnnotatedString.Range(
-                    SpanStyle(background = if (start == current) Color(0x99FF9800) else Color(0x66FFEB3B)),
+                    SpanStyle(background = if (i == currentIndex) Color(0x99FF9800) else Color(0x66FFEB3B)),
                     start,
                     end,
                 )
