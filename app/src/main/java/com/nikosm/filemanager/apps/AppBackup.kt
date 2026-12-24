@@ -28,6 +28,8 @@ data class InstalledApp(
     /** null unless usage access is granted (needed for other apps' data size). */
     val totalBytes: Long?,
     val icon: Bitmap?,
+    /** PackageInfo.firstInstallTime — the Installed tab can sort by it. */
+    val installedAt: Long = 0L,
 )
 
 /** Usage access lets StorageStatsManager report app data sizes for other packages. */
@@ -65,10 +67,13 @@ suspend fun loadInstalledApps(context: Context, includeSystem: Boolean): List<In
             } catch (e: Exception) {
                 null
             }
-            val version = try {
-                pm.getPackageInfo(ai.packageName, 0).versionName ?: ""
+            var version = ""
+            var installedAt = 0L
+            try {
+                val pi = pm.getPackageInfo(ai.packageName, 0)
+                version = pi.versionName ?: ""
+                installedAt = pi.firstInstallTime
             } catch (e: Exception) {
-                ""
             }
             out += InstalledApp(
                 packageName = ai.packageName,
@@ -79,6 +84,7 @@ suspend fun loadInstalledApps(context: Context, includeSystem: Boolean): List<In
                 apkBytes = apkBytes,
                 totalBytes = total,
                 icon = icon,
+                installedAt = installedAt,
             )
         }
         out

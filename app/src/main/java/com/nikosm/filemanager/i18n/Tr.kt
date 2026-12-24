@@ -564,6 +564,19 @@ object Tr {
         "Volume" to "Ένταση",
         "Could not restore:" to "Δεν ήταν δυνατή η επαναφορά:",
         "Could not delete:" to "Δεν ήταν δυνατή η διαγραφή:",
+        "Installed" to "Εγκατεστημένες",
+        "Backups" to "Αντίγραφα",
+        "All apps" to "Όλες οι εφαρμογές",
+        "User apps" to "Εφαρμογές χρήστη",
+        "System apps" to "Εφαρμογές συστήματος",
+        "Sorted by installed date" to "Ταξινόμηση κατά ημερομηνία εγκατάστασης",
+        "Reverse order" to "Αντίστροφη σειρά",
+        "Install from another folder…" to "Εγκατάσταση από άλλο φάκελο…",
+        "Sorted by date" to "Ταξινόμηση κατά ημερομηνία",
+        "Search backups" to "Αναζήτηση αντιγράφων",
+        "No backups yet. Back up an app from the Installed tab." to "Δεν υπάρχουν αντίγραφα ακόμη. Δημιουργήστε ένα από την καρτέλα Εγκατεστημένες.",
+        "Show" to "Εμφάνιση",
+        "No APK files here" to "Δεν υπάρχουν αρχεία APK εδώ",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1112,6 +1125,19 @@ object Tr {
         "Volume" to "Volumen",
         "Could not restore:" to "No se pudo restaurar:",
         "Could not delete:" to "No se pudo eliminar:",
+        "Installed" to "Instaladas",
+        "Backups" to "Copias",
+        "All apps" to "Todas las apps",
+        "User apps" to "Apps de usuario",
+        "System apps" to "Apps del sistema",
+        "Sorted by installed date" to "Ordenadas por fecha de instalación",
+        "Reverse order" to "Orden inverso",
+        "Install from another folder…" to "Instalar desde otra carpeta…",
+        "Sorted by date" to "Ordenadas por fecha",
+        "Search backups" to "Buscar copias",
+        "No backups yet. Back up an app from the Installed tab." to "Aún no hay copias. Haz una copia desde la pestaña Instaladas.",
+        "Show" to "Mostrar",
+        "No APK files here" to "No hay archivos APK aquí",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1658,6 +1684,19 @@ object Tr {
         "Brightness" to "Brilho",
         "Could not restore:" to "Não foi possível restaurar:",
         "Could not delete:" to "Não foi possível eliminar:",
+        "Installed" to "Instaladas",
+        "Backups" to "Cópias",
+        "All apps" to "Todas as apps",
+        "User apps" to "Apps do utilizador",
+        "System apps" to "Apps do sistema",
+        "Sorted by installed date" to "Ordenadas por data de instalação",
+        "Reverse order" to "Ordem inversa",
+        "Install from another folder…" to "Instalar a partir de outra pasta…",
+        "Sorted by date" to "Ordenadas por data",
+        "Search backups" to "Pesquisar cópias",
+        "No backups yet. Back up an app from the Installed tab." to "Ainda não há cópias. Crie uma na aba Instaladas.",
+        "Show" to "Mostrar",
+        "No APK files here" to "Não há ficheiros APK aqui",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2202,6 +2241,19 @@ object Tr {
         "Brightness" to "Brilho",
         "Could not restore:" to "Não foi possível restaurar:",
         "Could not delete:" to "Não foi possível excluir:",
+        "Installed" to "Instalados",
+        "Backups" to "Cópias",
+        "All apps" to "Todos os apps",
+        "User apps" to "Apps do usuário",
+        "System apps" to "Apps do sistema",
+        "Sorted by installed date" to "Ordenados por data de instalação",
+        "Reverse order" to "Ordem inversa",
+        "Install from another folder…" to "Instalar de outra pasta…",
+        "Sorted by date" to "Ordenados por data",
+        "Search backups" to "Pesquisar cópias",
+        "No backups yet. Back up an app from the Installed tab." to "Ainda não há cópias. Faça uma na aba Instalados.",
+        "Show" to "Mostrar",
+        "No APK files here" to "Não há arquivos APK aqui",
     )
 
     private fun current(): String {

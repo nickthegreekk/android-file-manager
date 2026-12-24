@@ -2921,3 +2921,26 @@ race, lock() clears openwith cache only when unlocked and only files older than 
 stat probe, FileClipboard generation guard, Format.kt tsx duplicate/comment, VaultTrash IO off main thread),
 plus clipGen hoisted above the move loop. Version 1.0.34 (code 36), 145 tests green.
 
+## Unreleased (after 1.0.34, next 1.0.35) — Apps screen: Installed / Backups tabs, install APK from any folder
+
+User: "can i install an app from another folder? now i can see its contents and extract it as a compressed
+file. reorganize the apps section pls … one tab with all user and system apps (selected from a menu) sorting by
+name/size/installed date, keep the color dots. A second tab with the backed-up apps similar sorting."
+- AppsScreen rewritten: TabRow "Installed · N" / "Backups · N". Installed tab loads ALL apps once
+  (loadInstalledApps(context, true)); the ⋮ menu has Show (All apps / User apps / System apps), Sort (name /
+  size / installed date = PackageInfo.firstInstallTime on the new InstalledApp.installedAt) and Reverse order;
+  searching; usage-access card; the colour-dot legend row; AppRow shows "installed on <date>" while sorted by
+  date; backup buttons/spinners unchanged. Backups tab: search ("Search backups"), Sort (name / size / date =
+  file lastModified) + Reverse order, BackupRow shows size · date and the row itself is clickable to install;
+  empty state suggests backing up from the Installed tab.
+- "Install from another folder…" in the Backups tab opens new ui/ApkPicker.kt (ApkPickerDialog): pick a storage
+  (internal / app files / removable volumes / servers via openPrivate), then a folder browser listing folders and
+  .apk/.apks files only; tapping a file calls onInstall(sid, path). AppsScreen.onInstall now takes
+  (storageId, FsPath) and FileManagerApp routes install?storage=$sid&path=… . (Tapping an .apk/.apks in the
+  browser already opened the installer; only files not ending .apk/.apks — e.g. .xapk/.apkm — go to the archive
+  viewer through the ZIP sniffer.)
+- Strings 0563-0575 ×5 (Installed, Backups, All/User/System apps, Sorted by installed date, Reverse order,
+  Install from another folder…, Sorted by date, Search backups, No backups yet…, Show, No APK files here).
+  Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
+  picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
+

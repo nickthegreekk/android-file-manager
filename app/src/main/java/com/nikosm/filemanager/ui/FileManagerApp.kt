@@ -595,7 +595,7 @@ fun FileManagerApp(
             composable("apps") {
                 AppsScreen(
                     onBack = { nav.popBackStack() },
-                    onInstall = { file -> nav.navigate("install?storage=$LOCAL_STORAGE_ID&path=${encodePath(file)}") },
+                    onInstall = { sid, file -> nav.navigate("install?storage=$sid&path=${encodePath(file)}") },
                 )
             }
             composable(

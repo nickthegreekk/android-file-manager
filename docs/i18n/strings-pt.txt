@@ -559,3 +559,16 @@
 0560 = Volume
 0561 = Não foi possível restaurar:
 0562 = Não foi possível eliminar:
+0563 = Instaladas
+0564 = Cópias
+0565 = Todas as apps
+0566 = Apps do utilizador
+0567 = Apps do sistema
+0568 = Ordenadas por data de instalação
+0569 = Ordem inversa
+0570 = Instalar a partir de outra pasta…
+0571 = Ordenadas por data
+0572 = Pesquisar cópias
+0573 = Ainda não há cópias. Crie uma na aba Instaladas.
+0574 = Mostrar
+0575 = Não há ficheiros APK aqui

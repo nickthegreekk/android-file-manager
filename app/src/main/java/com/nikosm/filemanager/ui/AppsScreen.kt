@@ -6,6 +6,7 @@ import com.nikosm.filemanager.i18n.Tr
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +38,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -88,13 +92,30 @@ import java.io.File
  * APK+ (.apks zip with base + every split). Backups land in Download/AppBackups and are listed
  * here with an Install button that opens [InstallerScreen].
  */
+/** Which installed apps are listed (chosen from the ⋮ menu). */
+private enum class AppFilter { ALL, USER, SYSTEM }
+
+/** Sort order for the Installed tab. */
+private enum class AppSort { NAME, SIZE, INSTALLED }
+
+/** Sort order for the Backups tab. */
+private enum class BackupSort { NAME, SIZE, DATE }
+
 @Composable
-fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
+fun AppsScreen(
+    onBack: () -> Unit,
+    onInstall: (storageId: String, path: FsPath) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
-    var includeSystem by remember { mutableStateOf(false) }
-    var sortBySize by remember { mutableStateOf(false) }
+    // Two tabs: the installed apps, and the backups in Download/AppBackups.
+    var tab by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableStateOf(AppFilter.ALL) }
+    var appSort by remember { mutableStateOf(AppSort.NAME) }
+    var appDesc by remember { mutableStateOf(false) }
+    var backupSort by remember { mutableStateOf(BackupSort.NAME) }
+    var backupDesc by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var usageOk by remember { mutableStateOf(hasUsageAccess(context)) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -104,6 +125,7 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
     // Names of the backups finished in this run, for one summary snackbar when all are done.
     val doneNames = remember { mutableStateListOf<String>() }
     var backups by remember { mutableStateOf<List<File>>(emptyList()) }
+    var pickingApk by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -118,8 +140,10 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val apps by produceState<List<InstalledApp>?>(initialValue = null, includeSystem, refresh) {
-        value = loadInstalledApps(context, includeSystem)
+    // Both user and system apps are loaded once (icons, sizes, install dates off the main thread);
+    // the filter in the ⋮ menu just picks from this list.
+    val apps by produceState<List<InstalledApp>?>(initialValue = null, refresh) {
+        value = loadInstalledApps(context, true)
     }
     LaunchedEffect(refresh) {
         backups = withContext(Dispatchers.IO) {
@@ -129,14 +153,36 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
             }?.sortedByDescending { it.lastModified() } ?: emptyList()
         }
     }
+    // A different tab searches a different list.
+    LaunchedEffect(tab) { query = "" }
     val backupNames = remember(backups) { backups.map { it.name } }
-    val shown = remember(apps, query, sortBySize) {
-        val list = apps.orEmpty().filter {
-            query.isBlank() || it.label.contains(query, ignoreCase = true) ||
-                it.packageName.contains(query, ignoreCase = true)
+
+    val shown = remember(apps, query, filter, appSort, appDesc) {
+        val q = query.trim()
+        val list = apps.orEmpty().filter { app ->
+            (when (filter) {
+                AppFilter.ALL -> true
+                AppFilter.USER -> !app.isSystem
+                AppFilter.SYSTEM -> app.isSystem
+            }) && (q.isEmpty() || app.label.contains(q, ignoreCase = true) ||
+                app.packageName.contains(q, ignoreCase = true))
         }
-        if (sortBySize) list.sortedByDescending { it.totalBytes ?: it.apkBytes }
-        else list.sortedBy { it.label.lowercase() }
+        val sorted = when (appSort) {
+            AppSort.NAME -> list.sortedBy { it.label.lowercase() }
+            AppSort.SIZE -> list.sortedBy { it.totalBytes ?: it.apkBytes }
+            AppSort.INSTALLED -> list.sortedBy { it.installedAt }
+        }
+        if (appDesc) sorted.reversed() else sorted
+    }
+    val shownBackups = remember(backups, query, backupSort, backupDesc) {
+        val q = query.trim()
+        val list = backups.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
+        val sorted = when (backupSort) {
+            BackupSort.NAME -> list.sortedBy { it.name.lowercase() }
+            BackupSort.SIZE -> list.sortedBy { it.length() }
+            BackupSort.DATE -> list.sortedBy { it.lastModified() }
+        }
+        if (backupDesc) sorted.reversed() else sorted
     }
 
     fun startBackup(app: InstalledApp, plus: Boolean) {
@@ -186,18 +232,64 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
                 },
                 actions = {
                     MoreMenu { close ->
-                        MenuHeading(Tr.t("Sort"))
-                        CheckMenuItem(Tr.t("Sorted by name"), !sortBySize) {
-                            sortBySize = false
-                            close()
-                        }
-                        CheckMenuItem(Tr.t("Sorted by size"), sortBySize) {
-                            sortBySize = true
-                            close()
-                        }
-                        HorizontalDivider()
-                        ToggleMenuItem(Tr.t("Show system apps"), includeSystem) {
-                            includeSystem = !includeSystem
+                        // The menu follows the open tab: which apps to show + sort for Installed,
+                        // sort for Backups.
+                        if (tab == 0) {
+                            MenuHeading(Tr.t("Show"))
+                            CheckMenuItem(Tr.t("All apps"), filter == AppFilter.ALL) {
+                                filter = AppFilter.ALL
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("User apps"), filter == AppFilter.USER) {
+                                filter = AppFilter.USER
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("System apps"), filter == AppFilter.SYSTEM) {
+                                filter = AppFilter.SYSTEM
+                                close()
+                            }
+                            HorizontalDivider()
+                            MenuHeading(Tr.t("Sort"))
+                            CheckMenuItem(Tr.t("Sorted by name"), appSort == AppSort.NAME) {
+                                appSort = AppSort.NAME
+                                appDesc = false
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("Sorted by size"), appSort == AppSort.SIZE) {
+                                appSort = AppSort.SIZE
+                                appDesc = true
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("Sorted by installed date"), appSort == AppSort.INSTALLED) {
+                                appSort = AppSort.INSTALLED
+                                appDesc = true
+                                close()
+                            }
+                            ToggleMenuItem(Tr.t("Reverse order"), appDesc) {
+                                appDesc = !appDesc
+                                close()
+                            }
+                        } else {
+                            MenuHeading(Tr.t("Sort"))
+                            CheckMenuItem(Tr.t("Sorted by name"), backupSort == BackupSort.NAME) {
+                                backupSort = BackupSort.NAME
+                                backupDesc = false
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("Sorted by size"), backupSort == BackupSort.SIZE) {
+                                backupSort = BackupSort.SIZE
+                                backupDesc = true
+                                close()
+                            }
+                            CheckMenuItem(Tr.t("Sorted by date"), backupSort == BackupSort.DATE) {
+                                backupSort = BackupSort.DATE
+                                backupDesc = true
+                                close()
+                            }
+                            ToggleMenuItem(Tr.t("Reverse order"), backupDesc) {
+                                backupDesc = !backupDesc
+                                close()
+                            }
                         }
                     }
                 },
@@ -205,87 +297,150 @@ fun AppsScreen(onBack: () -> Unit, onInstall: (FsPath) -> Unit) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
-        LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(Tr.t("Search apps")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            TabRow(selectedTabIndex = tab) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    text = {
+                        Text(
+                            Tr.t("Installed") + " · " + apps.orEmpty().size,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    text = {
+                        Text(
+                            Tr.t("Backups") + " · " + backups.size,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
-            if (!usageOk) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
                 item {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text(if (tab == 0) Tr.t("Search apps") else Tr.t("Search backups")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                if (tab == 0) {
+                    if (!usageOk) {
+                        item {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        Tr.t("Showing APK size only. Allow usage access to also see app + data size."),
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    TextButton(onClick = {
+                                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                                    }) { Text(Tr.t("Allow")) }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LegendDot(StatusGray, Tr.t("Backed up"))
+                            Spacer(Modifier.width(14.dp))
+                            LegendDot(StatusRed, Tr.t("New version installed"))
+                            Spacer(Modifier.width(14.dp))
                             Text(
-                                Tr.t("Showing APK size only. Allow usage access to also see app + data size."),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodySmall,
+                                Tr.t("no mark: not backed up"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = {
-                                context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                            }) { Text(Tr.t("Allow")) }
+                        }
+                    }
+                    when {
+                        apps == null -> item { LoadingState(Modifier.fillMaxWidth().height(120.dp)) }
+                        shown.isEmpty() -> item {
+                            EmptyState(
+                                Tr.t("No apps"),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                icon = Icons.Filled.Apps,
+                            )
+                        }
+                        else -> items(shown, key = { it.packageName }) { app ->
+                            AppRow(
+                                app = app,
+                                backup = backupStatusFor(app, backupNames),
+                                busy = app.packageName in busy,
+                                showDate = appSort == AppSort.INSTALLED,
+                                onBackup = { startBackup(app, plus = false) },
+                                onBackupPlus = { startBackup(app, plus = true) },
+                            )
+                        }
+                    }
+                } else {
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            TextButton(onClick = { pickingApk = true }) {
+                                Icon(Icons.Filled.FolderZip, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(Tr.t("Install from another folder…"))
+                            }
+                        }
+                    }
+                    when {
+                        backups.isEmpty() -> item {
+                            EmptyState(
+                                Tr.t("No backups yet. Back up an app from the Installed tab."),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                icon = Icons.Filled.FolderZip,
+                            )
+                        }
+                        shownBackups.isEmpty() -> item {
+                            EmptyState(
+                                Tr.t("No apps"),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                icon = Icons.Filled.SearchOff,
+                            )
+                        }
+                        else -> items(shownBackups, key = { it.absolutePath }) { f ->
+                            BackupRow(
+                                f,
+                                onInstall = { onInstall(FsFactory.STORAGE_LOCAL, FsPath.of("/Download/AppBackups/" + f.name)) },
+                            )
                         }
                     }
                 }
             }
-            if (backups.isNotEmpty()) {
-                item { SectionTitle("Backups · ${backups.size}") }
-                items(backups, key = { it.absolutePath }) { f ->
-                    BackupRow(f, onInstall = { onInstall(FsPath.of("/Download/AppBackups/" + f.name)) })
-                }
-            }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LegendDot(StatusGray, Tr.t("Backed up"))
-                    Spacer(Modifier.width(14.dp))
-                    LegendDot(StatusRed, Tr.t("New version installed"))
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        Tr.t("no mark: not backed up"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            item { SectionTitle("Installed apps · ${shown.size}") }
-            when {
-                apps == null -> item { LoadingState(Modifier.fillMaxWidth().height(120.dp)) }
-                shown.isEmpty() -> item {
-                    EmptyState(
-                        Tr.t("No apps"),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        icon = Icons.Filled.Apps,
-                    )
-                }
-                else -> items(shown, key = { it.packageName }) { app ->
-                    AppRow(
-                        app = app,
-                        backup = backupStatusFor(app, backupNames),
-                        busy = app.packageName in busy,
-                        onBackup = { startBackup(app, plus = false) },
-                        onBackupPlus = { startBackup(app, plus = true) },
-                    )
-                }
-            }
         }
     }
+    if (pickingApk) {
+        ApkPickerDialog(
+            onDismiss = { pickingApk = false },
+            onPick = { sid, path ->
+                pickingApk = false
+                onInstall(sid, path)
+            },
+        )
+    }
 }
-
 
 @Composable
 private fun AppRow(
     app: InstalledApp,
     backup: BackupStatus,
     busy: Boolean,
+    showDate: Boolean,
     onBackup: () -> Unit,
     onBackupPlus: () -> Unit,
 ) {
@@ -338,6 +493,13 @@ private fun AppRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (showDate && app.installedAt > 0) {
+                Text(
+                    Tr.t("installed on") + " " + formatDate(app.installedAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         if (busy) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -368,7 +530,7 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 private fun BackupRow(file: File, onInstall: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable { onInstall() }.padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -379,7 +541,11 @@ private fun BackupRow(file: File, onInstall: () -> Unit) {
         )
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(formatBytes(file.length()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                formatBytes(file.length()) + " · " + formatDate(file.lastModified()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         TextButton(onClick = onInstall) { Text(Tr.t("Install")) }
     }
