@@ -8,6 +8,8 @@ import com.nikosm.filemanager.fs.WriteMode
 import com.nikosm.filemanager.fs.listRecursive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Told about each step, so a screen can show progress without the engine knowing about screens. */
@@ -437,6 +439,8 @@ class SyncExecutor(
                 val buffer = ByteArray(chunkSize)
                 var written = offset
                 while (true) {
+                    // A cancelled sync must stop at the current chunk, not after the whole file.
+                    currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)

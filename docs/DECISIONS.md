@@ -2877,3 +2877,15 @@ Second review pass on the 1.0.33 batch:
   typo HashSet<… >() fixed.
 Tests: 144 green. Not published; version still 1.0.33 (code 35).
 
+### Remaining low-priority items (same unreleased batch, after 09df17c)
+- `.ts`: removed from Format TEXT_EXTENSIONS and StorageAnalyzer DOC (kept in video sets); tapping a .ts in the
+  browser sniffs first: text → text editor, otherwise video (MPEG-TS) — FormatTest transportStreamExtensionIsOnlyVideo.
+- SyncExecutor.transfer loop calls currentCoroutineContext().ensureActive() each chunk (cancelled sync stops
+  mid-file instead of after the whole file).
+- PlayerScreen gesture overlay labels localised: Tr.t("Brightness") / Tr.t("Volume") (ids 0559/0560 ×5).
+- AppStore: password getter renamed storagePassword(storageId) (was literally named `String`),
+  all 8 call sites updated; secretsSnapshot() return type Map<String, String> (non-null values).
+- VaultTrashScreen: restore runs under VaultManager.indexLock with a snapshot and rollback + Toast
+  ("Could not restore:", 0561); deleteForever/emptyTrash failures show "Could not delete:" (0562) instead of crashing.
+Tests: 145 (app 51 + core 94).
+

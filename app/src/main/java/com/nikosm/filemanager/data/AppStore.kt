@@ -83,7 +83,7 @@ class AppStore(context: Context) {
         prefs.edit().putString("pw_${storage.id}", String).apply()
     }
 
-    fun String(storageId: String): String = prefs.getString("pw_$storageId", "") ?: ""
+    fun storagePassword(storageId: String): String = prefs.getString("pw_$storageId", "") ?: ""
 
     /** The saved ed25519 private key (OpenSSH PEM) for an SFTP storage, or null for password auth. */
     fun sftpKey(storageId: String): String? = prefs.getString("key_$storageId", null)
@@ -95,7 +95,7 @@ class AppStore(context: Context) {
     }
 
     /** All secret entries (storage passwords, SFTP keys) — used only by the encrypted backup. */
-    fun secretsSnapshot(): Map<String?, String> =
+    fun secretsSnapshot(): Map<String, String> =
         prefs.all.mapNotNull { (k, v) -> (v as? String?)?.let { k to it } }.toMap()
 
     fun putSecret(key: String, value: String) {

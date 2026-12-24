@@ -73,7 +73,7 @@ fun AddStorageScreen(onDone: () -> Unit, editId: String? = null) {
 
     // Edit mode: an existing storage prefilled; a blank password field keeps the saved one.
     val existing = remember { editId?.let { store.storage(it) } }
-    val savedSecret = remember(existing) { existing?.let { store.String(it.id) } ?: "" }
+    val savedSecret = remember(existing) { existing?.let { store.storagePassword(it.id) } ?: "" }
 
     var kind by remember { mutableStateOf(existing?.kind ?: StorageKind.SMB) }
     var name by remember { mutableStateOf(existing?.name ?: "") }

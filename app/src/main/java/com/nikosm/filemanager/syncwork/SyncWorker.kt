@@ -34,7 +34,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
         var remote: Fs? = null
         val index = SqliteSyncIndex(applicationContext, pair.id)
         return try {
-            remote = FsFactory.open(applicationContext, storage, store.String(storage.id))
+            remote = FsFactory.open(applicationContext, storage, store.storagePassword(storage.id))
             val local = FsFactory.localFolder(applicationContext, pair.localFolder)
             val report = SyncGate.withPair(pair.id) {
                 SyncExecutor().run(

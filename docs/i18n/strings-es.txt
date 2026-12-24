@@ -555,3 +555,7 @@
 0556 = Error al desinstalar
 0557 = Continuar
 0558 = Se abre en el editor al instante — añade una extensión como .txt si quieres
+0559 = Brillo
+0560 = Volumen
+0561 = No se pudo restaurar:
+0562 = No se pudo eliminar:

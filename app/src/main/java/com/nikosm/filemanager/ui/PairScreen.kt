@@ -130,7 +130,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                     var remote: com.nikosm.filemanager.fs.Fs? = null
                     val index = SqliteSyncIndex(context, pairCfg.id)
                     try {
-                        val remoteFs = FsFactory.open(context, storageCfg, store.String(storageCfg.id))
+                        val remoteFs = FsFactory.open(context, storageCfg, store.storagePassword(storageCfg.id))
                         remote = remoteFs
                         val syncPair = SyncPair(
                             id = pairCfg.id,
@@ -296,7 +296,7 @@ fun PairScreen(pairId: String, onBack: () -> Unit, onEdit: () -> Unit = {}) {
                                 var remote: com.nikosm.filemanager.fs.Fs? = null
                                 val index = SqliteSyncIndex(context, current.id)
                                 try {
-                                    val remoteFs = FsFactory.open(context, storage, store.String(storage.id))
+                                    val remoteFs = FsFactory.open(context, storage, store.storagePassword(storage.id))
                                     remote = remoteFs
                                     val syncPair = SyncPair(
                                         id = current.id,

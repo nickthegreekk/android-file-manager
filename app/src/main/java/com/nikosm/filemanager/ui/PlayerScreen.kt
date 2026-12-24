@@ -510,10 +510,10 @@ fun PlayerScreen(storageId: String, path: FsPath, onBack: () -> Unit, forceVideo
                                     val f = (startFraction + moved).coerceIn(0f, 1f)
                                     if (brightness) {
                                         context.setWindowBrightness(f)
-                                        gestureLabel = "Brightness ${(f * 100).roundToInt()}%"
+                                        gestureLabel = Tr.t("Brightness") + " ${(f * 100).roundToInt()}%"
                                     } else {
                                         val actual = context.setVolumeFraction(f)
-                                        gestureLabel = "Volume ${(actual * 100).roundToInt()}%"
+                                        gestureLabel = Tr.t("Volume") + " ${(actual * 100).roundToInt()}%"
                                     }
                                 },
                             )

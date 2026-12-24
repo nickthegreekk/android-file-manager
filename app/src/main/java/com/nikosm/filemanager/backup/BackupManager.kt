@@ -141,7 +141,7 @@ object BackupManager {
                 put("port", s.port)
                 put("share", s.share)
                 put("username", s.username)
-                put("pw", store.String(s.id))
+                put("pw", store.storagePassword(s.id))
             })
         }
         root.put("storages", st)

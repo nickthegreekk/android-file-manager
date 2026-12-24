@@ -109,7 +109,7 @@ object FsFactory {
         if (storageId == STORAGE_VAULT) return com.nikosm.filemanager.vault.VaultManager.fs(context)
         if (storageId == ImmichApi.STORAGE_ID) return if (ImmichApi.account(store) != null) ImmichFs(context) else null
         val storage = store.storage(storageId) ?: return null
-        return open(context, storage, store.String(storage.id))
+        return open(context, storage, store.storagePassword(storage.id))
     }
 
     // What an app without root may list at "/": SELinux denies listing the root directory itself,
@@ -164,7 +164,7 @@ object FsSessions {
     private val sessions = ConcurrentHashMap<String, Fs>()
 
     fun get(store: AppStore, storage: Storage): Fs =
-        sessions.getOrPut(storage.id) { FsFactory.open(store.appContext, storage, store.String(storage.id)) }
+        sessions.getOrPut(storage.id) { FsFactory.open(store.appContext, storage, store.storagePassword(storage.id)) }
 
     fun evict(id: String) {
         sessions.remove(id)?.let { FsFactory.close(it) }

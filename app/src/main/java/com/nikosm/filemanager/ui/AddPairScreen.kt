@@ -224,7 +224,7 @@ fun AddPairScreen(onDone: () -> Unit, editId: String? = null) {
         FolderPickerDialog(
             title = Tr.t("Server folder"),
             subtitle = "${chosenStorage.name} (${chosenStorage.url})",
-            open = { FsFactory.open(context, chosenStorage, store.String(chosenStorage.id)) },
+            open = { FsFactory.open(context, chosenStorage, store.storagePassword(chosenStorage.id)) },
             start = runCatching { FsPath.of(remotePath.trim()) }.getOrNull() ?: FsPath.Root,
             allowRoot = true,
             onDismiss = { picker = 0 },

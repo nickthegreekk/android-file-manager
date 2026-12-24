@@ -555,3 +555,7 @@
 0556 = Uninstall failed
 0557 = Continue
 0558 = Opened in the editor right away — add an extension like .txt if you want one
+0559 = Brightness
+0560 = Volume
+0561 = Could not restore:
+0562 = Could not delete:

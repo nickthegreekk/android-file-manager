@@ -51,4 +51,12 @@ class FormatTest {
         assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", mimeTypeOf("report.docx"))
         assertEquals("application/vnd.oasis.opendocument.spreadsheet", mimeTypeOf("calc.ods"))
     }
+
+    @Test
+    fun transportStreamExtensionIsOnlyVideo() {
+        // ".ts" is MPEG-TS video and TypeScript; it must not be in the text set as well.
+        assertTrue(isVideo("clip.ts"))
+        assertFalse(isText("clip.ts"))
+        assertTrue(isText("app.tsx"))
+    }
 }

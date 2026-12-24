@@ -36,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nikosm.filemanager.i18n.Tr
+import com.nikosm.filemanager.vault.VaultIndex
 import com.nikosm.filemanager.vault.VaultManager
+import android.widget.Toast
 import com.nikosm.filemanager.vault.findFragmentActivity
 
 @Composable
@@ -96,8 +98,26 @@ private fun VaultTrashContent(mod: Modifier) {
                 ) {
                     Text(e.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = {
-                        index?.restore(e.id)
-                        VaultManager.saveIndex(context)
+                        // Restore and save the index as one transaction: the index lock is held
+                        // across both (VaultFs and VaultManager do the same), and a failed save
+                        // rolls the in-memory tree back.
+                        val idx = VaultManager.indexOrNull()
+                        if (idx != null) {
+                            synchronized(VaultManager.indexLock) {
+                                val snapshot = VaultIndex(idx.all())
+                                idx.restore(e.id)
+                                try {
+                                    VaultManager.saveIndex(context)
+                                } catch (ex: Exception) {
+                                    idx.replaceWith(snapshot)
+                                    Toast.makeText(
+                                        context,
+                                        Tr.t("Could not restore:") + " " + (ex.message ?: ex::class.simpleName),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        }
                         tick++
                     }) { Text(Tr.t("Restore")) }
                     TextButton(onClick = { confirmDelete = e.id }) { Text(Tr.t("Delete forever")) }
@@ -119,7 +139,15 @@ private fun VaultTrashContent(mod: Modifier) {
                     val id = confirmDelete
                     confirmDelete = null
                     if (id != null) {
-                        VaultManager.deleteForever(context, id)
+                        try {
+                            VaultManager.deleteForever(context, id)
+                        } catch (ex: Exception) {
+                            Toast.makeText(
+                                context,
+                                Tr.t("Could not delete:") + " " + (ex.message ?: ex::class.simpleName),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                         tick++
                     }
                 }) { Text(Tr.t("Yes")) }
@@ -135,7 +163,15 @@ private fun VaultTrashContent(mod: Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
-                    VaultManager.emptyTrash(context)
+                    try {
+                        VaultManager.emptyTrash(context)
+                    } catch (ex: Exception) {
+                        Toast.makeText(
+                            context,
+                            Tr.t("Could not delete:") + " " + (ex.message ?: ex::class.simpleName),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
                     tick++
                 }) { Text(Tr.t("Yes")) }
             },

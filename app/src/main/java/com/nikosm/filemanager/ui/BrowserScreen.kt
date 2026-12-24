@@ -471,6 +471,19 @@ fun BrowserScreen(
                 openWithEntry(entry)
                 return
             }
+            // ".ts" is both MPEG-TS video and TypeScript source: let the content decide.
+            if (extensionOf(name) == "ts") {
+                scope.launch {
+                    val f = fs
+                    val kind = if (f != null) withContext(Dispatchers.IO) { Sniff.kind(f, entry.path) } else null
+                    if (kind == SniffKind.TEXT) {
+                        onOpenText(entry.path)
+                    } else if (!dispatchOpen(name, entry.path, null)) {
+                        openWithEntry(entry)
+                    }
+                }
+                return
+            }
             if (dispatchOpen(name, entry.path, null)) return
             // No known extension: look at the first bytes and open it as what it really is
             // (an MP4 with no ".mp4", a renamed 7z, a text file with a random extension, …).

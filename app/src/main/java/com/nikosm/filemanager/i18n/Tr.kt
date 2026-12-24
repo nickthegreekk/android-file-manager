@@ -560,6 +560,10 @@ object Tr {
         "Uninstall failed" to "Αποτυχία απεγκατάστασης",
         "Continue" to "Συνέχεια",
         "Opened in the editor right away — add an extension like .txt if you want one" to "Ανοίγει αμέσως στον επεξεργαστή — προσθέστε επέκταση όπως .txt αν θέλετε",
+        "Brightness" to "Φωτεινότητα",
+        "Volume" to "Ένταση",
+        "Could not restore:" to "Δεν ήταν δυνατή η επαναφορά:",
+        "Could not delete:" to "Δεν ήταν δυνατή η διαγραφή:",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1104,6 +1108,10 @@ object Tr {
         "Uninstall failed" to "Error al desinstalar",
         "Continue" to "Continuar",
         "Opened in the editor right away — add an extension like .txt if you want one" to "Se abre en el editor al instante — añade una extensión como .txt si quieres",
+        "Brightness" to "Brillo",
+        "Volume" to "Volumen",
+        "Could not restore:" to "No se pudo restaurar:",
+        "Could not delete:" to "No se pudo eliminar:",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1647,6 +1655,9 @@ object Tr {
         "Uninstall failed" to "Falha ao desinstalar",
         "Continue" to "Continuar",
         "Opened in the editor right away — add an extension like .txt if you want one" to "Abre no editor de imediato — acrescente uma extensão como .txt se quiser",
+        "Brightness" to "Brilho",
+        "Could not restore:" to "Não foi possível restaurar:",
+        "Could not delete:" to "Não foi possível eliminar:",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2188,6 +2199,9 @@ object Tr {
         "Uninstall failed" to "Falha ao desinstalar",
         "Continue" to "Continuar",
         "Opened in the editor right away — add an extension like .txt if you want one" to "Abre no editor na hora — adicione uma extensão como .txt se quiser",
+        "Brightness" to "Brilho",
+        "Could not restore:" to "Não foi possível restaurar:",
+        "Could not delete:" to "Não foi possível excluir:",
     )
 
     private fun current(): String {

@@ -66,7 +66,7 @@ object StorageAnalyzer {
     private val DOC = setOf(
         "pdf", "txt", "md", "log", "json", "xml", "csv", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
         "odt", "ods", "odp", "rtf", "epub", "html", "htm", "kt", "kts", "java", "py", "js", "jsx",
-        "ts", "tsx", "css", "yml", "yaml", "ini", "conf", "cfg", "sh", "bash", "bat", "cmd", "ps1",
+        "tsx", "css", "yml", "yaml", "ini", "conf", "cfg", "sh", "bash", "bat", "cmd", "ps1",
         "vbs", "reg", "srt", "ass", "ssa", "vtt", "tex", "env", "mk", "cmake", "c", "h", "cpp",
         "hpp", "cs", "rs", "go", "php", "rb", "pl", "lua", "r", "sql", "toml", "properties", "gradle",
         "dart", "swift", "scala", "groovy", "proto", "diff", "patch", "rst", "vue", "desktop",
