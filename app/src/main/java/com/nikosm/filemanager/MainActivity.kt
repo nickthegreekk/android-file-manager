@@ -28,6 +28,11 @@ private data class LaunchRequest(
 
 class MainActivity : FragmentActivity() {
 
+    private companion object {
+        const val KEY_LAUNCH_TOKEN = "launch_token"
+        const val KEY_NEXT_TOKEN = "next_token"
+    }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -71,9 +76,12 @@ class MainActivity : FragmentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val extras = intent
-        // The same intent replayed by a recreation keeps the same token (so it is not handled twice);
-        // onNewIntent gets a fresh one.
-        launch.value = requestOf(intent, intent.hashCode().toLong() and 0xFFFFFFFFL)
+        // The same intent replayed by a recreation keeps the same token (so it is not handled
+        // twice); onNewIntent gets a fresh one. The token is saved in the instance state, never
+        // derived from intent.hashCode(), which is not guaranteed to survive parceling.
+        savedInstanceState?.getLong(KEY_NEXT_TOKEN, 0L)?.let { if (it > nextToken) nextToken = it }
+        val restoredToken = savedInstanceState?.getLong(KEY_LAUNCH_TOKEN, 0L) ?: 0L
+        launch.value = requestOf(intent, if (restoredToken != 0L) restoredToken else nextToken++)
         setContent {
             // Debug builds: the development harnesses (SmbTestScreen, SyncTestScreen,
             // StreamTestScreen) open from the shell. Release: a stub that always returns false.
@@ -90,9 +98,23 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-override fun onStop() {
+    override fun onStop() {
         super.onStop()
-        com.nikosm.filemanager.vault.VaultManager.lock()
+        // A copy/move/export that touches the vault may still be running (the transfer foreground
+        // service keeps the process alive). Locking now would wipe the key mid-transfer and the
+        // write would fail with "vault locked" (and drop its part file). In that case the vault is
+        // locked when the transfer ends or by the idle timer (pendingVaultLock in FileManagerApp).
+        if (!com.nikosm.filemanager.data.FileCopier.vaultTransfer.value) {
+            com.nikosm.filemanager.vault.VaultManager.lock()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Keep the launch token across a recreation (locale/dark-mode change …): the intent is
+        // replayed to onCreate and must not be handled as a new share/shortcut a second time.
+        outState.putLong(KEY_LAUNCH_TOKEN, launch.value?.token ?: 0L)
+        outState.putLong(KEY_NEXT_TOKEN, nextToken)
     }
 
     override fun onNewIntent(intent: Intent) {

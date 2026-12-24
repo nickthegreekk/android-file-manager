@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nikosm.filemanager.apps.InstallConfirm
 import com.nikosm.filemanager.apps.SignatureMatch
 import com.nikosm.filemanager.apps.isSignatureMismatchMessage
 import com.nikosm.filemanager.apps.signatureMatch
@@ -115,6 +116,8 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
         InstallBus.post(null)
         preparing = true
         prepareError = null
+        InstallConfirm.pending = null
+        InstallConfirm.needsContinue = false
         try {
             if (fs == null) throw IllegalStateException("Storage not available")
             val prepared = withContext(Dispatchers.IO) { prepareInstall(context, path.name) { fs.openRead(path) } }
@@ -232,8 +235,24 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(16.dp))
                     when (ev) {
-                        is InstallEvent.Confirm -> Text(Tr.t("Confirm the installation in the Android dialog…"))
-                        is InstallEvent.Finished -> if (ev.ok) {
+                        is InstallEvent.Confirm -> {
+                            Text(Tr.t("Confirm the installation in the Android dialog…"))
+                            val pending = InstallConfirm.pending
+                            if (pending != null && InstallConfirm.needsContinue) {
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = {
+                                    InstallConfirm.needsContinue = false
+                                    runCatching { context.startActivity(pending) }
+                                }) { Text(Tr.t("Continue")) }
+                            }
+                        }
+                        is InstallEvent.Finished -> if (ev.uninstall) {
+                            Text(
+                                if (ev.ok) Tr.t("Uninstalled ✓") else Tr.t("Uninstall failed") + (if (ev.message.isNotEmpty()) ": ${ev.message}" else ""),
+                                color = if (ev.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        } else if (ev.ok) {
                             Text(
                                 Tr.t("Installed ✓"),
                                 color = MaterialTheme.colorScheme.primary,
@@ -265,7 +284,7 @@ fun InstallerScreen(storageId: String, path: FsPath, onBack: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { openInstallPermissionSettings(context) }) { Text(Tr.t("Allow installs")) }
                     }
-                    if (ev !is InstallEvent.Finished || !ev.ok) {
+                    if (ev !is InstallEvent.Finished || !ev.ok || ev.uninstall) {
                         Spacer(Modifier.height(12.dp))
                         Button(
                             enabled = allowed && !installing,

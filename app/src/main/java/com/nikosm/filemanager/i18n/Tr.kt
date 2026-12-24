@@ -554,6 +554,11 @@ object Tr {
         "5 minutes" to "5 λεπτά",
         "10 minutes" to "10 λεπτά",
         "Picture-in-picture" to "Εικόνα εντός εικόνας",
+        "Could not remove:" to "Δεν ήταν δυνατή η αφαίρεση:",
+        "Vault is locked" to "Το θησαυροφυλάκιο είναι κλειδωμένο",
+        "Uninstalled ✓" to "Απεγκαταστάθηκε ✓",
+        "Uninstall failed" to "Αποτυχία απεγκατάστασης",
+        "Continue" to "Συνέχεια",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1092,6 +1097,11 @@ object Tr {
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
         "Picture-in-picture" to "Imagen en imagen",
+        "Could not remove:" to "No se pudo eliminar:",
+        "Vault is locked" to "La caja fuerte está bloqueada",
+        "Uninstalled ✓" to "Desinstalado ✓",
+        "Uninstall failed" to "Error al desinstalar",
+        "Continue" to "Continuar",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1629,6 +1639,11 @@ object Tr {
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
         "Picture-in-picture" to "Imagem sobre imagem",
+        "Could not remove:" to "Não foi possível remover:",
+        "Vault is locked" to "O cofre está bloqueado",
+        "Uninstalled ✓" to "Desinstalado ✓",
+        "Uninstall failed" to "Falha ao desinstalar",
+        "Continue" to "Continuar",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2164,6 +2179,11 @@ object Tr {
         "5 minutes" to "5 minutos",
         "10 minutes" to "10 minutos",
         "Picture-in-picture" to "Imagem sobre imagem",
+        "Could not remove:" to "Não foi possível remover:",
+        "Vault is locked" to "O cofre está bloqueado",
+        "Uninstalled ✓" to "Desinstalado ✓",
+        "Uninstall failed" to "Falha ao desinstalar",
+        "Continue" to "Continuar",
     )
 
     private fun current(): String {

@@ -549,3 +549,8 @@
 0550 = 5 minutes
 0551 = 10 minutes
 0552 = Picture-in-picture
+0553 = Could not remove:
+0554 = Vault is locked
+0555 = Uninstalled ✓
+0556 = Uninstall failed
+0557 = Continue

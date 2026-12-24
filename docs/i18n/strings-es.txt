@@ -549,3 +549,8 @@
 0550 = 5 minutos
 0551 = 10 minutos
 0552 = Imagen en imagen
+0553 = No se pudo eliminar:
+0554 = La caja fuerte está bloqueada
+0555 = Desinstalado ✓
+0556 = Error al desinstalar
+0557 = Continuar

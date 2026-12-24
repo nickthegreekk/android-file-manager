@@ -124,7 +124,7 @@ object UpdateChecker {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 8000
-            setRequestProperty(Tr.t("Accept"), "application/vnd.github+json")
+            setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "AndroidFileManager")
         }
         try {

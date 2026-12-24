@@ -51,6 +51,9 @@ class SniffTest {
         assertEquals(SniffKind.AUDIO, Sniff.kindOf(bytes(0xFF, 0xFB, 0x90, 0x00)))
         assertEquals(SniffKind.AUDIO, Sniff.kindOf(withAscii(ByteArray(0), 0, "OggS")))
         assertEquals(SniffKind.PDF, Sniff.kindOf(withAscii(ByteArray(0), 0, "%PDF-1.7")))
+        // A truncated "ftyp" header (8-11 bytes) must not crash the sniffer.
+        assertEquals(SniffKind.VIDEO, Sniff.kindOf(withAscii(ByteArray(0), 4, "ftyp", total = 8)))
+        assertEquals(SniffKind.VIDEO, Sniff.kindOf(withAscii(ByteArray(0), 4, "ftyp", total = 10)))
     }
 
     @Test

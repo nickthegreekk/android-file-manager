@@ -28,25 +28,39 @@ class VaultIndex(initial: List<VaultEntry> = emptyList()) {
         for (e in initial) map[e.id] = e
     }
 
-    val size: Int get() = map.size
+    val size: Int @Synchronized get() = map.size
 
+    @Synchronized
     fun all(): List<VaultEntry> = map.values.toList()
 
+    @Synchronized
     fun get(id: String): VaultEntry? = map[id]
 
+    /** Replaces all entries with [other]'s (rollback after a failed save). */
+    @Synchronized
+    fun replaceWith(other: VaultIndex) {
+        map.clear()
+        map.putAll(other.map)
+    }
+
+    @Synchronized
     fun put(e: VaultEntry) {
         map[e.id] = e
     }
 
+    @Synchronized
     fun remove(id: String): VaultEntry? = map.remove(id)
 
+    @Synchronized
     fun children(parentId: String?, includeTrash: Boolean = false): List<VaultEntry> =
         map.values.filter { it.parentId == parentId && (includeTrash || !it.trashed) }
             .sortedWith(compareBy<VaultEntry> { !it.isDir }.thenBy { it.name.lowercase() })
 
+    @Synchronized
     fun trashed(): List<VaultEntry> = map.values.filter { it.trashed }.sortedBy { it.deletedAt }
 
     /** Walk path segments from the root; intermediate segments must be folders. */
+    @Synchronized
     fun findByPath(segments: List<String>): VaultEntry? {
         var parent: String? = null
         var found: VaultEntry? = null
@@ -59,6 +73,7 @@ class VaultIndex(initial: List<VaultEntry> = emptyList()) {
         return found
     }
 
+    @Synchronized
     fun pathOf(entry: VaultEntry): List<String> {
         val out = ArrayList<String>()
         var cur: VaultEntry? = entry
@@ -71,6 +86,7 @@ class VaultIndex(initial: List<VaultEntry> = emptyList()) {
     }
 
     /** Mark an entry and everything below it as trashed (deletedAt = now). */
+    @Synchronized
     fun trash(id: String, now: Long) {
         val e = map[id] ?: return
         map[id] = e.copy(deletedAt = now)
@@ -78,12 +94,14 @@ class VaultIndex(initial: List<VaultEntry> = emptyList()) {
     }
 
     /** Clear deletedAt on an entry and everything below it. */
+    @Synchronized
     fun restore(id: String) {
         val e = map[id] ?: return
         map[id] = e.copy(deletedAt = 0L)
         for (c in map.values.filter { it.parentId == id }) restore(c.id)
     }
 
+    @Synchronized
     fun encode(): ByteArray {
         val bos = ByteArrayOutputStream()
         val out = DataOutputStream(bos)

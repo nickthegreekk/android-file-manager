@@ -20,6 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -81,6 +83,19 @@ data class CopyProgress(
 object FileCopier {
     private val _state = MutableStateFlow<CopyProgress?>(null)
     val state: StateFlow<CopyProgress?> = _state
+    private val _finished = MutableSharedFlow<CopyProgress>(extraBufferCapacity = 16)
+
+    /**
+     * One event per finished copy/move (success, failure or cancel). Unlike [state] this is not
+     * conflated with later nulls — a listener anywhere in the app (e.g. the vault "remove the
+     * originals?" question) gets every finish exactly once, whichever screen is showing.
+     */
+    val finished: SharedFlow<CopyProgress> = _finished
+
+    private fun publishFinal(p: CopyProgress) {
+        _state.value = p
+        _finished.tryEmit(p)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     val busy: Boolean get() = job?.isActive == true
@@ -242,7 +257,7 @@ object FileCopier {
                     }
                 }
                 val verb = if (move) Tr.t("Moved") else Tr.t("Copied")
-                _state.value = CopyProgress(
+                publishFinal(CopyProgress(
                     running = false,
                     moved = move,
                     doneBytes = c.done,
@@ -259,24 +274,24 @@ object FileCopier {
                     },
                     failed = errors.isNotEmpty(),
                     clearClip = move && errors.isEmpty() && skipped == 0 && conflictsSkipped == 0,
-                )
+                ))
             } catch (e: CancellationException) {
-                _state.value = CopyProgress(
+                publishFinal(CopyProgress(
                     running = false,
                     moved = move,
                     doneBytes = c.done,
                     totalBytes = c.total,
                     finished = if (move) Tr.t("Move cancelled") else Tr.t("Copy cancelled"),
                     failed = true,
-                )
+                ))
                 throw e
             } catch (e: Exception) {
-                _state.value = CopyProgress(
+                publishFinal(CopyProgress(
                     running = false,
                     moved = move,
                     finished = "${if (move) "Move" else "Copy"} failed: ${e.message ?: e::class.simpleName}",
                     failed = true,
-                )
+                ))
             } finally {
                 _vaultTransfer.value = false
                 for (f in opened.values) FsFactory.close(f)

@@ -60,10 +60,13 @@ data class VaultMeta(
     }
 
     fun rewrapPassword(vaultKey: ByteArray, newPassword: String): VaultMeta {
-        val kek = Kdf.deriveKey(newPassword, salt, iterations)
+        // A fresh salt on every password change: the new KDF output must not be comparable
+        // with the old one (or the old password's derived key).
+        val newSalt = Kdf.newSalt()
+        val kek = Kdf.deriveKey(newPassword, newSalt, iterations)
         val nonce = ByteArray(AesGcm.NONCE_BYTES).also { random.nextBytes(it) }
         val wrap = AesGcm.seal(kek, nonce, vaultKey, PASSWORD_WRAP_AAD)
-        return copy(passwordNonce = nonce, passwordWrap = wrap)
+        return copy(salt = newSalt, passwordNonce = nonce, passwordWrap = wrap)
     }
 
     fun withBiometric(nonce: ByteArray, wrap: ByteArray): VaultMeta =

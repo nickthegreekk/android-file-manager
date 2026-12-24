@@ -313,18 +313,34 @@ class SmbFs(
         // (FileRenameInformation), so the source is opened with DELETE access first. This is still
         // a server-side rename, not a copy-then-delete, so it stays atomic within the directory —
         // which is what committing a ".part" transfer relies on.
-        val handle = openFile(
-            smbPath(from),
-            setOf(AccessMask.DELETE, AccessMask.GENERIC_READ),
-            null,
-            SMB2ShareAccess.ALL,
-            SMB2CreateDisposition.FILE_OPEN,
-            null,
-        )
+        val src = smbPath(from)
+        val handle = try {
+            openFile(
+                src,
+                setOf(AccessMask.DELETE, AccessMask.GENERIC_READ),
+                null,
+                SMB2ShareAccess.ALL,
+                SMB2CreateDisposition.FILE_OPEN,
+                null,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Directories often refuse GENERIC_READ: a rename only needs DELETE access.
+            openFile(
+                src,
+                setOf(AccessMask.DELETE),
+                null,
+                SMB2ShareAccess.ALL,
+                SMB2CreateDisposition.FILE_OPEN,
+                null,
+            )
+        }
         try {
             handle.rename(smbPath(to), replace)
         } finally {
-            handle.closeNoWait()
+            // Wait for the close: a closeNoWait here raced with a following stat/setMtime/rename.
+            handle.close()
         }
     }
 
@@ -351,8 +367,8 @@ class SmbFs(
  * Writes at an absolute offset, which is how a resumed transfer continues a file.
  *
  * smbj's own FileOutputStream only starts at 0 (or at the end, for append), but `File.write` takes
- * an offset, so the bookkeeping is ours. `closeNoWait` is deliberate: every write is already
- * acknowledged by the server, so waiting for the close response buys nothing.
+ * an offset, so the bookkeeping is ours. The handle is closed synchronously (close(), not
+ * closeNoWait()): a close still in flight raced with the setMtime/rename/stat that followed.
  */
 /**
  * smbj's file streams do not own the SMB handle: FileInputStream.close() only drops its buffer
@@ -401,6 +417,6 @@ private class OffsetOutputStream(private val file: File, start: Long) : OutputSt
     override fun close() {
         if (closed) return
         closed = true
-        file.closeNoWait()
+        file.close()
     }
 }

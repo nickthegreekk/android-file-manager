@@ -48,6 +48,7 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.data.ImmichApi
 import com.nikosm.filemanager.fs.FsPath
 import com.nikosm.filemanager.ui.theme.FileManagerTheme
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 const val LOCAL_STORAGE_ID = "local"      // shared storage root (needs all-files access)
@@ -123,6 +124,24 @@ fun FileManagerApp(
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pendingVaultLock by remember { mutableStateOf(false) }
     val vaultTransfer by FileCopier.vaultTransfer.collectAsState()
+
+    // Copy/move/export results are handled here, not in a screen's callback: a vault copy that
+    // finishes while another screen (Home, media …) is open still asks the right question, and
+    // the copied/exported flags never stay behind to fire on an unrelated transfer.
+    LaunchedEffect(Unit) {
+        FileCopier.finished.collect { cs ->
+            if (vaultCopied.isNotEmpty()) {
+                val copied = vaultCopied
+                vaultCopied = emptyList()
+                if (!cs.failed) askRemoveOriginals = copied
+            }
+            if (vaultExported.isNotEmpty()) {
+                val exported = vaultExported
+                vaultExported = emptyList()
+                if (!cs.failed) askRemoveEncrypted = exported
+            }
+        }
+    }
 
     // Leaving the vault (or the idle timer) asks to lock it. While a copy/move that touches the
     // vault is running the lock waits: locking mid-transfer would make FileCopier's vault
@@ -471,18 +490,6 @@ fun FileManagerApp(
                                 nav.navigate("vault")
                             }
                         }) else null,
-                        onCopyFinished = { cs ->
-                            if (vaultCopied.isNotEmpty()) {
-                                val copied = vaultCopied
-                                vaultCopied = emptyList()
-                                if (!cs.failed) askRemoveOriginals = copied
-                            }
-                            if (vaultExported.isNotEmpty()) {
-                                val exported = vaultExported
-                                vaultExported = emptyList()
-                                if (!cs.failed) askRemoveEncrypted = exported
-                            }
-                        },
                         onMoveOutOfVault = if (tab.storageId == FsFactory.STORAGE_VAULT) ({ p ->
                             vaultOutPaths = listOf(p)
                             vaultOutStorage = null
@@ -745,18 +752,27 @@ fun FileManagerApp(
                     TextButton(onClick = {
                         askRemoveEncrypted = null
                         scope.launch {
-                            withContext(Dispatchers.IO) {
+                            val failures = withContext(Dispatchers.IO) {
+                                val failed = ArrayList<String>()
                                 val vfs = com.nikosm.filemanager.vault.VaultManager.fs(context)
-                                if (vfs != null) {
+                                if (vfs == null) {
+                                    failed += Tr.t("Vault is locked")
+                                } else {
                                     for (path in paths) {
-                                        runCatching {
+                                        try {
                                             val st = vfs.stat(path)
                                             vfs.delete(path, recursive = st.isDirectory)
+                                        } catch (e: Exception) {
+                                            failed += "${path.name}: ${e.message ?: e::class.simpleName}"
                                         }
                                     }
                                 }
+                                failed
                             }
                             vaultRefresh++
+                            if (failures.isNotEmpty()) {
+                                Toast.makeText(context, Tr.t("Could not remove:") + " " + failures.first(), Toast.LENGTH_LONG).show()
+                            }
                         }
                     }) { Text(Tr.t("Yes")) }
                 },
@@ -772,21 +788,30 @@ fun FileManagerApp(
                     TextButton(onClick = {
                         askRemoveOriginals = null
                         scope.launch {
-                            withContext(Dispatchers.IO) {
+                            val failures = withContext(Dispatchers.IO) {
+                                val failed = ArrayList<String>()
                                 val appStore = AppStore(context)
                                 for (e in items) {
-                                    runCatching {
+                                    try {
                                         val fs = FsFactory.openPrivate(context, appStore, e.storageId)
                                         try {
-                                            if (fs != null) {
+                                            if (fs == null) {
+                                                failed += "${e.path.name}: " + Tr.t("Storage not available")
+                                            } else {
                                                 val st = fs.stat(e.path)
                                                 fs.delete(e.path, recursive = st.isDirectory)
                                             }
                                         } finally {
                                             FsFactory.close(fs)
                                         }
+                                    } catch (ex: Exception) {
+                                        failed += "${e.path.name}: ${ex.message ?: ex::class.simpleName}"
                                     }
                                 }
+                                failed
+                            }
+                            if (failures.isNotEmpty()) {
+                                Toast.makeText(context, Tr.t("Could not remove:") + " " + failures.first(), Toast.LENGTH_LONG).show()
                             }
                         }
                     }) { Text(Tr.t("Yes")) }

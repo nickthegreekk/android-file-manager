@@ -549,3 +549,8 @@
 0550 = 5 minutos
 0551 = 10 minutos
 0552 = Imagem sobre imagem
+0553 = Não foi possível remover:
+0554 = O cofre está bloqueado
+0555 = Desinstalado ✓
+0556 = Falha ao desinstalar
+0557 = Continuar

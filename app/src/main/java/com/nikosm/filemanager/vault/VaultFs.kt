@@ -70,6 +70,7 @@ class VaultFs(private val context: Context) : Fs {
         val enc = ChunkedFile.Output(FileOutputStream(blob), VaultManager.key())
         object : OutputStream() {
             private var bytes = 0L
+            private var closed = false
 
             override fun write(b: Int) {
                 enc.write(b)
@@ -82,15 +83,31 @@ class VaultFs(private val context: Context) : Fs {
             }
 
             override fun close() {
+                if (closed) return
+                closed = true
                 try {
                     enc.close()
-                    val index = VaultManager.index()
-                    index.children(parentId).firstOrNull { it.name == path.name }?.let { old ->
-                        index.remove(old.id)
-                        VaultManager.blobFile(context, old.id).delete()
+                    synchronized(VaultManager.indexLock) {
+                        val index = VaultManager.index()
+                        val old = index.children(parentId).firstOrNull { it.name == path.name }
+                        // A file cannot replace a folder: removing the folder entry would orphan its
+                        // whole subtree (children and their blobs would become unreachable).
+                        if (old != null && old.isDir) {
+                            throw FsException.Other(path, IOException("Is a directory"))
+                        }
+                        // New entry first and commit the index, and only then delete the replaced
+                        // blob: a failed save (out of space …) leaves the old file intact.
+                        val snapshot = VaultIndex(index.all())
+                        if (old != null) index.remove(old.id)
+                        index.put(VaultEntry(id, parentId, path.name, false, bytes, System.currentTimeMillis()))
+                        try {
+                            VaultManager.saveIndex(context)
+                        } catch (ex: Exception) {
+                            index.replaceWith(snapshot)
+                            throw ex
+                        }
+                        if (old != null) VaultManager.blobFile(context, old.id).delete()
                     }
-                    index.put(VaultEntry(id, parentId, path.name, false, bytes, System.currentTimeMillis()))
-                    VaultManager.saveIndex(context)
                 } catch (ex: Exception) {
                     blob.delete()
                     throw ex
@@ -101,41 +118,82 @@ class VaultFs(private val context: Context) : Fs {
 
     override suspend fun createDirectory(path: FsPath) = withContext(Dispatchers.IO) {
         val parent = path.parent ?: throw FsException.Other(path, IOException("cannot create at the vault root"))
-        val parentId = dirIdOf(parent)
-        val index = idx()
-        if (index.children(parentId).any { it.name == path.name }) throw FsException.Other(path, IOException("already exists"))
-        index.put(VaultEntry(newId(), parentId, path.name, true, 0L, System.currentTimeMillis()))
-        VaultManager.saveIndex(context)
+        synchronized(VaultManager.indexLock) {
+            val parentId = dirIdOf(parent)
+            val index = idx()
+            if (index.children(parentId).any { it.name == path.name }) throw FsException.Other(path, IOException("already exists"))
+            val snapshot = VaultIndex(index.all())
+            index.put(VaultEntry(newId(), parentId, path.name, true, 0L, System.currentTimeMillis()))
+            try {
+                VaultManager.saveIndex(context)
+            } catch (ex: Exception) {
+                index.replaceWith(snapshot)
+                throw ex
+            }
+        }
     }
 
     /** Delete inside the vault = move to the encrypted vault trash (restorable). */
     override suspend fun delete(path: FsPath, recursive: Boolean) = withContext(Dispatchers.IO) {
-        val e = entryOf(path) ?: throw FsException.NotFound(path)
-        if (e.isDir && !recursive && idx().children(e.id).isNotEmpty()) {
-            throw FsException.Other(path, IOException("folder not empty"))
+        synchronized(VaultManager.indexLock) {
+            val index = idx()
+            val e = entryOf(path) ?: throw FsException.NotFound(path)
+            if (e.isDir && !recursive && index.children(e.id).isNotEmpty()) {
+                throw FsException.Other(path, IOException("folder not empty"))
+            }
+            val snapshot = VaultIndex(index.all())
+            index.trash(e.id, System.currentTimeMillis())
+            try {
+                VaultManager.saveIndex(context)
+            } catch (ex: Exception) {
+                index.replaceWith(snapshot)
+                throw ex
+            }
         }
-        idx().trash(e.id, System.currentTimeMillis())
-        VaultManager.saveIndex(context)
     }
 
     override suspend fun rename(from: FsPath, to: FsPath, replace: Boolean) = withContext(Dispatchers.IO) {
-        val e = entryOf(from) ?: throw FsException.NotFound(from)
-        val toParent = to.parent ?: throw FsException.Other(to, IOException("bad target"))
-        val parentId = dirIdOf(toParent)
-        val index = idx()
-        val clash = index.children(parentId).firstOrNull { it.name == to.name && it.id != e.id }
-        if (clash != null) {
-            if (!replace) throw FsException.Other(to, IOException("already exists"))
-            index.trash(clash.id, System.currentTimeMillis())
+        synchronized(VaultManager.indexLock) {
+            val index = idx()
+            val e = entryOf(from) ?: throw FsException.NotFound(from)
+            val toParent = to.parent ?: throw FsException.Other(to, IOException("bad target"))
+            val parentId = dirIdOf(toParent)
+            // A folder cannot move into itself or into one of its own descendants: that would
+            // detach the subtree into a cycle (infinite loops in pathOf / children walks).
+            if (e.isDir) {
+                var cur: String? = parentId
+                while (cur != null) {
+                    if (cur == e.id) throw FsException.Other(to, IOException("cannot move a folder into itself"))
+                    cur = index.get(cur)?.parentId
+                }
+            }
+            val clash = index.children(parentId).firstOrNull { it.name == to.name && it.id != e.id }
+            if (clash != null && !replace) throw FsException.Other(to, IOException("already exists"))
+            val snapshot = VaultIndex(index.all())
+            if (clash != null) index.trash(clash.id, System.currentTimeMillis())
+            index.put(e.copy(parentId = parentId, name = to.name))
+            try {
+                VaultManager.saveIndex(context)
+            } catch (ex: Exception) {
+                index.replaceWith(snapshot)
+                throw ex
+            }
         }
-        index.put(e.copy(parentId = parentId, name = to.name))
-        VaultManager.saveIndex(context)
     }
 
-    override suspend fun setMtime(path: FsPath, mtimeMillis: Long) {
-        val e = entryOf(path) ?: throw FsException.NotFound(path)
-        idx().put(e.copy(mtime = mtimeMillis))
-        VaultManager.saveIndex(context)
+    override suspend fun setMtime(path: FsPath, mtimeMillis: Long) = withContext(Dispatchers.IO) {
+        synchronized(VaultManager.indexLock) {
+            val index = idx()
+            val e = entryOf(path) ?: throw FsException.NotFound(path)
+            val snapshot = VaultIndex(index.all())
+            index.put(e.copy(mtime = mtimeMillis))
+            try {
+                VaultManager.saveIndex(context)
+            } catch (ex: Exception) {
+                index.replaceWith(snapshot)
+                throw ex
+            }
+        }
     }
 
     private fun newId(): String {

@@ -30,6 +30,10 @@ object VaultManager {
 
     @Volatile private var vaultKey: ByteArray? = null
     @Volatile private var index: VaultIndex? = null
+    @Volatile private var appContext: android.content.Context? = null
+
+    /** Serialises index mutations + saveIndex (VaultFs, VaultManager, thumbnails), reentrant. */
+    val indexLock = Any()
 
     fun dir(context: Context): File = File(Environment.getExternalStorageDirectory(), DIR_NAME)
     fun metaDir(context: Context): File = File(dir(context), META_DIR)
@@ -70,10 +74,17 @@ object VaultManager {
             try {
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } catch (e: Exception) {
-                // No atomic move on this filesystem/Java runtime: replace the target directly;
-                // the temp file is removed in the finally block either way (also after a crash
-                // the leftover .tmp is simply written again next time).
-                target.writeBytes(bytes)
+                // ATOMIC_MOVE unsupported here: a plain rename/move is still atomic on the same
+                // filesystem on Android (rename(2)). Only if that fails too fall back to writing
+                // the target in place (fsynced), which can truncate on a crash.
+                try {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } catch (e2: Exception) {
+                    FileOutputStream(target).use { out ->
+                        out.write(bytes)
+                        out.fd.sync()
+                    }
+                }
             }
         } finally {
             if (tmp.exists()) tmp.delete()
@@ -82,6 +93,7 @@ object VaultManager {
 
     /** Creates the vault dir and a new random key wrapped by [password]. */
     fun create(context: Context, password: String) {
+        appContext = context.applicationContext
         val (meta, key) = VaultMeta.newVault(password)
         dir(context).mkdirs()
         metaDir(context).mkdirs()
@@ -105,21 +117,30 @@ object VaultManager {
     }
 
     fun saveIndex(context: Context) {
-        val idx = index ?: throw IllegalStateException("vault locked")
-        val key = key()
-        val nonce = ByteArray(AesGcm.NONCE_BYTES).also { random.nextBytes(it) }
-        val ct = AesGcm.seal(key, nonce, idx.encode(), INDEX_AAD.toByteArray(Charsets.US_ASCII))
-        metaDir(context).mkdirs()
-        atomicWrite(indexFile(context), nonce + ct)
-        pruneThumbs(context, idx)
+        synchronized(indexLock) {
+            val idx = index ?: throw IllegalStateException("vault locked")
+            val key = key()
+            val nonce = ByteArray(AesGcm.NONCE_BYTES).also { random.nextBytes(it) }
+            val ct = AesGcm.seal(key, nonce, idx.encode(), INDEX_AAD.toByteArray(Charsets.US_ASCII))
+            metaDir(context).mkdirs()
+            atomicWrite(indexFile(context), nonce + ct)
+            pruneThumbs(context, idx)
+        }
     }
+
+    /** Thumb pruning is a full directory scan: run it at most every few seconds, not on every save. */
+    @Volatile private var lastThumbPrune = 0L
 
     /** Deletes cached encrypted thumbnails that no longer belong to any entry (renamed, replaced, deleted). */
     private fun pruneThumbs(context: Context, idx: VaultIndex) {
+        val now = System.currentTimeMillis()
+        if (now - lastThumbPrune < 5_000L) return
+        lastThumbPrune = now
         runCatching {
-            val keep = HashSet<String>()
+            val keep = HashSet<String >()
             for (e in idx.all()) {
-                val p = com.nikosm.filemanager.fs.FsPath.of(idx.pathOf(e).joinToString("/"))
+                // Build the FsPath from segments: FsPath.of("/…") would split a backslash in a name.
+                val p = com.nikosm.filemanager.fs.FsPath(idx.pathOf(e))
                 keep += com.nikosm.filemanager.ui.Thumbs.vaultThumbName(p, e.size, e.mtime)
             }
             thumbsDir(context).listFiles()?.forEach { f -> if (f.isFile && f.name !in keep) f.delete() }
@@ -127,6 +148,7 @@ object VaultManager {
     }
 
     fun unlockPassword(context: Context, password: String) {
+        appContext = context.applicationContext
         val meta = readMeta(context) ?: throw IOException("no vault")
         val now = System.currentTimeMillis()
         if (meta.isLocked(now)) throw VaultLockedOutException(meta.lockedUntil, now)
@@ -145,6 +167,7 @@ object VaultManager {
 
     /** Called after a biometric (Keystore) unwrap returned the vault key. */
     fun unlockWithKey(context: Context, k: ByteArray) {
+        appContext = context.applicationContext
         val meta = readMeta(context) ?: throw IOException("no vault")
         val idx = loadIndex(context, k)
         if (meta.failedAttempts != 0 || meta.lockedUntil != 0L) writeMeta(context, meta.registerSuccess())
@@ -154,41 +177,75 @@ object VaultManager {
     }
 
     fun lock() {
-        com.nikosm.filemanager.ui.Thumbs.clearMemory()
-        vaultKey = null
-        index = null
-        _unlocked.value = false
+        synchronized(indexLock) {
+            com.nikosm.filemanager.ui.Thumbs.clearMemory()
+            vaultKey = null
+            index = null
+            _unlocked.value = false
+            // Plaintext copies handed to other apps (Open with) from the vault must not outlive it.
+            appContext?.let { runCatching { com.nikosm.filemanager.ui.clearOpenWithCache(it) } }
+        }
     }
 
     fun changePassword(context: Context, oldPassword: String, newPassword: String) {
         val meta = readMeta(context) ?: throw IOException("no vault")
-        val k = meta.unwrapVaultKey(oldPassword)
-        writeMeta(context, meta.rewrapPassword(k, newPassword))
+        val now = System.currentTimeMillis()
+        if (meta.isLocked(now)) throw VaultLockedOutException(meta.lockedUntil, now)
+        val k = try {
+            meta.unwrapVaultKey(oldPassword)
+        } catch (e: WrongPasswordException) {
+            writeMeta(context, meta.registerFailure(now))
+            throw e
+        }
+        writeMeta(context, meta.rewrapPassword(k, newPassword).registerSuccess())
     }
 
     /** Permanently removes one trashed entry (and its subtree, blobs, thumbs). */
     fun deleteForever(context: Context, id: String) {
-        val idx = index()
-        val e = idx.get(id) ?: return
-        fun removeRec(x: VaultEntry) {
-            for (c in idx.children(x.id, includeTrash = true)) removeRec(c)
-            if (!x.isDir) blobFile(context, x.id).delete()
-            if (x.thumb != null) File(thumbsDir(context), x.thumb).delete()
-            idx.remove(x.id)
+        synchronized(indexLock) {
+            val idx = index()
+            val e = idx.get(id) ?: return
+            val entries = ArrayList<VaultEntry>()
+            fun collectEntries(x: VaultEntry) {
+                for (c in idx.children(x.id, includeTrash = true)) collectEntries(c)
+                entries += x
+            }
+            collectEntries(e)
+            val snapshot = VaultIndex(idx.all())
+            for (x in entries) idx.remove(x.id)
+            try {
+                saveIndex(context)
+            } catch (ex: Exception) {
+                idx.replaceWith(snapshot)
+                throw ex
+            }
+            // Blobs go only after the index without them is safely on disk.
+            for (x in entries) {
+                if (!x.isDir) blobFile(context, x.id).delete()
+                if (x.thumb != null) File(thumbsDir(context), x.thumb).delete()
+            }
         }
-        removeRec(e)
-        saveIndex(context)
     }
 
     /** Removes trashed entries and their blobs for good. */
     fun emptyTrash(context: Context) {
-        val idx = index()
-        for (e in idx.trashed()) {
-            if (!e.isDir) blobFile(context, e.id).delete()
-            if (e.thumb != null) File(thumbsDir(context), e.thumb).delete()
-            idx.remove(e.id)
+        synchronized(indexLock) {
+            val idx = index()
+            val entries = idx.trashed()
+            if (entries.isEmpty()) return
+            val snapshot = VaultIndex(idx.all())
+            for (x in entries) idx.remove(x.id)
+            try {
+                saveIndex(context)
+            } catch (ex: Exception) {
+                idx.replaceWith(snapshot)
+                throw ex
+            }
+            for (x in entries) {
+                if (!x.isDir) blobFile(context, x.id).delete()
+                if (x.thumb != null) File(thumbsDir(context), x.thumb).delete()
+            }
         }
-        saveIndex(context)
     }
 
     /** Creates the `Vault` folder if missing. Existing metadata is left untouched. */

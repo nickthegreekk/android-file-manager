@@ -20,11 +20,25 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 const val INSTALL_RESULT_ACTION = "com.nikosm.filemanager.INSTALL_RESULT"
+const val EXTRA_UNINSTALL = "uninstall"
+const val EXTRA_CONFIRM_PENDING = "confirm_pending"
+
+/**
+ * The system confirmation dialog of an install arrives as an Intent sent to this receiver. When
+ * the app is in the background Android may block starting it from the receiver (background
+ * activity launch restrictions), so the Intent is kept here and the installer screen offers a
+ * "Continue" button that opens it from the foreground.
+ */
+object InstallConfirm {
+    @Volatile var pending: Intent? = null
+    /** True when the receiver could not bring the dialog up itself. */
+    @Volatile var needsContinue: Boolean = false
+}
 
 sealed interface InstallEvent {
     /** The system needs the user to confirm; its dialog Intent was already launched. */
     data object Confirm : InstallEvent
-    data class Finished(val ok: Boolean, val message: String) : InstallEvent
+    data class Finished(val ok: Boolean, val message: String, val uninstall: Boolean = false) : InstallEvent
 }
 
 /** The status broadcast lands in a receiver, not in the screen; this bridges them. */
@@ -46,14 +60,21 @@ class InstallResultReceiver : BroadcastReceiver() {
             val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(confirm)
+                InstallConfirm.pending = confirm
+                InstallConfirm.needsContinue = !runCatching { context.startActivity(confirm) }.isSuccess
             }
             InstallBus.post(InstallEvent.Confirm)
             return
         }
         val ok = status == PackageInstaller.STATUS_SUCCESS
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-        InstallBus.post(InstallEvent.Finished(ok, message))
+        val isUninstall = intent.getBooleanExtra(EXTRA_UNINSTALL, false) ||
+            intent.getBooleanExtra(EXTRA_CONFIRM_PENDING, false)
+        if (isUninstall) {
+            InstallConfirm.pending = null
+            InstallConfirm.needsContinue = false
+        }
+        InstallBus.post(InstallEvent.Finished(ok, message, uninstall = isUninstall))
     }
 }
 
@@ -141,7 +162,9 @@ fun isSignatureMismatchMessage(message: String): Boolean {
  */
 fun uninstallApp(context: Context, packageName: String) {
     try {
-        val intent = Intent(context, InstallResultReceiver::class.java).setAction(INSTALL_RESULT_ACTION)
+        val intent = Intent(context, InstallResultReceiver::class.java)
+            .setAction(INSTALL_RESULT_ACTION)
+            .putExtra(EXTRA_UNINSTALL, true)
         val pi = PendingIntent.getBroadcast(
             context, 1, intent,
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -171,7 +194,14 @@ suspend fun prepareInstall(context: Context, name: String, open: suspend () -> I
             var e = zis.nextEntry
             while (e != null) {
                 if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
-                    val f = File(base, File(e.name).name)
+                    // Same basename in different subfolders must not overwrite each other.
+                    val fileName = File(e.name).name
+                    var f = File(base, fileName)
+                    var n = 2
+                    while (f.exists()) {
+                        f = File(base, "${n}_$fileName")
+                        n++
+                    }
                     f.outputStream().use { zis.copyTo(it) }
                     apks += f
                 }

@@ -101,6 +101,9 @@ object Sniff {
 
         // ISO base media (MP4/MOV/3GP/M4A and HEIF/AVIF images): a "ftyp" box with a brand.
         if (head.ascii(4, "ftyp")) {
+            // A short "ftyp" file (fewer than 12 bytes) has no brand to read: an ISO base media
+            // header still counts as video rather than throwing IndexOutOfBounds.
+            if (head.size < 12) return SniffKind.VIDEO
             val brand = String(head, 8, 4, Charsets.ISO_8859_1)
             return when {
                 brand in setOf("heic", "heix", "hevc", "hevx", "mif1", "msf1", "avif", "avis") -> SniffKind.IMAGE
