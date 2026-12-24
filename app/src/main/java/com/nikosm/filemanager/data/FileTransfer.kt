@@ -197,11 +197,13 @@ object FileCopier {
                 } catch (e: Exception) {
                     null
                 }
+                // The clipboard generation for the whole run: a late remove from a move must not
+                // touch a clipboard the user replaced while the transfer was running.
+                val clipGen = FileClipboard.generation
                 for (entry in entries) {
                     try {
                         val srcFs = fsFor(entry.storageId)
                         val top = srcFs.stat(entry.path)
-                        val clipGen = FileClipboard.generation
                         if (entry.storageId == destStorageId && entry.path.parent == destDir) {
                             // Same folder: a move has nothing to do, and REPLACE/SKIP would target the
                             // source itself (deleting it as the "old" destination). Only Keep both

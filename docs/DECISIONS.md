@@ -2909,3 +2909,15 @@ Tests: 145 (app 51 + core 94).
   Long/Float ambiguity cannot occur.
 Tests: 145 green (app 51 + core 94).
 
+## 1.0.34 (code 36) — release: second review pass follow-ups
+
+Ships the commits after 1.0.33: 09df17c (REPLACE no pre-delete + type-swap swap-aside/restore + same-folder
+REPLACE/SKIP skip, deferred vault lock on background transfer end via lockOnBackground/onVaultTransferFinished
++ onResume cancel, FileClipboard on main thread, pref type widening, installer confirm state cleanup, lock()
+IO off indexLock/main, HashSet typo), 317dcf0 (.ts sniffed text vs MPEG-TS, SyncExecutor chunk ensureActive,
+localised Brightness/Volume labels 0559/0560, AppStore storagePassword rename + non-null secretsSnapshot map,
+VaultTrash restore under indexLock with rollback + toasts 0561/0562), d8b1a6c (lockOnBackground set-then-recheck
+race, lock() clears openwith cache only when unlocked and only files older than the lock stamp, backup-name
+stat probe, FileClipboard generation guard, Format.kt tsx duplicate/comment, VaultTrash IO off main thread),
+plus clipGen hoisted above the move loop. Version 1.0.34 (code 36), 145 tests green.
+
