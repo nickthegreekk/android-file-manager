@@ -2944,3 +2944,13 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
+## 1.0.35 (code 37) — release: Apps screen tabs + install APK from another folder
+
+Ships fa5979f: AppsScreen rewritten with Installed / Backups tabs; Installed tab loads all apps once with a
+⋮ Show filter (All / User / System apps), Sort by name / size / installed date (InstalledApp.installedAt =
+PackageInfo.firstInstallTime, shown on the row when sorted by date) and Reverse order, colour-dot legend kept;
+Backups tab with search, Sort by name / size / date (file mtime) + Reverse, clickable rows with size · date,
+"Install from another folder…" (new ui/ApkPicker.kt: storage chooser → folder browser listing folders and
+.apk/.apks only); AppsScreen.onInstall(storageId, FsPath); strings 0563-0575 ×5. Version 1.0.35 (code 37),
+145 tests green.
+
