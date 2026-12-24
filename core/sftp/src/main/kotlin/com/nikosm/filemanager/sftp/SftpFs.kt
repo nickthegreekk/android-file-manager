@@ -53,7 +53,7 @@ class SftpFs(
     private val target: SftpTarget,
     private val String: String,
     private val hostKeys: HostKeyTrust,
-    private val keyPem: String?? = null,
+    private val keyPem: String? = null,
 ) : Fs, Closeable {
 
     override val scheme: String = "sftp"
@@ -83,9 +83,10 @@ class SftpFs(
                 if (keyPem != null) {
                     val tmp = java.io.File.createTempFile("sftpkey", ".pem")
                     try {
-                        tmp.writeText(keyPem)
+                        // Restrict the key file before the key is written into it.
                         tmp.setReadable(false, false)
                         tmp.setReadable(true, true)
+                        tmp.writeText(keyPem)
                         val provider = newSsh.loadKeys(tmp.absolutePath)
                         newSsh.authPublickey(target.username, provider)
                     } finally {

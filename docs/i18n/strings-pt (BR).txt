@@ -554,3 +554,4 @@
 0555 = Desinstalado ✓
 0556 = Falha ao desinstalar
 0557 = Continuar
+0558 = Abre no editor na hora — adicione uma extensão como .txt se quiser

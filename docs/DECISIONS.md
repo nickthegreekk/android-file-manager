@@ -2766,3 +2766,77 @@ c693cd3 cache cleanup + Clear cache, 74bed75 nested Extract here target, a735b7a
 eceec54 + c75f253 installer signature check, 4bfc4ef vault auto-lock time, 0e2f68d video Picture-in-Picture,
 6ca40d1 docs. Version 1.0.32 (code 34), 144 tests green.
 
+## Unreleased (after 1.0.32, next 1.0.33) — LibreOffice content:// filter, new text file keeps the typed name, third-party review fixes
+
+- 2a98937 **Open with + LibreOffice**: LibreOffice's VIEW filter declares only Scheme "content"; a
+  type-only query missed it. openWithApps now queries both the type-only intent and a placeholder
+  `content://…` URI with the type, unions and dedupes per package. Daily driver: docx chooser lists
+  Προβολή LibreOffice, launching it comes to the front. (Fixed release-signed test build installed
+  over 1.0.32 on the daily driver; not published yet.)
+- **New text file** dialog: name used exactly as typed (no ".txt" appended); hint updated ("Opened
+  in the editor right away — add an extension like .txt if you want one", id 0558).
+- Review fixes (Gemini list), group A (ae197fe):
+  - MainActivity.onStop locks the vault only when no vault transfer is running (FileCopier.vaultTransfer).
+  - VaultFs: openWrite refuses to replace a folder, commits the index before dropping the old blob,
+    rolls back the index on a failed save; createDirectory/delete/rename/setMtime snapshot + rollback;
+    rename refuses moving a folder into itself/its subtree; all mutations under VaultManager.indexLock;
+    setMtime withContext(IO). VaultIndex methods @Synchronized + replaceWith().
+  - VaultManager: changePassword checks the lockout and counts wrong attempts + registerSuccess;
+    VaultMeta.rewrapPassword generates a fresh salt (test: newVaultWrapUnwrapAndChangePassword asserts
+    salt changed); atomicWrite falls back to non-ATOMIC move then fsynced in-place write; pruneThumbs
+    throttled to 5 s and builds FsPath from segments (no backslash split); lock() clears the openwith
+    plaintext cache (appContext remembered in create/unlock); deleteForever/emptyTrash save the index
+    first and delete blobs only after; rollback on failure.
+  - FileCopier: `finished` SharedFlow (publishFinal on success/error/cancel); FileManagerApp collects
+    it app-wide to raise askRemoveOriginals/askRemoveEncrypted (Handler moved off BrowserScreen's
+    onCopyFinished); both delete handlers collect failures and Toast "Could not remove: …" (0553),
+    "Vault is locked" (0554).
+  - Installer: InstallEvent.Finished.uninstall flag (EXTRA_UNINSTALL in the uninstall PendingIntent),
+    "Uninstalled ✓"/"Uninstall failed" (0555/0556) instead of "Installed ✓", Install button stays after
+    uninstall; InstallConfirm holder + "Continue" button (0557) when the receiver could not start the
+    confirm dialog (background activity launch); .apks entries with duplicate basenames get unique names.
+  - SmbFs: rename tries DELETE+GENERIC_READ, falls back to DELETE only (directories); handle.close() in
+    rename and OffsetOutputStream.close() instead of closeNoWait().
+  - UpdateChecker: literal "Accept" header (was Tr.t("Accept")). Sniff: <12-byte ftyp → VIDEO (no
+    IndexOutOfBounds; SniffTest). MainActivity launch token saved in savedInstanceState (not intent.hashCode()).
+- Review fixes, group B (d79ca0f):
+  - Trash: restore listing failure propagates (no empty-set overwrite), copyToFs rename replace=false;
+    partial move returns failure "Moved N item(s), then failed: …".
+  - HomeScreen pasteInto now runs the same clash check as the browser and shows the conflict dialog
+    (Keep both / Replace / Skip).
+  - Archives: uniqueExtractName propagates list errors; copyStream is suspend + ensureActive() each
+    chunk; normalizedEntry strips "./" on both sides in extractEntryTo; extractArchive writes .part
+    then renames (SINGLE + every entry), cleans the part on error/cancel.
+  - ArchiveScreen: temp entry goes into a per-entry-name subfolder `e<hash>/<name>` (no basename
+    collisions; "."/".." rejected).
+  - OpenWith: cache copies are `<stem>-<sha256[:10]><ext>` (unique per storage+path) written via .part
+    + rename; cleared on vault lock and by Settings → Cache (size includes the folder).
+  - BrowserScreen refreshFromPull: result applied only if path/listKey are still the same
+    (rememberUpdatedState).
+  - TextEditor: highlightTransformation takes the match index (recomputed from the laid-out text),
+    matchIdx clamped when matches shrink, undo/redo cleared on reload, Print only when loaded and not
+    binary.
+- Review fixes, group C:
+  - ImageViewer: ZoomableImage remembers keyed by (storageId, path); decodeSampled reads <=4–16 MB?
+    ≤16 MB once and decodes from memory (decodeSampledBytes); MediaScannerConnection.scanFile after
+    deleting a local photo.
+  - AppBackup: backupApk/backupApkPlus write .part + rename, empty apkPaths guard.
+  - BackupManager: export openOutputStream(uri, "wt"); prefs restore only when the value type matches
+    the setting already on the phone (samePrefType), Long→Int when needed.
+  - ImmichApi: freshToken() under authLock (concurrent 401s share one login); parseBucket columnar
+    reads originalFileName when present.
+  - RootFs: stat treats dangling symlinks as present (`! -e && ! -L`); RootInputStream.close destroys
+    then waitFor(2s).
+  - SftpFs: keyPem type fixed (single nullable); key file chmod before writing the key.
+  - FileTransfer: FileClipboard.remove(entry) after each moved source (partial moves keep only what
+    stayed); REPLACE deletes an existing target first (file↔folder swap); listRecursive failures
+    reported as entry errors.
+  - Thumbs: vault thumbnails sealed with AAD "fmvault:thumb:v1" (old unauth files still decode once);
+    single-read threshold lowered to 4 MB.
+  - SettingsScreen: syncWifiOnly reschedule reads store.pairs() on IO. HomeScreen: StatFs moved to
+    produceState(IO); bookmark location handles Vault / System / Immich.
+- Not changed (noted): StorageAnalyzer still classifies .ts as video (TS files vs TypeScript),
+  AppStore naming cosmetics, remaining hardcoded English snackbars in Browser/Apps/Player.
+Tests: 144 green (app 50, fs 21, sync 39, sftp 17, smb 6, vault 11). Device smoke test not possible
+after the changes (no phone attached when finishing; group A was compile+unit tested only).
+

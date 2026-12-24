@@ -38,7 +38,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   breadcrumbs, search (local and remote). The top bar ends (from the right) with the **⋮** menu
   (Sort, Show hidden files, Select all, Bookmark this folder, Move deleted items to Trash), **Refresh**, then
   View. The floating folder button opens the Create menu: **New folder** and **New text file**
-  (a `.txt` created empty and opened in the editor). Hold an icon to start multi-selection, hold a
+  (created empty and opened in the editor; the name is used exactly as typed — type `notes.txt`
+  for a text file, or just `notes` for a file with no extension). Hold an icon to start multi-selection, hold a
   name for the entry menu. The selection toolbar is the same everywhere: ✕ · "N selected" ·
   Share · Copy · Cut · Delete · ⋮ (Add to vault, Select all, Compress (zip), Open with, Add to home screen).
   **Select all** (in the normal and the selection ⋮ menu) selects everything currently shown, the
@@ -182,8 +183,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   receiving app.
 - **Office documents** (`docx`, `xlsx`, `pptx`, `doc`, `xls`, `ppt`, `odt`, `ods`, `odp`, `odg`,
   `rtf`, …) are never opened as archives: tapping one opens the **Open with** chooser for the
-  installed office apps (OpenDocument Reader, Microsoft Word/Excel, Google Docs/Sheets, …) and
-  remembers the choice per extension like any other type.
+  installed office apps (OpenDocument Reader, Microsoft Word/Excel, Google Docs/Sheets, LibreOffice,
+  … — including apps that only declare a `content://` filter, like LibreOffice) and remembers the
+  choice per extension like any other type.
 - **Saving a shared file**: when another app shares a file to File Manager (Share → File
   Manager), a **Save to…** dialog asks where it goes: pick a storage (Internal storage, App files,
   removable volumes or a server), browse to the folder, optionally create one, then **Use this

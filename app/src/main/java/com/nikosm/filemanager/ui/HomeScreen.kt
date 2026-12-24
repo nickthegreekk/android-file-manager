@@ -215,12 +215,15 @@ fun HomeScreen(
         }
     }
 
-    val usage = remember(refresh) {
-        val stat = StatFs(Environment.getExternalStorageDirectory().path)
-        val total = stat.totalBytes
-        val free = stat.availableBytes
-        (total - free) to total
+    val usageState by produceState<Pair<Long, Long>?>(initialValue = null, refresh) {
+        value = withContext(Dispatchers.IO) {
+            val stat = StatFs(Environment.getExternalStorageDirectory().path)
+            val total = stat.totalBytes
+            val free = stat.availableBytes
+            (total - free) to total
+        }
     }
+    val usage = usageState ?: (0L to 0L)
     val mediaStats by produceState<Map<MediaKind, Pair<Int, Long>>?>(initialValue = null, refresh) {
         value = withContext(Dispatchers.IO) { MediaIndex.counts(context) }
     }
@@ -406,6 +409,9 @@ fun HomeScreen(
                 val location = when (bookmark.storageId) {
                     LOCAL_STORAGE_ID -> Tr.t("Internal storage")
                     APP_FILES_ID -> Tr.t("App files")
+                    FsFactory.STORAGE_VAULT -> Tr.t("Vault")
+                    FsFactory.STORAGE_SYSTEM -> Tr.t("System storage")
+                    com.nikosm.filemanager.data.ImmichApi.STORAGE_ID -> "Immich"
                     else -> storages.firstOrNull { it.id == bookmark.storageId }?.name
                         ?: volumes.firstOrNull { it.id == bookmark.storageId }?.label
                         ?: bookmark.storageId

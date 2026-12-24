@@ -559,6 +559,7 @@ object Tr {
         "Uninstalled ✓" to "Απεγκαταστάθηκε ✓",
         "Uninstall failed" to "Αποτυχία απεγκατάστασης",
         "Continue" to "Συνέχεια",
+        "Opened in the editor right away — add an extension like .txt if you want one" to "Ανοίγει αμέσως στον επεξεργαστή — προσθέστε επέκταση όπως .txt αν θέλετε",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1102,6 +1103,7 @@ object Tr {
         "Uninstalled ✓" to "Desinstalado ✓",
         "Uninstall failed" to "Error al desinstalar",
         "Continue" to "Continuar",
+        "Opened in the editor right away — add an extension like .txt if you want one" to "Se abre en el editor al instante — añade una extensión como .txt si quieres",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1644,6 +1646,7 @@ object Tr {
         "Uninstalled ✓" to "Desinstalado ✓",
         "Uninstall failed" to "Falha ao desinstalar",
         "Continue" to "Continuar",
+        "Opened in the editor right away — add an extension like .txt if you want one" to "Abre no editor de imediato — acrescente uma extensão como .txt se quiser",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2184,6 +2187,7 @@ object Tr {
         "Uninstalled ✓" to "Desinstalado ✓",
         "Uninstall failed" to "Falha ao desinstalar",
         "Continue" to "Continuar",
+        "Opened in the editor right away — add an extension like .txt if you want one" to "Abre no editor na hora — adicione uma extensão como .txt se quiser",
     )
 
     private fun current(): String {

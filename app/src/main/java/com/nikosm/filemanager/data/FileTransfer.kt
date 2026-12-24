@@ -55,6 +55,12 @@ object FileClipboard {
         items.clear()
         cut = false
     }
+
+    /** Drops one entry (after a moved item left its source behind): a partial move keeps only what stayed. */
+    fun remove(entry: ClipEntry) {
+        items.remove(entry)
+        if (items.isEmpty()) cut = false
+    }
 }
 
 data class CopyProgress(
@@ -206,7 +212,13 @@ object FileCopier {
                             continue
                         }
                         if (top.isDirectory) {
-                            c.total += srcFs.listRecursive(entry.path).files.sumOf { it.size }
+                            val walked = srcFs.listRecursive(entry.path)
+                            if (walked.failures.isNotEmpty()) {
+                                val bad = walked.failures.first()
+                                errors += "${entry.path.name}: cannot list ${bad.path.name}: ${bad.error.message ?: bad.error::class.simpleName}"
+                                continue
+                            }
+                            c.total += walked.files.sumOf { it.size }
                         } else {
                             c.total += top.size
                         }
@@ -235,6 +247,18 @@ object FileCopier {
                         current = entry.path.name
                         emit()
                         val dstPath = destDir.child(dstName)
+                        if (targetExists && onConflict == CopyConflict.REPLACE) {
+                            // A file replacing a folder (or a folder replacing a file) cannot be written
+                            // in place; remove the old target first.
+                            try {
+                                dstFs.delete(dstPath, recursive = true)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                errors += "${entry.path.name}: ${e.message ?: e::class.simpleName}"
+                                continue
+                            }
+                        }
                         copyTree(srcFs, entry.path, dstFs, dstPath, top.isDirectory, c) { name ->
                             current = name
                             emit()
@@ -243,6 +267,8 @@ object FileCopier {
                             // The copy is committed (renamed into place); only now drop the source.
                             try {
                                 srcFs.delete(entry.path, recursive = top.isDirectory)
+                                // Only the entries still to move stay on the clipboard.
+                                FileClipboard.remove(entry)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

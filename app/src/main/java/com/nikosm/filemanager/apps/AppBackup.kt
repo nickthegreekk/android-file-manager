@@ -12,6 +12,7 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -116,22 +117,48 @@ fun backupStatusFor(app: InstalledApp, backupNames: Collection<String>): BackupS
 /** Plain APK backup: the base .apk only. */
 suspend fun backupApk(app: InstalledApp, dir: File): File = withContext(Dispatchers.IO) {
     dir.mkdirs()
+    val src = File(app.apkPaths.firstOrNull() ?: throw IOException("No APK path for ${app.packageName}"))
+    if (!src.isFile) throw IOException("APK not found: ${src.name}")
     val out = File(dir, backupFileName(app, "apk"))
-    File(app.apkPaths.first()).copyTo(out, overwrite = true)
+    val part = File(dir, out.name + ".part")
+    try {
+        // ".part" then rename: an interrupted backup never leaves a file that looks complete
+        // (the status dot is computed from the final names).
+        src.copyTo(part, overwrite = true)
+        if (!part.renameTo(out)) {
+            out.delete()
+            if (!part.renameTo(out)) throw IOException("could not commit " + out.name)
+        }
+    } catch (e: Exception) {
+        runCatching { part.delete() }
+        throw e
+    }
     out
 }
 
 /** APK+ backup: a .apks zip holding base.apk and every split apk. */
 suspend fun backupApkPlus(app: InstalledApp, dir: File): File = withContext(Dispatchers.IO) {
     dir.mkdirs()
+    if (app.apkPaths.isEmpty()) throw IOException("No APK paths for ${app.packageName}")
     val out = File(dir, backupFileName(app, "apks"))
-    ZipOutputStream(out.outputStream().buffered()).use { zip ->
-        app.apkPaths.forEachIndexed { i, path ->
-            val f = File(path)
-            zip.putNextEntry(ZipEntry(if (i == 0) "base.apk" else f.name))
-            f.inputStream().use { it.copyTo(zip) }
-            zip.closeEntry()
+    val part = File(dir, out.name + ".part")
+    try {
+        ZipOutputStream(part.outputStream().buffered()).use { zip ->
+            app.apkPaths.forEachIndexed { i, path ->
+                val f = File(path)
+                if (!f.isFile) throw IOException("APK not found: ${f.name}")
+                zip.putNextEntry(ZipEntry(if (i == 0) "base.apk" else f.name))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
         }
+        if (!part.renameTo(out)) {
+            out.delete()
+            if (!part.renameTo(out)) throw IOException("could not commit " + out.name)
+        }
+    } catch (e: Exception) {
+        runCatching { part.delete() }
+        throw e
     }
     out
 }

@@ -554,3 +554,4 @@
 0555 = Uninstalled ✓
 0556 = Uninstall failed
 0557 = Continue
+0558 = Opened in the editor right away — add an extension like .txt if you want one

@@ -220,7 +220,8 @@ object ImmichApi {
         headers: Map<String, String> = emptyMap(),
     ): HttpURLConnection {
         val server = store.secret(K_SERVER) ?: throw ImmichException("Not signed in")
-        var conn = open(method, server + path, store.secret(K_TOKEN), body, headers)
+        val firstToken = store.secret(K_TOKEN)
+        var conn = open(method, server + path, firstToken, body, headers)
         val code = try {
             conn.responseCode
         } catch (e: Exception) {
@@ -230,10 +231,23 @@ object ImmichApi {
         if (code == 401) {
             runCatching { conn.errorStream?.close() }
             conn.disconnect()
-            val token = relogin(store)
+            val token = freshToken(store, firstToken)
             conn = open(method, server + path, token, body, headers)
         }
         return conn
+    }
+
+    private val authLock = Any()
+
+    /**
+     * Signs in again after a 401. Thumbnails load in parallel, so several requests can hit 401 at
+     * once: under [authLock] only the first one logs in; the others see that the stored token has
+     * already changed and reuse it instead of each starting their own login.
+     */
+    private fun freshToken(store: AppStore, failedToken: String?): String = synchronized(authLock) {
+        val current = store.secret(K_TOKEN)
+        if (!current.isNullOrEmpty() && current != failedToken) return current
+        relogin(store)
     }
 
     private fun relogin(store: AppStore): String {
@@ -351,6 +365,7 @@ object ImmichApi {
         if (ids != null) {
             val images = o.optJSONArray("isImage")
             val created = o.optJSONArray("fileCreatedAt")
+            val originalNames = o.optJSONArray("originalFileName")
             val out = ArrayList<ImmichAsset>(ids.length())
             for (i in 0 until ids.length()) {
                 val id = ids.optString(i, "") ?: ""
@@ -358,7 +373,11 @@ object ImmichApi {
                 val isImage = images?.optBoolean(i, true) ?: true
                 val ms = parseIso(created?.optString(i, "") ?: "") ?: 0L
                 val stamp = if (ms > 0L) stampName(ms) else String.format(Locale.US, "unknown_%04d", i)
-                val name = if (isImage) "IMG_$stamp.jpg" else "VID_$stamp.mp4"
+                // The columnar reply carries the real file name too; only fall back to a made-up
+                // one when it is missing (the old code ignored even .heic/.mov/.png and the like).
+                val rawName = originalNames?.optString(i, "")
+                val name = if (!rawName.isNullOrEmpty()) safeName(rawName)
+                    else if (isImage) "IMG_$stamp.jpg" else "VID_$stamp.mp4"
                 out += ImmichAsset(id, !isImage, name, ms, 0L)
             }
             return out

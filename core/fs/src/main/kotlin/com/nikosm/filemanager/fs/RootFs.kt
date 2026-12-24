@@ -37,7 +37,7 @@ class RootFs(private val shell: RootShell) : Fs {
 
     override suspend fun stat(path: FsPath): FsStat = withContext(Dispatchers.IO) {
         val p = quote(absolute(path))
-        val script = "if [ ! -e $p ]; then echo \"No such file or directory\" >&2; exit 44; fi\n" +
+        val script = "if [ ! -e $p ] && [ ! -L $p ]; then echo \"No such file or directory\" >&2; exit 44; fi\n" +
             "if [ -d $p ]; then t=d; else t=f; fi\n" +
             "s=\$(stat -L -c '%s|%Y|%i' -- $p 2>/dev/null) || { echo \"stat failed\" >&2; exit 45; }\n" +
             "printf '%s|%s' \"\$t\" \"\$s\""
@@ -204,7 +204,14 @@ private class RootInputStream(private val path: FsPath, private val process: Pro
         if (!finished) {
             // Closed before EOF (only the first bytes were wanted): stop the reader.
             finished = true
-            if (process.isAlive) process.destroy()
+            if (process.isAlive) {
+                process.destroy()
+                // Reap the child: returning before it is gone could race the next su command.
+                try {
+                    process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (e: InterruptedException) {
+                }
+            }
         }
         try {
             process.errorStream.close()

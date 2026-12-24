@@ -1059,7 +1059,7 @@ fun BrowserScreen(
                     textName,
                     { textName = it },
                     label = { Text(Tr.t("Name")) },
-                    supportingText = { Text(Tr.t("A .txt file, opened in the editor right away")) },
+                    supportingText = { Text(Tr.t("Opened in the editor right away — add an extension like .txt if you want one")) },
                     singleLine = true,
                 )
             },
@@ -1067,8 +1067,8 @@ fun BrowserScreen(
                 TextButton(
                     enabled = isValidEntryName(textName),
                     onClick = {
-                        val typed = textName.trim()
-                        val target = if (typed.contains('.') && !typed.startsWith(".")) typed else "$typed.txt"
+                        // The name is used exactly as typed: "example" creates "example", not "example.txt".
+                        val target = textName.trim()
                         newTextOpen = false
                         scope.launch {
                             val failure = try {

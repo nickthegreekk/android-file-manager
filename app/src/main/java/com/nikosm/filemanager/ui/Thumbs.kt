@@ -115,6 +115,7 @@ object Thumbs {
         return image
     }
 
+    private val VAULT_THUMB_AAD = "fmvault:thumb:v1".toByteArray(Charsets.US_ASCII)
     private val rnd = java.security.SecureRandom()
 
     /** File name of the encrypted thumbnail for a vault entry (path inside the vault). */
@@ -131,7 +132,12 @@ object Thumbs {
         if (bytes.size < 12 + 16) return null
         val nonce = bytes.copyOfRange(0, 12)
         val ct = bytes.copyOfRange(12, bytes.size)
-        val plain = runCatching { com.nikosm.filemanager.vault.AesGcm.open(com.nikosm.filemanager.vault.VaultManager.key(), nonce, ct) }.getOrNull() ?: return null
+        // Authenticated like the index (AAD); thumbnails from older versions (no AAD) still decode
+        // once and are rewritten with the AAD on the next save.
+        val key = com.nikosm.filemanager.vault.VaultManager.key()
+        val plain = runCatching { com.nikosm.filemanager.vault.AesGcm.open(key, nonce, ct, VAULT_THUMB_AAD) }.getOrNull()
+            ?: runCatching { com.nikosm.filemanager.vault.AesGcm.open(key, nonce, ct) }.getOrNull()
+            ?: return null
         return BitmapFactory.decodeByteArray(plain, 0, plain.size)
     }
 
@@ -139,7 +145,7 @@ object Thumbs {
         val out = java.io.ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
         val nonce = ByteArray(12).also { rnd.nextBytes(it) }
-        val ct = com.nikosm.filemanager.vault.AesGcm.seal(com.nikosm.filemanager.vault.VaultManager.key(), nonce, out.toByteArray())
+        val ct = com.nikosm.filemanager.vault.AesGcm.seal(com.nikosm.filemanager.vault.VaultManager.key(), nonce, out.toByteArray(), VAULT_THUMB_AAD)
         file.writeBytes(nonce + ct)
     }
 
@@ -150,7 +156,8 @@ object Thumbs {
     private suspend fun imageThumb(fs: Fs, path: FsPath, size: Long): Bitmap? {
         // Small/medium images are read once and decoded from memory; big ones use three streamed
         // passes (bounds, decode, EXIF) so the whole file never sits in RAM.
-        if (size in 1..16L * 1024 * 1024) {
+        // 4 MB, not 16: four parallel decodes of a 16 MB read would spike the heap.
+        if (size in 1..4L * 1024 * 1024) {
             val bytes = fs.openRead(path).use { it.readBytes() }
             if (bytes.isNotEmpty() && bytes.size <= 16 * 1024 * 1024) return decodeImageBytes(bytes)
         }

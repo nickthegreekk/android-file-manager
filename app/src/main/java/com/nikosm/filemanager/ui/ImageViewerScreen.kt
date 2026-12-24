@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.nikosm.filemanager.ui
+
+import android.media.MediaScannerConnection
 import com.nikosm.filemanager.i18n.Tr
 
 import android.graphics.Bitmap
@@ -284,6 +286,11 @@ fun ImageViewerScreen(storageId: String, path: FsPath, onBack: () -> Unit, fromG
                             deleting = false
                             confirmDelete = false
                             res.onSuccess {
+                                // A deleted local photo must leave the MediaStore (Photos/Videos screens).
+                                FsFactory.localRootFor(context, target.storageId)?.let { root ->
+                                    val gone = java.io.File(root, target.path.segments.joinToString("/")).absolutePath
+                                    MediaScannerConnection.scanFile(context, arrayOf(gone), null, null)
+                                }
                                 ordered.remove(target)
                                 if (ordered.isEmpty()) {
                                     onBack()
@@ -364,14 +371,14 @@ private fun ZoomableImage(
     isCurrent: Boolean,
     onZoomedChange: (Boolean) -> Unit,
 ) {
-    var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
-    var error by remember(path) { mutableStateOf<String?>(null) }
-    var loading by remember(path) { mutableStateOf(true) }
-    var scale by remember(path) { mutableFloatStateOf(1f) }
-    var offset by remember(path) { mutableStateOf(Offset.Zero) }
-    var viewSize by remember(path) { mutableStateOf(IntSize.Zero) }
+    var bitmap by remember(storageId, path) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(storageId, path) { mutableStateOf<String?>(null) }
+    var loading by remember(storageId, path) { mutableStateOf(true) }
+    var scale by remember(storageId, path) { mutableFloatStateOf(1f) }
+    var offset by remember(storageId, path) { mutableStateOf(Offset.Zero) }
+    var viewSize by remember(storageId, path) { mutableStateOf(IntSize.Zero) }
 
-    LaunchedEffect(fs, path) {
+    LaunchedEffect(fs, storageId, path) {
         loading = true
         error = null
         try {
@@ -498,6 +505,13 @@ private fun ZoomableImage(
 }
 
 internal suspend fun decodeSampled(fs: Fs, path: FsPath): Bitmap? {
+    // Small/medium images are read once and decoded from memory (bounds + decode + EXIF from the
+    // same bytes); large ones keep the three streamed passes so the whole file is never in RAM.
+    val size = runCatching { fs.stat(path).size }.getOrDefault(-1L)
+    if (size in 1..16L * 1024 * 1024) {
+        val bytes = fs.openRead(path).use { it.readBytes() }
+        if (bytes.isNotEmpty()) return decodeSampledBytes(bytes)
+    }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     fs.openRead(path).use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -510,6 +524,24 @@ internal suspend fun decodeSampled(fs: Fs, path: FsPath): Bitmap? {
         fs.openRead(path).use { stream ->
             ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         }
+    } catch (e: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    return applyExifOrientation(decoded, orientation)
+}
+
+private fun decodeSampledBytes(bytes: ByteArray): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+    val decoded = BitmapFactory.decodeByteArray(
+        bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+    ) ?: return null
+    val orientation = try {
+        ExifInterface(java.io.ByteArrayInputStream(bytes))
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     } catch (e: Exception) {
         ExifInterface.ORIENTATION_NORMAL
     }

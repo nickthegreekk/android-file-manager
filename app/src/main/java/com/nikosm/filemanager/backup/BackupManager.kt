@@ -96,7 +96,8 @@ object BackupManager {
     fun export(context: Context, uri: Uri, password: String) {
         val plain = buildJson(context).toString().encodeToByteArray()
         val bytes = encryptBytes(plain, password)
-        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        // "wt" truncates: overwriting a longer backup file would otherwise leave trailing bytes.
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
             ?: throw IllegalStateException("cannot open output")
     }
 
@@ -186,17 +187,34 @@ object BackupManager {
         return root
     }
 
+    /** True when a restored preference value can be stored as the same kind as the current one. */
+    private fun samePrefType(current: Any?, restored: Any?): Boolean = when (current) {
+        is Boolean -> restored is Boolean
+        is Int -> restored is Int || restored is Long
+        is Long -> restored is Int || restored is Long
+        is Float -> restored is Number
+        is String -> restored is String
+        else -> false
+    }
+
     private fun apply(context: Context, root: JSONObject): Summary {
         val store = AppStore(context)
 
         root.optJSONObject("prefs")?.let { o ->
-            val ed = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+            val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val current = sp.all
+            val ed = sp.edit()
             for (k in o.keys()) {
-                when (val v = o.get(k)) {
+                val v = o.get(k)
+                val cur = current[k]
+                // Only restore a value whose type matches the setting already on this phone: a
+                // mistyped/tampered backup must not make a later getBoolean/getInt throw.
+                if (cur != null && !samePrefType(cur, v)) continue
+                when (v) {
                     is Boolean -> ed.putBoolean(k, v)
                     is String -> ed.putString(k, v)
                     is Int -> ed.putInt(k, v)
-                    is Long -> ed.putLong(k, v)
+                    is Long -> if (cur is Int) ed.putInt(k, v.toInt()) else ed.putLong(k, v)
                     is Double -> ed.putFloat(k, v.toFloat())
                 }
             }

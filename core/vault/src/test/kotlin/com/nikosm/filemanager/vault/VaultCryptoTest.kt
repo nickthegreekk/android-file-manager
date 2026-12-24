@@ -68,6 +68,8 @@ class VaultCryptoTest {
             // expected
         }
         val changed = meta.rewrapPassword(key, "Newpass1")
+        // A password change derives a fresh salt, not the old one.
+        assertFalse(meta.salt.contentEquals(changed.salt))
         assertArrayEquals(key, changed.unwrapVaultKey("Newpass1"))
         try {
             changed.unwrapVaultKey("Secret1")

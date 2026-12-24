@@ -217,7 +217,10 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     checked = wifiOnly,
                     onChange = { value ->
                         Prefs.setSyncWifiOnly(context, value)
-                        store.pairs().filter { it.autoSync }.forEach { SyncScheduler.schedule(context, it) }
+                        scope.launch {
+                            val auto = withContext(Dispatchers.IO) { store.pairs().filter { it.autoSync } }
+                            auto.forEach { SyncScheduler.schedule(context, it) }
+                        }
                     },
                 )
             }
@@ -302,7 +305,8 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                 LaunchedEffect(cacheTick) {
                     cacheBytes = withContext(Dispatchers.IO) {
                         val temp = FsFactory.tempRoot(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                        ThumbDb.totalBytes(context) + temp
+                        val openWith = java.io.File(context.cacheDir, "openwith").walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                        ThumbDb.totalBytes(context) + temp + openWith
                     }
                 }
                 SettingsRow(
@@ -314,9 +318,11 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                                 scope.launch {
                                     val freed = withContext(Dispatchers.IO) {
                                         val temp = FsFactory.tempRoot(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                                        val before = ThumbDb.totalBytes(context) + temp
+                                        val openWith = java.io.File(context.cacheDir, "openwith").walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                        val before = ThumbDb.totalBytes(context) + temp + openWith
                                         ThumbDb.clear(context)
                                         FsFactory.clearTempRoot(context)
+                                        clearOpenWithCache(context)
                                         Thumbs.clearMemory()
                                         before
                                     }
