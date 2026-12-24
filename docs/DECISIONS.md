@@ -2944,7 +2944,7 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
-## Unreleased (after 1.0.36, next 1.0.37) — .apk+ handled like .apks
+## 1.0.37 (code 39) — .apk+ bundles, open APKs from other apps + Install menu, Apps as a browser tab
 
 - User: "files with extention .apk+ are not managed or hidden from the list inside the backups
   folder". Root cause: every apk check only knew ".apk" / ".apks" (Backups tab list filter,
