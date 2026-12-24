@@ -2817,8 +2817,8 @@ eceec54 + c75f253 installer signature check, 4bfc4ef vault auto-lock time, 0e2f6
     matchIdx clamped when matches shrink, undo/redo cleared on reload, Print only when loaded and not
     binary.
 - Review fixes, group C:
-  - ImageViewer: ZoomableImage remembers keyed by (storageId, path); decodeSampled reads <=4–16 MB?
-    ≤16 MB once and decodes from memory (decodeSampledBytes); MediaScannerConnection.scanFile after
+  - ImageViewer: ZoomableImage remembers keyed by (storageId, path); decodeSampled reads files up
+    to 16 MB once and decodes from memory (decodeSampledBytes); MediaScannerConnection.scanFile after
     deleting a local photo.
   - AppBackup: backupApk/backupApkPlus write .part + rename, empty apkPaths guard.
   - BackupManager: export openOutputStream(uri, "wt"); prefs restore only when the value type matches
