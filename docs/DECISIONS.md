@@ -2944,7 +2944,7 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
-## Unreleased (after 1.0.35, next 1.0.36) — uninstall from the Apps screen
+## 1.0.36 (code 38) — Apps: uninstall, Backups tab icons/installed version, search icon, long-press menu
 
 - Installed tab: user (non-system) app rows get a red Delete icon ("Uninstall") after the backup
   buttons. It calls uninstallApp() → PackageInstaller.uninstall; the system shows its own
@@ -2957,6 +2957,23 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
 - Redmi debug verified: User apps → AEC3 Example → Uninstall → system dialog → OK → package gone,
   "Installed · 276", row gone; reinstalled from Backups tab → Installer → Play Protect scan →
   "Installed ✓", "Installed · 277", Uninstall button back.
+- Backups tab rows: the app's own icon (installed app's icon; for a not-installed .apk read from the
+  file via getPackageArchiveInfo; a .apks of a not-installed app keeps the FolderZip fallback) and a
+  third line, "Installed version <x>" (from the Installed list) or "Not installed on this phone".
+  The map is built in produceState(backups, apps) on IO; new AppBackup.parseBackupName()/BackupName
+  reads "<label> <version> (<package>).apk/.apks" back (package for .apks lookup).
+- Search: top-bar Search icon toggles the field (same pattern and position as the browser, under
+  the tabs; placeholder "Search apps" / "Search backups"); closing clears the query.
+- Backup rows are combinedClickable(onClick = install, onLongClick = menu) with a DropdownMenu
+  anchored on the row like the browser's item menu, fewer entries: Install / Share / Delete.
+  Share → launchShare(local, /Download/AppBackups/<name>). Delete → AlertDialog "Delete this
+  backup?" / "Only the backup file is removed. The app stays installed." → file.delete() on IO →
+  refresh; failure snackbar "Could not delete: <name>".
+- Strings 0577-0578 ×5. BackupNameTest (4) → 149 tests.
+- Redmi debug verified: Backups · 3 rows show "Installed version 1.0" / "1.0.991779013" and the
+  real AEC3 icon (teal/white in a screenshot crop); Search icon → field → "Verifier" filters to
+  that row; long-press on a dummy TestApp copy → Install/Share/Delete; Delete → dialog → Delete →
+  file gone, Backups · 2; Share → android ChooserActivity. Logcat clean.
 
 ## 1.0.35 (code 37) — release: Apps screen tabs + install APK from another folder
 

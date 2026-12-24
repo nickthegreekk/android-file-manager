@@ -578,6 +578,8 @@ object Tr {
         "Show" to "Εμφάνιση",
         "No APK files here" to "Δεν υπάρχουν αρχεία APK εδώ",
         "Uninstall" to "Απεγκατάσταση",
+        "Delete this backup?" to "Διαγραφή αυτού του αντιγράφου ασφαλείας;",
+        "Only the backup file is removed. The app stays installed." to "Αφαιρείται μόνο το αρχείο αντιγράφου. Η εφαρμογή παραμένει εγκατεστημένη.",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1140,6 +1142,8 @@ object Tr {
         "Show" to "Mostrar",
         "No APK files here" to "No hay archivos APK aquí",
         "Uninstall" to "Desinstalar",
+        "Delete this backup?" to "¿Eliminar esta copia de seguridad?",
+        "Only the backup file is removed. The app stays installed." to "Solo se elimina el archivo de copia. La app sigue instalada.",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1700,6 +1704,8 @@ object Tr {
         "Show" to "Mostrar",
         "No APK files here" to "Não há ficheiros APK aqui",
         "Uninstall" to "Desinstalar",
+        "Delete this backup?" to "Eliminar esta cópia de segurança?",
+        "Only the backup file is removed. The app stays installed." to "Só o ficheiro de cópia é removido. A app continua instalada.",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2258,6 +2264,8 @@ object Tr {
         "Show" to "Mostrar",
         "No APK files here" to "Não há arquivos APK aqui",
         "Uninstall" to "Desinstalar",
+        "Delete this backup?" to "Excluir este backup?",
+        "Only the backup file is removed. The app stays installed." to "Somente o arquivo de backup é removido. O app continua instalado.",
     )
 
     private fun current(): String {

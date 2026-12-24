@@ -4,7 +4,7 @@ A personal, open-source Android file manager (Kotlin + Jetpack Compose, Material
 GPL-3.0): local and remote storage in one tabbed browser, media viewers and editors, and
 folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflict policies.
 
-**Status: 1.0.35** (versionCode 37). No ads, no analytics, no cloud; root is optional and off by default
+**Status: 1.0.36** (versionCode 38). No ads, no analytics, no cloud; root is optional and off by default
 (only System storage uses it, when you turn it on in Settings).
 `docs/DECISIONS.md` is the design record; `docs/SCOPE.md` says what v1 deliberately leaves out.
 
@@ -89,10 +89,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Apps**: Installed / Backups tabs. Installed lists every app with APK / APK+ (split) backup,
   an **Uninstall** button for user apps and a dot before the name for its backup state: **gray** =
   the installed version is backed up, **red** = a newer version was installed after the backup,
-  **no dot** = no backup (legend on screen). Filter (All / User / System apps), sort (name / size /
-  installed date), Reverse order and the colour-dot legend are in the top-bar **⋮** menu; Backups
-  has search, sort and **Install from another folder…** (pick a folder and an .apk/.apks to open it
-  in the installer). Uninstall asks the system's own confirmation dialog.
+  **no dot** = no backup (legend on screen). Search is the top-bar search icon (same as the
+  browser); filter (All / User / System apps), sort (name / size / installed date) and Reverse
+  order are in the top-bar **⋮** menu. Backups rows carry the app's own icon and a third line with
+  the version installed right now ("Installed version 1.0.1" or "Not installed on this phone"); a
+  long press opens a small menu (Install, Share, Delete — delete asks first and removes only the
+  backup file). Backups has sort and **Install from another folder…** (pick a folder and an
+  .apk/.apks to open it in the installer). Uninstall asks the system's own confirmation dialog.
   The installer screen for an APK shows the already-installed copy when the app is on the phone —
   "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
   "Not installed on this phone") — and refreshes after an install. If the APK is signed with a

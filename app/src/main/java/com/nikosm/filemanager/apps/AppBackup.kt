@@ -101,6 +101,35 @@ private fun backupFileName(app: InstalledApp, ext: String): String {
     return "${safeName(app.label)}$v (${app.packageName}).$ext"
 }
 
+/** The three pieces [backupFileName] put into a backup file's name. */
+data class BackupName(val label: String, val version: String, val packageName: String)
+
+/**
+ * Reads "<label> <version> (<package>).apk/.apks" back. The version is the last space-separated
+ * word before " (<package>)" when that word holds a digit, otherwise the backup has none.
+ * Returns null for anything not shaped like a backup name (made elsewhere, or not an APK).
+ */
+fun parseBackupName(fileName: String): BackupName? {
+    val lower = fileName.lowercase()
+    if (!lower.endsWith(".apk") && !lower.endsWith(".apks")) return null
+    val dot = fileName.lastIndexOf('.')
+    if (dot <= 0) return null
+    val stem = fileName.substring(0, dot)
+    if (!stem.endsWith(")")) return null
+    val open = stem.lastIndexOf(" (")
+    if (open <= 0) return null
+    val pkg = stem.substring(open + 2, stem.length - 1).trim()
+    if (pkg.isEmpty() || pkg.any { it.isWhitespace() }) return null
+    val head = stem.substring(0, open)
+    if (head.isBlank()) return null
+    val sp = head.lastIndexOf(' ')
+    if (sp > 0) {
+        val tail = head.substring(sp + 1)
+        if (tail.any { it.isDigit() }) return BackupName(head.substring(0, sp), tail, pkg)
+    }
+    return BackupName(head, "", pkg)
+}
+
 /** Backup state of one installed app, shown as a colour mark in the Apps list. */
 enum class BackupStatus { NONE, BACKED_UP, OUTDATED }
 

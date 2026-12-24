@@ -573,3 +573,5 @@
 0574 = Mostrar
 0575 = Não há ficheiros APK aqui
 0576 = Desinstalar
+0577 = Eliminar esta cópia de segurança?
+0578 = Só o ficheiro de cópia é removido. A app continua instalada.

@@ -4,9 +4,12 @@ package com.nikosm.filemanager.ui
 import com.nikosm.filemanager.i18n.Tr
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.provider.Settings
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +32,15 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +74,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -77,6 +86,7 @@ import com.nikosm.filemanager.apps.backupDir
 import com.nikosm.filemanager.apps.backupStatusFor
 import com.nikosm.filemanager.apps.hasUsageAccess
 import com.nikosm.filemanager.apps.loadInstalledApps
+import com.nikosm.filemanager.apps.parseBackupName
 import com.nikosm.filemanager.apps.uninstallApp
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
@@ -128,6 +138,11 @@ fun AppsScreen(
     val doneNames = remember { mutableStateListOf<String>() }
     var backups by remember { mutableStateOf<List<File>>(emptyList()) }
     var pickingApk by remember { mutableStateOf(false) }
+    // Search field is toggled from the top-bar icon, like the browser.
+    var searchOpen by remember { mutableStateOf(false) }
+    // Long-press menu of a backup row (its absolute path), and the backup waiting for a delete OK.
+    var backupMenu by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<File?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -158,6 +173,40 @@ fun AppsScreen(
     // A different tab searches a different list.
     LaunchedEffect(tab) { query = "" }
     val backupNames = remember(backups) { backups.map { it.name } }
+    // What the Backups tab shows besides the file name: the app's own icon, and which version
+    // (if any) is installed on the phone right now.
+    val backupDetails by produceState<Map<String, BackupDetails>>(emptyMap(), backups, apps) {
+        value = withContext(Dispatchers.IO) {
+            val installed = apps.orEmpty().associateBy { it.packageName }
+            val pm = context.packageManager
+            val out = HashMap<String, BackupDetails>()
+            for (f in backups) {
+                var pkg: String? = null
+                var icon: Bitmap? = null
+                if (f.name.endsWith(".apk", ignoreCase = true)) {
+                    // A plain APK says which app it is itself, whatever the file is called.
+                    try {
+                        val info = pm.getPackageArchiveInfo(f.absolutePath, 0)
+                        val ai = info?.applicationInfo
+                        if (info != null && ai != null) {
+                            pkg = info.packageName
+                            ai.sourceDir = f.absolutePath
+                            ai.publicSourceDir = f.absolutePath
+                            icon = ai.loadIcon(pm).toBitmap(96, 96)
+                        }
+                    } catch (e: Exception) {
+                    }
+                }
+                if (pkg == null) pkg = parseBackupName(f.name)?.packageName
+                val inst = pkg?.let { installed[it] }
+                // The installed app's icon is sharper and also covers .apks (base.apk sits inside
+                // the zip, so it can't be read in place).
+                if (inst?.icon != null) icon = inst.icon
+                out[f.absolutePath] = BackupDetails(icon, inst?.versionName)
+            }
+            out
+        }
+    }
 
     val shown = remember(apps, query, filter, appSort, appDesc) {
         val q = query.trim()
@@ -233,6 +282,10 @@ fun AppsScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
                 },
                 actions = {
+                    IconButton({
+                        searchOpen = !searchOpen
+                        if (!searchOpen) query = ""
+                    }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
                     MoreMenu { close ->
                         // The menu follows the open tab: which apps to show + sort for Installed,
                         // sort for Backups.
@@ -324,19 +377,19 @@ fun AppsScreen(
                     },
                 )
             }
+            if (searchOpen) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(if (tab == 0) Tr.t("Search apps") else Tr.t("Search backups")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
-                item {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text(if (tab == 0) Tr.t("Search apps") else Tr.t("Search backups")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
                 if (tab == 0) {
                     if (!usageOk) {
                         item {
@@ -420,14 +473,55 @@ fun AppsScreen(
                         }
                         else -> items(shownBackups, key = { it.absolutePath }) { f ->
                             BackupRow(
-                                f,
-                                onInstall = { onInstall(FsFactory.STORAGE_LOCAL, FsPath.of("/Download/AppBackups/" + f.name)) },
+                                file = f,
+                                details = backupDetails[f.absolutePath],
+                                menuOpen = backupMenu == f.absolutePath,
+                                onInstall = {
+                                    backupMenu = null
+                                    onInstall(FsFactory.STORAGE_LOCAL, FsPath.of("/Download/AppBackups/" + f.name))
+                                },
+                                onLongPress = { backupMenu = f.absolutePath },
+                                onMenuDismiss = { if (backupMenu == f.absolutePath) backupMenu = null },
+                                onShare = {
+                                    backupMenu = null
+                                    scope.launch {
+                                        launchShare(
+                                            context,
+                                            FsFactory.STORAGE_LOCAL,
+                                            listOf(FsPath.of("/Download/AppBackups/" + f.name)),
+                                        ).onFailure { e ->
+                                            snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
+                                        }
+                                    }
+                                },
+                                onDelete = { backupMenu = null; pendingDelete = f },
                             )
                         }
                     }
                 }
             }
         }
+    }
+    pendingDelete?.let { file ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(Tr.t("Delete this backup?")) },
+            text = { Text(Tr.t("Only the backup file is removed. The app stays installed.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch {
+                        val gone = withContext(Dispatchers.IO) { !file.exists() || file.delete() }
+                        if (gone) {
+                            refresh++
+                        } else {
+                            snack.showSnackbar(Tr.t("Could not delete:") + " " + file.name)
+                        }
+                    }
+                }) { Text(Tr.t("Delete")) }
+            },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text(Tr.t("Cancel")) } },
+        )
     }
     if (pickingApk) {
         ApkPickerDialog(
@@ -542,26 +636,72 @@ private fun LegendDot(color: Color, label: String) {
     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** What the Backups tab knows about one backup file. */
+private data class BackupDetails(
+    val icon: Bitmap?,
+    /** null when the app is not installed on this phone. */
+    val installedVersion: String?,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BackupRow(file: File, onInstall: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onInstall() }.padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Filled.FolderZip,
-            contentDescription = null,
-            modifier = Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                formatBytes(file.length()) + " · " + formatDate(file.lastModified()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun BackupRow(
+    file: File,
+    details: BackupDetails?,
+    menuOpen: Boolean,
+    onInstall: () -> Unit,
+    onLongPress: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val icon = details?.icon
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onInstall, onLongClick = onLongPress)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(44.dp))
+            } else {
+                Icon(
+                    Icons.Filled.FolderZip,
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp).padding(2.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    formatBytes(file.length()) + " · " + formatDate(file.lastModified()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (details != null) {
+                    Text(
+                        if (details.installedVersion != null) {
+                            Tr.t("Installed version") + " " + details.installedVersion.ifEmpty { "?" }
+                        } else {
+                            Tr.t("Not installed on this phone")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            TextButton(onClick = onInstall) { Text(Tr.t("Install")) }
         }
-        TextButton(onClick = onInstall) { Text(Tr.t("Install")) }
+        // Long-press menu, anchored on the row like the browser's item menu, with fewer entries.
+        DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+            ActionMenuItem(Tr.t("Install"), Icons.Filled.InstallMobile) { onInstall() }
+            ActionMenuItem(Tr.t("Share"), Icons.Filled.Share) { onShare() }
+            ActionMenuItem(Tr.t("Delete"), Icons.Filled.Delete) { onDelete() }
+        }
     }
 }

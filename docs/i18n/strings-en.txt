@@ -573,3 +573,5 @@
 0574 = Show
 0575 = No APK files here
 0576 = Uninstall
+0577 = Delete this backup?
+0578 = Only the backup file is removed. The app stays installed.
