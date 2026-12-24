@@ -575,3 +575,4 @@
 0576 = Desinstalar
 0577 = ¿Eliminar esta copia de seguridad?
 0578 = Solo se elimina el archivo de copia. La app sigue instalada.
+0579 = No se pudo abrir ese archivo

@@ -255,7 +255,8 @@ fun FileManagerApp(
     }
 
     // Files shared into the app are saved to the last folder (or Download on a fresh start);
-    // an archive opened from another app is copied into app files and shown in the archive viewer.
+    // a file opened from another app (archive or APK) is copied into app files — archives go to
+    // the archive viewer, APK / APKS / APK+ go to the installer screen.
     var incomingHandledToken by rememberSaveable { mutableLongStateOf(Long.MIN_VALUE) }
     LaunchedEffect(launchToken) {
         if (incoming != null && incomingHandledToken != launchToken) {
@@ -263,9 +264,10 @@ fun FileManagerApp(
             if (incoming.archive) {
                 val path = copyIncomingArchive(context, incoming.uris.first())
                 if (path != null) {
-                    nav.navigate("archive?storage=$APP_FILES_ID&path=${encodePath(path)}")
+                    val route = if (isApkPackage(path.name)) "install" else "archive"
+                    nav.navigate("$route?storage=$APP_FILES_ID&path=${encodePath(path)}")
                 } else {
-                    Toast.makeText(context, Tr.t("Could not open that archive"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, Tr.t("Could not open that file"), Toast.LENGTH_LONG).show()
                 }
             } else {
                 // Ask where to save it instead of dropping it into whichever folder is open.

@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
@@ -970,6 +971,7 @@ fun BrowserScreen(
                                     readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onInstall = if (!entry.isDirectory && isApkPackage(entry.path.name)) ({ menuPath = null; onInstall(entry.path) }) else null,
                                     onOpenWithAsk = { menuPath = null; openWithEntry(entry, ask = true) },
                                     openWithTick = openWithTick,
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
@@ -1031,6 +1033,7 @@ fun BrowserScreen(
                                     readOnly = readOnlyStorage,
                                     onDismiss = { if (menuPath == entry.path) menuPath = null },
                                     onOpenWith = { menuPath = null; openWithEntry(entry) },
+                                    onInstall = if (!entry.isDirectory && isApkPackage(entry.path.name)) ({ menuPath = null; onInstall(entry.path) }) else null,
                                     onOpenWithAsk = { menuPath = null; openWithEntry(entry, ask = true) },
                                     openWithTick = openWithTick,
                                     onShare = { menuPath = null; shareChosen(listOf(entry)) },
@@ -1577,6 +1580,7 @@ private fun EntryActionMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onOpenWith: () -> Unit,
+    onInstall: (() -> Unit)? = null,
     onShare: () -> Unit,
     onPrint: () -> Unit,
     onCopy: () -> Unit,
@@ -1599,6 +1603,13 @@ private fun EntryActionMenu(
         Prefs.openWithDefaultLabel(owCtx, extensionOf(entry.path.name))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onInstall != null) {
+            DropdownMenuItem(
+                text = { Text(Tr.t("Install")) },
+                leadingIcon = { Icon(Icons.Filled.InstallMobile, null) },
+                onClick = onInstall,
+            )
+        }
         if (!entry.isDirectory) {
             DropdownMenuItem(
                 text = { Text(if (openWithLabel != null) Tr.t("Open with") + " " + openWithLabel else Tr.t("Open with…")) },

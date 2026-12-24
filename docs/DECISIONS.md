@@ -2964,6 +2964,22 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   base.apk), a plain-APK .apk+ and ServerBox.apk renamed .apk+ → Backups · 5 lists all three with
   "Installed version 1.0.36" / "1.0.2205" (package read from the APK itself), each opens the
   InstallerScreen ("1 APK · …", right app name/version); logcat clean. Test files removed.
+- User: "now enable installs fro apk/apk+ from everywhere, i dl an app in ffox -> downloads -> tap
+  install -> done." Manifest: new VIEW intent filter for application/vnd.android.package-archive
+  (content + file schemes) → APK opens from other apps offer File Manager.
+- FileManagerApp incoming VIEW branch: the copied incoming file (App files/incoming/<name>) goes to
+  the installer route when isApkPackage(name) (apk / apks / apk+), else the archive route; failure
+  toast "Could not open that file" (0579 ×5). A zip-typed .apks / .apk+ handed over by another app
+  opens the installer, not the archive viewer.
+- BrowserScreen EntryActionMenu: new optional onInstall param → "Install" as the first long-press
+  menu item for apk / apks / apk+ files; both grid and list callers pass onInstall(entry.path).
+- Redmi debug verified: query-activities for VIEW + application/vnd.android.package-archive lists
+  our MainActivity; explicit VIEW file:///sdcard/Download/Magisk-v31.1.apk → InstallerScreen
+  (Magisk 31.1, Installed version 31.1); implicit VIEW → "Open with" chooser lists File Manager →
+  Just once → InstallerScreen; VIEW file://…apk+ as application/zip → chooser → File Manager →
+  InstallerScreen (File Manager 1.0.36, 1 APK), not the archive viewer; browser Download long-press
+  on app-release-1.0.11.apk → menu starts with Install → InstallerScreen (Celeste 1.0.11).
+  Logcat clean; test files removed from Download and App files/incoming.
 
 ## 1.0.36 (code 38) — Apps: uninstall, Backups tab icons/installed version, search icon, long-press menu
 

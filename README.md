@@ -193,6 +193,11 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   installed office apps (OpenDocument Reader, Microsoft Word/Excel, Google Docs/Sheets, LibreOffice,
   … — including apps that only declare a `content://` filter, like LibreOffice) and remembers the
   choice per extension like any other type.
+- **APKs opened from other apps**: an `.apk` opened from another app — a browser download, a
+  files app, a messenger — can open in File Manager's installer screen (installed version,
+  signature check, split bundles), and a `.apks` / `.apk+` handed over as an archive goes to the
+  installer too. In the browser, the long-press menu of an `.apk` / `.apks` / `.apk+` starts with
+  **Install**.
 - **Saving a shared file**: when another app shares a file to File Manager (Share → File
   Manager), a **Save to…** dialog asks where it goes: pick a storage (Internal storage, App files,
   removable volumes or a server), browse to the folder, optionally create one, then **Use this

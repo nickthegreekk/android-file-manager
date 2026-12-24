@@ -575,3 +575,4 @@
 0576 = Uninstall
 0577 = Delete this backup?
 0578 = Only the backup file is removed. The app stays installed.
+0579 = Could not open that file

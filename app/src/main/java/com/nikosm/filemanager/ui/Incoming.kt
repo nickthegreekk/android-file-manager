@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * What another app handed us: files to save (ACTION_SEND / ACTION_SEND_MULTIPLE) or an archive to
- * open (ACTION_VIEW on a zip/tar/gzip/7z/rar mime type).
+ * What another app handed us: files to save (ACTION_SEND / ACTION_SEND_MULTIPLE) or a file to
+ * open (ACTION_VIEW on a zip/tar/gzip/7z/rar/apk mime type — the name decides archive or install).
  */
 data class Incoming(val uris: List<Uri>, val archive: Boolean)
 
