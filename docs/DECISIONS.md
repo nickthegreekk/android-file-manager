@@ -2980,6 +2980,23 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   InstallerScreen (File Manager 1.0.36, 1 APK), not the archive viewer; browser Download long-press
   on app-release-1.0.11.apk → menu starts with Install → InstallerScreen (Celeste 1.0.11).
   Logcat clean; test files removed from Download and App files/incoming.
+- User: "make the apps a tab like the rest of folders add thew top menus and unified the looks."
+  Apps is now a browser tab: new BrowseTab.apps flag (APPS_TAB = "apps" sentinel storageId in
+  BrowserTabs.kt), BrowserTabs.openApps()/newAppsTab() reuse the single Apps tab, labelOf → "Apps";
+  Home's Installed apps card calls tabs.openApps() + nav "browse"; the "+" New tab dialog lists
+  Apps first; session persistence via SessionStore.Tab.apps ("a": true) and the new SavedTab used
+  by BrowserTabs.restore (replaces the Triple); the browse route renders AppsScreen for tab.apps
+  with BrowserTabStrip(onMain) and onBack = leaveBrowser (the old "apps" route is kept).
+- AppsScreen chrome unified with BrowserScreen: Scaffold topBar = Column(statusBarsPadding) {
+  tabStrip(); TopAppBar(windowInsets horizontal only, empty title, back arrow, Search, Refresh
+  (refresh++), ⋮ MoreMenu) }; an "Apps" chip crumb in the breadcrumb style above the Installed /
+  Backups TabRow; search field unchanged. Rows restyled like ListEntry: vertical padding 10 dp,
+  40 dp icons, bodyLarge title (AppRow icon/title, BackupRow icon/title).
+- Redmi debug verified: Home → Installed apps opens the Apps screen in the tab strip (chips with
+  Close tab, New tab) with top bar Back/Search/Refresh/More, Apps chip, Installed · 277 /
+  Backups · 2; New tab dialog lists Apps; switching to a folder tab and back; force-stop relaunch
+  restores the Apps tab; Backups row → InstallerScreen → Back returns to the Apps tab; logcat clean.
+  151 tests green. Not published (still next 1.0.37).
 
 ## 1.0.36 (code 38) — Apps: uninstall, Backups tab icons/installed version, search icon, long-press menu
 

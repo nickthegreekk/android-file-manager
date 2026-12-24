@@ -86,7 +86,10 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   writes next to the outer archive (not into the invisible temporary folder).
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
-- **Apps**: Installed / Backups tabs. Installed lists every app with APK / APK+ (split) backup,
+- **Apps**: opens as a tab in the tab strip like a folder (Home → Installed apps, or **+ → Apps**;
+  it stays open next to folder tabs and comes back with the session), with the same top bar
+  (search icon, refresh, ⋮ menu) and an "Apps" crumb chip. Inside, Installed / Backups tabs.
+  Installed lists every app with APK / APK+ (split) backup,
   an **Uninstall** button for user apps and a dot before the name for its backup state: **gray** =
   the installed version is backed up, **red** = a newer version was installed after the backup,
   **no dot** = no backup (legend on screen). Search is the top-bar search icon (same as the

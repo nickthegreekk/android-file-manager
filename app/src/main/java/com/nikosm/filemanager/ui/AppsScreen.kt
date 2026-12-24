@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +38,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Share
@@ -117,6 +123,8 @@ private enum class BackupSort { NAME, SIZE, DATE }
 fun AppsScreen(
     onBack: () -> Unit,
     onInstall: (storageId: String, path: FsPath) -> Unit,
+    /** The browser tab strip, drawn above the top bar like on a folder tab. */
+    tabStrip: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -278,17 +286,23 @@ fun AppsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(Tr.t("Apps")) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
-                },
-                actions = {
-                    IconButton({
-                        searchOpen = !searchOpen
-                        if (!searchOpen) query = ""
-                    }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
-                    MoreMenu { close ->
+            // Same chrome as a folder tab: tab strip on top, then the top bar with search,
+            // refresh and the ⋮ menu.
+            Column(Modifier.statusBarsPadding()) {
+                tabStrip()
+                TopAppBar(
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, Tr.t("Back")) }
+                    },
+                    actions = {
+                        IconButton({
+                            searchOpen = !searchOpen
+                            if (!searchOpen) query = ""
+                        }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
+                        IconButton({ refresh++ }) { Icon(Icons.Filled.Refresh, Tr.t("Refresh")) }
+                        MoreMenu { close ->
                         // The menu follows the open tab: which apps to show + sort for Installed,
                         // sort for Backups.
                         if (tab == 0) {
@@ -349,12 +363,29 @@ fun AppsScreen(
                             }
                         }
                     }
-                },
-            )
+                    },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            // "Apps" crumb in the same chip style as the browser's storage crumb row below the bar.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    Tr.t("Apps"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
             TabRow(selectedTabIndex = tab) {
                 Tab(
                     selected = tab == 0,
@@ -547,13 +578,13 @@ private fun AppRow(
     onUninstall: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (app.icon != null) {
-            Image(app.icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(44.dp))
+            Image(app.icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(40.dp))
         } else {
-            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant))
+            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -573,7 +604,7 @@ private fun AppRow(
                 }
                 Text(
                     app.label + if (app.isSystem) Tr.t(" · system") else "",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -663,21 +694,21 @@ private fun BackupRow(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onInstall, onLongClick = onLongPress)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(44.dp))
+                Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(40.dp))
             } else {
                 Icon(
                     Icons.Filled.FolderZip,
                     contentDescription = null,
-                    modifier = Modifier.size(44.dp).padding(2.dp),
+                    modifier = Modifier.size(40.dp).padding(6.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     formatBytes(file.length()) + " · " + formatDate(file.lastModified()),
                     style = MaterialTheme.typography.bodySmall,

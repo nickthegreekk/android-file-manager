@@ -82,14 +82,14 @@ fun FileManagerApp(
     // Restore the last session once: browser tabs + clipboard, and start on the last folder
     // (the "browse" destination) unless there was none. See SessionStore.
     val restored = remember { SessionStore.load(context) }
-    val restoredTabs: List<Triple<String, FsPath, String?>> = remember {
+    val restoredTabs: List<SavedTab> = remember {
         restored.tabs.mapNotNull { t ->
             val p = try {
                 FsPath.of(t.path)
             } catch (e: Exception) {
                 null
             }
-            if (p == null) null else Triple(t.storageId, p, t.name)
+            if (p == null) null else SavedTab(t.storageId, p, t.name, t.apps)
         }
     }
     val tabs = remember {
@@ -184,7 +184,7 @@ fun FileManagerApp(
         SessionStore.save(
             context,
             SessionStore.State(
-                tabs = tabSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString(), it.name) },
+                tabs = tabSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString(), it.name, it.apps) },
                 active = activeIndex,
                 clip = clipSnapshot.map { SessionStore.Tab(it.storageId, it.path.toString()) },
                 cut = clipCut,
@@ -303,7 +303,10 @@ fun FileManagerApp(
                     onOpenPair = { id -> nav.navigate("pair?id=$id") },
                     onEditPair = { id -> nav.navigate("addPair?edit=$id") },
                     onAddPair = { nav.navigate("addPair") },
-                    onOpenApps = { nav.navigate("apps") },
+                    onOpenApps = {
+                        tabs.openApps()
+                        nav.navigate("browse")
+                    },
                     onEditStorage = { id -> nav.navigate("addStorage?edit=$id") },
                     onOpenBookmark = { bookmark ->
                         tabs.open(bookmark.storageId, bookmark.path)
@@ -443,6 +446,13 @@ fun FileManagerApp(
                 if (tab == null) {
                     // No tab left (last one was closed): back to Home.
                     LaunchedEffect(Unit) { leaveBrowser() }
+                } else if (tab.apps) {
+                    // The Apps screen as a tab, with the same tab strip and top bar as a folder.
+                    AppsScreen(
+                        onBack = { leaveBrowser() },
+                        onInstall = { sid, file -> nav.navigate("install?storage=$sid&path=${encodePath(file)}") },
+                        tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
+                    )
                 } else if (tab.storageId == FsFactory.STORAGE_VAULT && !vaultUnlocked) {
                     // Vault tab restored after a restart, or locked on background: unlock first.
                     // Only while this destination is the top: going Home locks the vault first,

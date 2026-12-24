@@ -51,8 +51,25 @@ import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 
-/** One browser tab: a folder of one storage. */
-data class BrowseTab(val id: Long, val storageId: String, val path: FsPath, val name: String? = null)
+/** Storage id of the Apps tab — not a real storage; [BrowseTab.apps] says what the tab is. */
+const val APPS_TAB: String = "apps"
+
+/** One browser tab: a folder of one storage, or the Apps screen ([apps] = true). */
+data class BrowseTab(
+    val id: Long,
+    val storageId: String,
+    val path: FsPath,
+    val name: String? = null,
+    val apps: Boolean = false,
+)
+
+/** A tab restored from SessionStore, with its path turned back into an FsPath. */
+data class SavedTab(
+    val storageId: String,
+    val path: FsPath,
+    val name: String? = null,
+    val apps: Boolean = false,
+)
 
 /** The open browser tabs. Lives at app level, so it survives navigating to other screens. */
 class BrowserTabs {
@@ -74,10 +91,10 @@ class BrowserTabs {
     }
 
     /** Loads a saved session (see SessionStore): tabs in order, with the active one restored. */
-    fun restore(saved: List<Triple<String, FsPath, String?>>, activeIndex: Int) {
+    fun restore(saved: List<SavedTab>, activeIndex: Int) {
         tabs.clear()
-        for ((storageId, path, name) in saved) {
-            tabs += BrowseTab(nextId++, storageId, path, name)
+        for (t in saved) {
+            tabs += BrowseTab(nextId++, t.storageId, t.path, t.name, t.apps)
         }
         activeId = tabs.getOrNull(activeIndex)?.id ?: tabs.lastOrNull()?.id ?: -1L
     }
@@ -90,6 +107,22 @@ class BrowserTabs {
 
     fun newTab(storageId: String, path: FsPath = FsPath.Root) {
         val tab = BrowseTab(nextId++, storageId, path)
+        tabs += tab
+        activeId = tab.id
+    }
+
+    /** Opens Apps as a tab like a folder: reuses its tab when there is one, otherwise adds one. */
+    fun openApps() {
+        val existing = tabs.firstOrNull { it.apps }
+        if (existing != null) {
+            activeId = existing.id
+        } else {
+            newAppsTab()
+        }
+    }
+
+    fun newAppsTab() {
+        val tab = BrowseTab(nextId++, APPS_TAB, FsPath.Root, apps = true)
         tabs += tab
         activeId = tab.id
     }
@@ -130,6 +163,7 @@ fun BrowserTabStrip(
 
     fun labelOf(tab: BrowseTab): String {
         tab.name?.let { return it }
+        if (tab.apps) return Tr.t("Apps")
         if (!tab.path.isRoot) return tab.path.name
         val id = tab.storageId
         return when {
@@ -229,6 +263,7 @@ fun BrowserTabStrip(
 
     if (pickerOpen) {
         val options = buildList {
+            add(APPS_TAB to Tr.t("Apps"))
             add(FsFactory.STORAGE_LOCAL to Tr.t("Internal storage"))
             add(FsFactory.STORAGE_APP_FILES to Tr.t("App files"))
             volumes.forEach { add(it.id to it.label) }
@@ -247,7 +282,7 @@ fun BrowserTabStrip(
                                 .fillMaxWidth()
                                 .clickable {
                                     pickerOpen = false
-                                    tabs.newTab(id)
+                                    if (id == APPS_TAB) tabs.openApps() else tabs.newTab(id)
                                     onCreated?.invoke()
                                 }
                                 .padding(vertical = 10.dp),

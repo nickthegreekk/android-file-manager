@@ -14,7 +14,13 @@ import org.json.JSONObject
 object SessionStore {
     private const val FILE = "session"
 
-    data class Tab(val storageId: String, val path: String, val name: String? = null)
+    data class Tab(
+        val storageId: String,
+        val path: String,
+        val name: String? = null,
+        /** True for the Apps tab (its storageId is the sentinel "apps"). */
+        val apps: Boolean = false,
+    )
     data class State(
         val tabs: List<Tab>,
         val active: Int,
@@ -58,7 +64,8 @@ object SessionStore {
             val s = e.optString("s", "")
             val p = e.optString("p", "/")
             val n = if (e.has("n")) e.optString("n") else null
-            if (s.isNotEmpty()) out += Tab(s, p, n?.takeIf { it.isNotEmpty() })
+            val a = e.optBoolean("a", false)
+            if (s.isNotEmpty()) out += Tab(s, p, n?.takeIf { it.isNotEmpty() }, a)
         }
         return out
     }
@@ -70,6 +77,7 @@ object SessionStore {
             e.put("s", t.storageId)
             e.put("p", t.path)
             if (t.name != null) e.put("n", t.name)
+            if (t.apps) e.put("a", true)
             a.put(e)
         }
         return a
