@@ -2840,3 +2840,18 @@ eceec54 + c75f253 installer signature check, 4bfc4ef vault auto-lock time, 0e2f6
 Tests: 144 green (app 50, fs 21, sync 39, sftp 17, smb 6, vault 11). Device smoke test not possible
 after the changes (no phone attached when finishing; group A was compile+unit tested only).
 
+## 1.0.33 (code 35) — release: LibreOffice open-with fix, new text file keeps the typed name, review fixes
+
+Ships the commits after 1.0.32: 2a98937 (Open with queries content:// filters too — LibreOffice),
+new text file dialog uses the typed name exactly (hint 0558), ae197fe + d79ca0f + 5825a4a
+(third-party review fixes: vault background-lock guard, transactional VaultFs writes + rename cycle
+check + index lock, password-change lockout + fresh salt, FileCopier finished events + app-level
+vault prompts + delete error Toasts, installer uninstall result flag + Continue fallback + unique
+.apks names, SmbFs directory rename + close(), Accept header, ftyp guard, stable launch token,
+Trash restore safety, Home paste clash dialog, archives .part/rename + cancellation + ./ entries +
+temp subfolders, Open with cache naming/cleanup, refresh race guard, editor highlight index/undo
+reset/Print guard, ImageViewer keys/single read/MediaScanner, AppBackup .part, BackupManager "wt"
++ pref type check, ImmichApi relogin lock + names, RootFs symlink/waitFor, SftpFs keyPem/perms,
+FileTransfer clipboard/REPLACE/walk failures, Thumbs vault AAD + 4 MB, Settings/Home threading,
+new text file name), 0303cb4 docs. Version 1.0.33 (code 35), 144 tests green.
+
