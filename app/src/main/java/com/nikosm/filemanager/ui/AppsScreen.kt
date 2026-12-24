@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.SearchOff
@@ -76,6 +77,7 @@ import com.nikosm.filemanager.apps.backupDir
 import com.nikosm.filemanager.apps.backupStatusFor
 import com.nikosm.filemanager.apps.hasUsageAccess
 import com.nikosm.filemanager.apps.loadInstalledApps
+import com.nikosm.filemanager.apps.uninstallApp
 import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 import androidx.compose.runtime.mutableStateListOf
@@ -385,6 +387,9 @@ fun AppsScreen(
                                 showDate = appSort == AppSort.INSTALLED,
                                 onBackup = { startBackup(app, plus = false) },
                                 onBackupPlus = { startBackup(app, plus = true) },
+                                // System apps can't be uninstalled by a normal user; the system
+                                // uninstall dialog asks for confirmation for the rest.
+                                onUninstall = if (app.isSystem) null else ({ uninstallApp(context, app.packageName) }),
                             )
                         }
                     }
@@ -443,6 +448,7 @@ private fun AppRow(
     showDate: Boolean,
     onBackup: () -> Unit,
     onBackupPlus: () -> Unit,
+    onUninstall: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -510,6 +516,15 @@ private fun AppRow(
             if (app.apkPaths.size > 1) {
                 IconButton(onClick = onBackupPlus) {
                     Icon(Icons.Filled.FolderZip, contentDescription = "Backup APK+ (${app.apkPaths.size - 1} splits)")
+                }
+            }
+            if (onUninstall != null) {
+                IconButton(onClick = onUninstall) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = Tr.t("Uninstall"),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }

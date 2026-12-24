@@ -2944,6 +2944,20 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
+## Unreleased (after 1.0.35, next 1.0.36) — uninstall from the Apps screen
+
+- Installed tab: user (non-system) app rows get a red Delete icon ("Uninstall") after the backup
+  buttons. It calls uninstallApp() → PackageInstaller.uninstall; the system shows its own
+  "Do you want to uninstall this app?" dialog and the list refreshes on return (ON_RESUME refresh).
+  System apps show no button (a normal user can't uninstall them).
+- Manifest: added REQUEST_DELETE_PACKAGES. PackageInstaller.uninstall for another package needs it;
+  without it the call threw and uninstallApp() silently fell back to the app-info page (the fallback
+  stays for genuine errors, and the installer screen's "Uninstall the installed app" now works too).
+- String 0576 "Uninstall" ×5; Home card description 0164 now ends "…, install, uninstall".
+- Redmi debug verified: User apps → AEC3 Example → Uninstall → system dialog → OK → package gone,
+  "Installed · 276", row gone; reinstalled from Backups tab → Installer → Play Protect scan →
+  "Installed ✓", "Installed · 277", Uninstall button back.
+
 ## 1.0.35 (code 37) — release: Apps screen tabs + install APK from another folder
 
 Ships fa5979f: AppsScreen rewritten with Installed / Backups tabs; Installed tab loads all apps once with a

@@ -176,7 +176,7 @@ object Tr {
         "Photos, downloads, documents — needs All files access" to "Φωτογραφίες, λήψεις, έγγραφα — απαιτείται πρόσβαση σε όλα τα αρχεία",
         "Folders under Android/data/…/files" to "Φάκελοι στο Android/data/…/files",
         "Installed apps" to "Εγκατεστημένες εφαρμογές",
-        "Sizes, back up APK / APK+ (base + splits), install" to "Μεγέθη, αντίγραφα ασφαλείας APK / APK+ (base + splits), εγκατάσταση",
+        "Sizes, back up APK / APK+ (base + splits), install, uninstall" to "Μεγέθη, αντίγραφα ασφαλείας APK / APK+ (base + splits), εγκατάσταση, απεγκατάσταση",
         "Removable storage" to "Αφαιρούμενος αποθηκευτικός χώρος",
         "Bookmarks" to "Σελιδοδείκτες",
         "No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder." to "Δεν υπάρχουν ακόμα σελιδοδείκτες. Ανοίξτε έναν φάκελο και πατήστε ⋮ → Προσθήκη φακέλου στους σελιδοδείκτες.",
@@ -577,6 +577,7 @@ object Tr {
         "No backups yet. Back up an app from the Installed tab." to "Δεν υπάρχουν αντίγραφα ακόμη. Δημιουργήστε ένα από την καρτέλα Εγκατεστημένες.",
         "Show" to "Εμφάνιση",
         "No APK files here" to "Δεν υπάρχουν αρχεία APK εδώ",
+        "Uninstall" to "Απεγκατάσταση",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -741,7 +742,7 @@ object Tr {
         "Photos, downloads, documents — needs All files access" to "Fotos, descargas, documentos; requiere acceso a todos los archivos",
         "Folders under Android/data/…/files" to "Carpetas en Android/data/…/files",
         "Installed apps" to "Aplicaciones instaladas",
-        "Sizes, back up APK / APK+ (base + splits), install" to "Tamaños, respaldar APK / APK+ (base + splits), instalar",
+        "Sizes, back up APK / APK+ (base + splits), install, uninstall" to "Tamaños, respaldar APK / APK+ (base + splits), instalar, desinstalar",
         "Removable storage" to "Almacenamiento extraíble",
         "Bookmarks" to "Marcadores",
         "No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder." to "Aún no hay marcadores. Abre una carpeta y toca ⋮ → Marcar esta carpeta.",
@@ -1138,6 +1139,7 @@ object Tr {
         "No backups yet. Back up an app from the Installed tab." to "Aún no hay copias. Haz una copia desde la pestaña Instaladas.",
         "Show" to "Mostrar",
         "No APK files here" to "No hay archivos APK aquí",
+        "Uninstall" to "Desinstalar",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1302,7 +1304,7 @@ object Tr {
         "Photos, downloads, documents — needs All files access" to "Fotografias, transferências, documentos — requer acesso a todos os ficheiros",
         "Folders under Android/data/…/files" to "Pastas em Android/data/…/files",
         "Installed apps" to "Aplicações instaladas",
-        "Sizes, back up APK / APK+ (base + splits), install" to "Tamanhos, cópia de segurança APK / APK+ (base + splits), instalar",
+        "Sizes, back up APK / APK+ (base + splits), install, uninstall" to "Tamanhos, cópia de segurança APK / APK+ (base + splits), instalar, desinstalar",
         "Removable storage" to "Armazenamento removível",
         "Bookmarks" to "Marcadores",
         "No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder." to "Ainda não há marcadores. Abra uma pasta e toque em ⋮ → Marcar esta pasta.",
@@ -1697,6 +1699,7 @@ object Tr {
         "No backups yet. Back up an app from the Installed tab." to "Ainda não há cópias. Crie uma na aba Instaladas.",
         "Show" to "Mostrar",
         "No APK files here" to "Não há ficheiros APK aqui",
+        "Uninstall" to "Desinstalar",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -1859,7 +1862,7 @@ object Tr {
         "Photos, downloads, documents — needs All files access" to "Fotos, downloads, documentos — exige acesso a todos os arquivos",
         "Folders under Android/data/…/files" to "Pastas em Android/data/…/files",
         "Installed apps" to "Apps instalados",
-        "Sizes, back up APK / APK+ (base + splits), install" to "Tamanhos, backup de APK / APK+ (base + splits), instalar",
+        "Sizes, back up APK / APK+ (base + splits), install, uninstall" to "Tamanhos, backup de APK / APK+ (base + splits), instalar, desinstalar",
         "Removable storage" to "Armazenamento removível",
         "Bookmarks" to "Marcadores",
         "No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder." to "Ainda não há marcadores. Abra uma pasta e toque em ⋮ → Marcar esta pasta.",
@@ -2254,6 +2257,7 @@ object Tr {
         "No backups yet. Back up an app from the Installed tab." to "Ainda não há cópias. Faça uma na aba Instalados.",
         "Show" to "Mostrar",
         "No APK files here" to "Não há arquivos APK aqui",
+        "Uninstall" to "Desinstalar",
     )
 
     private fun current(): String {

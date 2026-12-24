@@ -86,10 +86,13 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   writes next to the outer archive (not into the invisible temporary folder).
 - **SAF**: `RemoteDocumentsProvider` exposes the configured storages, app files, shared storage and
   removable volumes as read-only document roots for other apps' pickers.
-- **Apps**: Installed-apps screen with APK / APK + split backup and an in-app installer. A dot
-  before an app's name shows its backup state: **gray** = the installed version is backed up,
-  **red** = a newer version was installed after the backup, **no dot** = no backup (legend on
-  screen). Sort by name / size and the Show system apps toggle are in the top-bar **⋮** menu.
+- **Apps**: Installed / Backups tabs. Installed lists every app with APK / APK+ (split) backup,
+  an **Uninstall** button for user apps and a dot before the name for its backup state: **gray** =
+  the installed version is backed up, **red** = a newer version was installed after the backup,
+  **no dot** = no backup (legend on screen). Filter (All / User / System apps), sort (name / size /
+  installed date), Reverse order and the colour-dot legend are in the top-bar **⋮** menu; Backups
+  has search, sort and **Install from another folder…** (pick a folder and an .apk/.apks to open it
+  in the installer). Uninstall asks the system's own confirmation dialog.
   The installer screen for an APK shows the already-installed copy when the app is on the phone —
   "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
   "Not installed on this phone") — and refreshes after an install. If the APK is signed with a

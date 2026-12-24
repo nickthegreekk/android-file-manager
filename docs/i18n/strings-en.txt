@@ -166,7 +166,7 @@
 0161 = Photos, downloads, documents — needs All files access
 0162 = Folders under Android/data/…/files
 0163 = Installed apps
-0164 = Sizes, back up APK / APK+ (base + splits), install
+0164 = Sizes, back up APK / APK+ (base + splits), install, uninstall
 0165 = Removable storage
 0166 = Bookmarks
 0167 = No bookmarks yet. Open a folder and tap ⋮ → Bookmark this folder.
@@ -572,3 +572,4 @@
 0573 = No backups yet. Back up an app from the Installed tab.
 0574 = Show
 0575 = No APK files here
+0576 = Uninstall

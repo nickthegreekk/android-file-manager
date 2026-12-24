@@ -166,7 +166,7 @@
 0161 = Fotos, descargas, documentos; requiere acceso a todos los archivos
 0162 = Carpetas en Android/data/…/files
 0163 = Aplicaciones instaladas
-0164 = Tamaños, respaldar APK / APK+ (base + splits), instalar
+0164 = Tamaños, respaldar APK / APK+ (base + splits), instalar, desinstalar
 0165 = Almacenamiento extraíble
 0166 = Marcadores
 0167 = Aún no hay marcadores. Abre una carpeta y toca ⋮ → Marcar esta carpeta.
@@ -572,3 +572,4 @@
 0573 = Aún no hay copias. Haz una copia desde la pestaña Instaladas.
 0574 = Mostrar
 0575 = No hay archivos APK aquí
+0576 = Desinstalar
