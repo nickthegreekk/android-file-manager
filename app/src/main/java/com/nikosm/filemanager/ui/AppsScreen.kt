@@ -166,7 +166,7 @@ fun AppsScreen(
         backups = withContext(Dispatchers.IO) {
             val dir = backupDir()
             dir.listFiles { f ->
-                f.isFile && (f.name.endsWith(".apk", true) || f.name.endsWith(".apks", true))
+                f.isFile && isApkPackage(f.name)
             }?.sortedByDescending { it.lastModified() } ?: emptyList()
         }
     }
@@ -183,8 +183,10 @@ fun AppsScreen(
             for (f in backups) {
                 var pkg: String? = null
                 var icon: Bitmap? = null
-                if (f.name.endsWith(".apk", ignoreCase = true)) {
-                    // A plain APK says which app it is itself, whatever the file is called.
+                if (extensionOf(f.name) == "apk" || extensionOf(f.name) == "apk+") {
+                    // A plain APK (or a .apk+ holding one) says which app it is itself, whatever
+                    // the file is called. A real .apk+ bundle has no manifest at the zip root, so
+                    // the lookup below falls back to the package in the backup's name.
                     try {
                         val info = pm.getPackageArchiveInfo(f.absolutePath, 0)
                         val ai = info?.applicationInfo

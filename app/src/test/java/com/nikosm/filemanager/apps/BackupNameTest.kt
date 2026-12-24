@@ -26,6 +26,13 @@ class BackupNameTest {
         assertEquals("com.example.app", n.packageName)
     }
 
+    @Test fun apkPlusIsABackupNameToo() {
+        val n = parseBackupName("Demo App 2.1 (com.example.demo).apk+")!!
+        assertEquals("Demo App", n.label)
+        assertEquals("2.1", n.version)
+        assertEquals("com.example.demo", n.packageName)
+    }
+
     @Test fun otherFilesAreRejected() {
         assertNull(parseBackupName("notes.txt"))
         assertNull(parseBackupName("something.apk"))

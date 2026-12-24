@@ -52,7 +52,13 @@ fun isImage(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 fun isText(name: String): Boolean = extensionOf(name) in TEXT_EXTENSIONS
 fun isVideo(name: String): Boolean = extensionOf(name) in VIDEO_EXTENSIONS
 fun isPdf(name: String): Boolean = extensionOf(name) == "pdf"
-fun isApkPackage(name: String): Boolean = extensionOf(name) in setOf("apk", "apks")
+/**
+ * Extensions of a split bundle (base + split apks in one zip): .apks is the standard one, .apk+
+ * is the one some backup tools and older hands write. Both are handled the same way.
+ */
+val APK_BUNDLE_EXTENSIONS = setOf("apks", "apk+")
+fun isApkBundle(name: String): Boolean = extensionOf(name) in APK_BUNDLE_EXTENSIONS
+fun isApkPackage(name: String): Boolean = extensionOf(name) == "apk" || isApkBundle(name)
 
 fun formatBytes(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"

@@ -105,13 +105,13 @@ private fun backupFileName(app: InstalledApp, ext: String): String {
 data class BackupName(val label: String, val version: String, val packageName: String)
 
 /**
- * Reads "<label> <version> (<package>).apk/.apks" back. The version is the last space-separated
+ * Reads "<label> <version> (<package>).apk/.apks/.apk+" back. The version is the last space-separated
  * word before " (<package>)" when that word holds a digit, otherwise the backup has none.
  * Returns null for anything not shaped like a backup name (made elsewhere, or not an APK).
  */
 fun parseBackupName(fileName: String): BackupName? {
     val lower = fileName.lowercase()
-    if (!lower.endsWith(".apk") && !lower.endsWith(".apks")) return null
+    if (!lower.endsWith(".apk") && !lower.endsWith(".apks") && !lower.endsWith(".apk+")) return null
     val dot = fileName.lastIndexOf('.')
     if (dot <= 0) return null
     val stem = fileName.substring(0, dot)
@@ -142,10 +142,11 @@ enum class BackupStatus { NONE, BACKED_UP, OUTDATED }
 fun backupStatusFor(app: InstalledApp, backupNames: Collection<String>): BackupStatus {
     val tag = " (${app.packageName})"
     val mine = backupNames.filter {
-        it.endsWith(tag + ".apk", ignoreCase = true) || it.endsWith(tag + ".apks", ignoreCase = true)
+        it.endsWith(tag + ".apk", ignoreCase = true) || it.endsWith(tag + ".apks", ignoreCase = true) ||
+            it.endsWith(tag + ".apk+", ignoreCase = true)
     }
     if (mine.isEmpty()) return BackupStatus.NONE
-    val current = setOf(backupFileName(app, "apk"), backupFileName(app, "apks"))
+    val current = setOf(backupFileName(app, "apk"), backupFileName(app, "apks"), backupFileName(app, "apk+"))
     return if (mine.any { it in current }) BackupStatus.BACKED_UP else BackupStatus.OUTDATED
 }
 

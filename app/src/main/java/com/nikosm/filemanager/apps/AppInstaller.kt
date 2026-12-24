@@ -181,37 +181,51 @@ fun uninstallApp(context: Context, packageName: String) {
 }
 
 /**
- * Copies the source (.apk, or .apks zip with base + splits) into cacheDir/install and reads the
+ * Copies the source (.apk, or .apks/.apk+ zip with base + splits) into cacheDir/install and reads the
  * base APK's label/version/package. Blocks IO — call from a background dispatcher.
  */
 suspend fun prepareInstall(context: Context, name: String, open: suspend () -> InputStream): ApkFileInfo {
     val base = File(context.cacheDir, "install").apply { deleteRecursively(); mkdirs() }
     val apks = ArrayList<File>()
-    if (name.lowercase().endsWith(".apks")) {
+    val lower = name.lowercase()
+    // Split bundles come as .apks (standard) or .apk+ (some backup tools); both are the same zip.
+    if (lower.endsWith(".apks") || lower.endsWith(".apk+")) {
         val zipFile = File(base, "bundle.apks")
-        open().use { input -> zipFile.outputStream().use { input.copyTo(it) } }
-        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
-            var e = zis.nextEntry
-            while (e != null) {
-                if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
-                    // Same basename in different subfolders must not overwrite each other.
-                    val fileName = File(e.name).name
-                    var f = File(base, fileName)
-                    var n = 2
-                    while (f.exists()) {
-                        f = File(base, "${n}_$fileName")
-                        n++
+        try {
+            open().use { input -> zipFile.outputStream().use { input.copyTo(it) } }
+            ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+                var e = zis.nextEntry
+                while (e != null) {
+                    if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
+                        // Same basename in different subfolders must not overwrite each other.
+                        val fileName = File(e.name).name
+                        var f = File(base, fileName)
+                        var n = 2
+                        while (f.exists()) {
+                            f = File(base, "${n}_$fileName")
+                            n++
+                        }
+                        f.outputStream().use { zis.copyTo(it) }
+                        apks += f
                     }
-                    f.outputStream().use { zis.copyTo(it) }
-                    apks += f
+                    e = zis.nextEntry
                 }
-                e = zis.nextEntry
             }
+        } catch (e: java.io.IOException) {
+            // Not a zip after all — the plain-APK copy below gives it a proper chance.
+        } finally {
+            zipFile.delete()
         }
-        zipFile.delete()
-    } else {
+    }
+    if (apks.isEmpty()) {
+        // A plain APK — also when a .apks / .apk+ file is really just one APK with a zip name.
         val apkName = File(name).name.ifEmpty { "app.apk" }
-        val apk = File(base, if (apkName.lowercase().endsWith(".apk")) apkName else "$apkName.apk")
+        val safe = when {
+            apkName.lowercase().endsWith(".apk") -> apkName
+            apkName.lowercase().endsWith(".apk+") -> apkName.dropLast(1)
+            else -> "$apkName.apk"
+        }
+        val apk = File(base, safe)
         open().use { input -> apk.outputStream().use { input.copyTo(it) } }
         apks += apk
     }

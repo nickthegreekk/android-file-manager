@@ -59,4 +59,15 @@ class FormatTest {
         assertFalse(isText("clip.ts"))
         assertTrue(isText("app.tsx"))
     }
+
+    @Test fun apkPlusCountsAsAnInstallableBundle() {
+        assertTrue(isApkPackage("Demo.apk"))
+        assertTrue(isApkPackage("Demo.apks"))
+        assertTrue(isApkPackage("Demo 1.0 (com.x).apk+"))
+        assertTrue(isApkPackage("DEMO.APK+"))
+        assertTrue(isApkBundle("Demo.apk+"))
+        assertTrue(isApkBundle("Demo.apks"))
+        assertFalse(isApkBundle("Demo.apk"))
+        assertFalse(isApkPackage("Demo.zip"))
+    }
 }

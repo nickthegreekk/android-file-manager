@@ -2944,6 +2944,27 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
+## Unreleased (after 1.0.36, next 1.0.37) — .apk+ handled like .apks
+
+- User: "files with extention .apk+ are not managed or hidden from the list inside the backups
+  folder". Root cause: every apk check only knew ".apk" / ".apks" (Backups tab list filter,
+  isApkPackage → browser/picker/install route, backupStatusFor, parseBackupName, prepareInstall).
+- ui/Format.kt: APK_BUNDLE_EXTENSIONS = setOf("apks", "apk+"); isApkBundle(name);
+  isApkPackage(name) = extensionOf(name) == "apk" || isApkBundle(name). Browser tap, FileManagerApp
+  install route, ApkPicker and the Backups tab listing now use isApkPackage (AppsScreen filter was
+  endsWith .apk/.apks).
+- AppBackup.kt: parseBackupName and backupStatusFor accept .apk+ (status dot / "Backed up").
+- AppInstaller.prepareInstall: .apk+ goes through the .apks zip branch (base.apk + splits); if the
+  zip can't be read or holds no .apk entries (a plain APK renamed to .apk+), it falls back to
+  copying the file itself as an APK (name "x.apk+" → "x.apk"); zipFile deleted in finally.
+- AppsScreen backupDetails: archive info (icon/package) also tried for .apk+; a real bundle falls
+  back to parseBackupName's package → installed app's icon and installed version.
+- StorageAnalyzer APK category includes apk+. Tests: BackupNameTest +1, FormatTest +1 → 151 green.
+- Redmi debug verified with test files in Download/AppBackups: a real .apk+ bundle (zip with
+  base.apk), a plain-APK .apk+ and ServerBox.apk renamed .apk+ → Backups · 5 lists all three with
+  "Installed version 1.0.36" / "1.0.2205" (package read from the APK itself), each opens the
+  InstallerScreen ("1 APK · …", right app name/version); logcat clean. Test files removed.
+
 ## 1.0.36 (code 38) — Apps: uninstall, Backups tab icons/installed version, search icon, long-press menu
 
 - Installed tab: user (non-system) app rows get a red Delete icon ("Uninstall") after the backup

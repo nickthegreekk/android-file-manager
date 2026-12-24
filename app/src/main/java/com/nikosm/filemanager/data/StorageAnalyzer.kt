@@ -72,7 +72,7 @@ object StorageAnalyzer {
         "dart", "swift", "scala", "groovy", "proto", "diff", "patch", "rst", "vue", "desktop",
     )
     private val ARCHIVE = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "iso", "cab")
-    private val APK = setOf("apk", "apks", "xapk", "apkm")
+    private val APK = setOf("apk", "apks", "apk+", "xapk", "apkm")
 
     fun categoryOf(name: String): StorageCategory {
         val ext = name.substringAfterLast('.', "").lowercase()

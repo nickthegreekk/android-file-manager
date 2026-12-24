@@ -95,7 +95,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   the version installed right now ("Installed version 1.0.1" or "Not installed on this phone"); a
   long press opens a small menu (Install, Share, Delete — delete asks first and removes only the
   backup file). Backups has sort and **Install from another folder…** (pick a folder and an
-  .apk/.apks to open it in the installer). Uninstall asks the system's own confirmation dialog.
+  .apk / .apks / .apk+ file to open it in the installer; .apks and .apk+ are split bundles, or a
+  plain APK renamed). Uninstall asks the system's own confirmation dialog.
   The installer screen for an APK shows the already-installed copy when the app is on the phone —
   "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
   "Not installed on this phone") — and refreshes after an install. If the APK is signed with a
