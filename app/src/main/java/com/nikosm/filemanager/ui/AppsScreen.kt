@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -169,6 +171,8 @@ class AppsScreenState(context: Context) {
     var searchOpen by mutableStateOf(false)
     // Long-press menu of a backup row (its absolute path), and the backup waiting for a delete OK.
     var backupMenu by mutableStateOf<String?>(null)
+    // Long-press menu of an installed-app row (its package name).
+    var appMenu by mutableStateOf<String?>(null)
     var pendingDelete by mutableStateOf<File?>(null)
     var apps by mutableStateOf<List<InstalledApp>?>(null)
     internal var backupDetails by mutableStateOf<Map<String, BackupDetails>>(emptyMap())
@@ -578,11 +582,18 @@ fun AppsScreen(
                                 backup = backupStatusFor(app, backupNames),
                                 busy = app.packageName in state.busy,
                                 showDate = state.appSort == AppSort.INSTALLED,
-                                onBackup = { startBackup(app, plus = false) },
-                                onBackupPlus = { startBackup(app, plus = true) },
+                                menuOpen = state.appMenu == app.packageName,
+                                onLongPress = { state.appMenu = app.packageName },
+                                onMenuDismiss = { if (state.appMenu == app.packageName) state.appMenu = null },
+                                onBackup = { state.appMenu = null; startBackup(app, plus = false) },
+                                onBackupPlus = { state.appMenu = null; startBackup(app, plus = true) },
                                 // System apps can't be uninstalled by a normal user; the system
-                                // uninstall dialog asks for confirmation for the rest.
-                                onUninstall = if (app.isSystem) null else ({ uninstallApp(context, app.packageName) }),
+                                // uninstall dialog asks for confirmation for the rest. Uninstall
+                                // lives in the long-press menu, not next to the backup buttons.
+                                onUninstall = if (app.isSystem) null else ({
+                                    state.appMenu = null
+                                    uninstallApp(context, app.packageName)
+                                }),
                             )
                         }
                     }
@@ -681,12 +692,19 @@ private fun AppRow(
     backup: BackupStatus,
     busy: Boolean,
     showDate: Boolean,
+    menuOpen: Boolean,
+    onLongPress: () -> Unit,
+    onMenuDismiss: () -> Unit,
     onBackup: () -> Unit,
     onBackupPlus: () -> Unit,
     onUninstall: (() -> Unit)? = null,
 ) {
+    Box {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(app.packageName) { detectTapGestures(onLongPress = { onLongPress() }) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (app.icon != null) {
@@ -753,16 +771,23 @@ private fun AppRow(
                     Icon(Icons.Filled.FolderZip, contentDescription = Tr.t("Backup APK+ (") + (app.apkPaths.size - 1) + Tr.t(" splits)"))
                 }
             }
-            if (onUninstall != null) {
-                IconButton(onClick = onUninstall) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = Tr.t("Uninstall"),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
         }
+    }
+    // Long-press menu, anchored on the row like the backup rows and the browser's item menu:
+    // Backup APK / Backup APK+ and — kept away from the one-tap backup buttons — Uninstall.
+    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+        ActionMenuItem(Tr.t("Backup APK"), Icons.Filled.Download) { onBackup() }
+        if (app.apkPaths.size > 1) {
+            ActionMenuItem(
+                Tr.t("Backup APK+ (") + (app.apkPaths.size - 1) + Tr.t(" splits)"),
+                Icons.Filled.FolderZip,
+            ) { onBackupPlus() }
+        }
+        if (onUninstall != null) {
+            HorizontalDivider()
+            ActionMenuItem(Tr.t("Uninstall"), Icons.Filled.Delete) { onUninstall() }
+        }
+    }
     }
 }
 

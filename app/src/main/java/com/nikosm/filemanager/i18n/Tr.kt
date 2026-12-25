@@ -586,6 +586,16 @@ object Tr {
         "Saved Download/AppBackups/" to "Αποθηκεύτηκε Download/AppBackups/",
         "Share failed: " to "Αποτυχία κοινοποίησης: ",
         "Backup APK+ (" to "Αντίγραφο APK+ (",
+        "Permissions" to "Δικαιώματα",
+        "All files access" to "Πρόσβαση σε όλα τα αρχεία",
+        "Browse and change files on Internal storage, SD cards and USB drives." to "Περιήγηση και αλλαγή αρχείων στον Εσωτερικό χώρο, κάρτες SD και μονάδες USB.",
+        "Usage access" to "Πρόσβαση χρήσης",
+        "Show app and data sizes in Installed apps." to "Εμφάνιση μεγεθών εφαρμογής και δεδομένων στις Εγκατεστημένες εφαρμογές.",
+        "Install unknown apps" to "Εγκατάσταση άγνωστων εφαρμογών",
+        "Let the in-app installer hand APK files to Android." to "Να επιτρέπεται στον ενσωματωμένο εγκαταστάτη να δίνει αρχεία APK στο Android.",
+        "Notifications" to "Ειδοποιήσεις",
+        "Transfer progress, finished installs and update checks." to "Πρόοδος μεταφορών, ολοκληρωμένες εγκαταστάσεις και έλεγχοι ενημερώσεων.",
+        "Allowed" to "Επιτρέπεται",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1156,6 +1166,16 @@ object Tr {
         "Saved Download/AppBackups/" to "Guardado en Download/AppBackups/",
         "Share failed: " to "Error al compartir: ",
         "Backup APK+ (" to "Copia APK+ (",
+        "Permissions" to "Permisos",
+        "All files access" to "Acceso a todos los archivos",
+        "Browse and change files on Internal storage, SD cards and USB drives." to "Explorar y modificar archivos en el almacenamiento interno, tarjetas SD y unidades USB.",
+        "Usage access" to "Acceso de uso",
+        "Show app and data sizes in Installed apps." to "Mostrar tamaños de app y datos en Aplicaciones instaladas.",
+        "Install unknown apps" to "Instalar apps desconocidas",
+        "Let the in-app installer hand APK files to Android." to "Permitir que el instalador integrado entregue archivos APK a Android.",
+        "Notifications" to "Notificaciones",
+        "Transfer progress, finished installs and update checks." to "Progreso de transferencias, instalaciones terminadas y comprobaciones de actualizaciones.",
+        "Allowed" to "Permitido",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1724,6 +1744,16 @@ object Tr {
         "Saved Download/AppBackups/" to "Guardado em Download/AppBackups/",
         "Share failed: " to "Falha ao partilhar: ",
         "Backup APK+ (" to "Cópia APK+ (",
+        "Permissions" to "Permissões",
+        "All files access" to "Acesso a todos os ficheiros",
+        "Browse and change files on Internal storage, SD cards and USB drives." to "Navegar e alterar ficheiros no armazenamento interno, cartões SD e unidades USB.",
+        "Usage access" to "Acesso de utilização",
+        "Show app and data sizes in Installed apps." to "Mostrar tamanhos de app e dados em Aplicações instaladas.",
+        "Install unknown apps" to "Instalar apps desconhecidas",
+        "Let the in-app installer hand APK files to Android." to "Permitir que o instalador integrado entregue ficheiros APK ao Android.",
+        "Notifications" to "Notificações",
+        "Transfer progress, finished installs and update checks." to "Progresso de transferências, instalações concluídas e verificações de atualizações.",
+        "Allowed" to "Permitido",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2289,6 +2319,16 @@ object Tr {
         "Could not list this folder: " to "Não foi possível listar esta pasta: ",
         "Saved Download/AppBackups/" to "Salvo em Download/AppBackups/",
         "Share failed: " to "Falha ao compartilhar: ",
+        "Permissions" to "Permissões",
+        "All files access" to "Acesso a todos os arquivos",
+        "Browse and change files on Internal storage, SD cards and USB drives." to "Navegar e alterar arquivos no armazenamento interno, cartões SD e unidades USB.",
+        "Usage access" to "Acesso de uso",
+        "Show app and data sizes in Installed apps." to "Mostrar tamanhos de app e dados em Apps instalados.",
+        "Install unknown apps" to "Instalar apps desconhecidos",
+        "Let the in-app installer hand APK files to Android." to "Permitir que o instalador integrado entregue arquivos APK ao Android.",
+        "Notifications" to "Notificações",
+        "Transfer progress, finished installs and update checks." to "Progresso de transferências, instalações concluídas e verificações de atualizações.",
+        "Allowed" to "Permitido",
     )
 
     private fun current(): String {

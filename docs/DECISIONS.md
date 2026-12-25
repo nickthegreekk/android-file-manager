@@ -2944,6 +2944,28 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
+## Unreleased (after 1.0.38, next 1.0.39) — Uninstall moved to the app-row menu, Settings → Permissions
+
+- User: "one thing still open is the trash ( unistall icon ) next to back up icon in apps - installed"
+  → the red Uninstall icon is gone from the Installed row. AppRow is wrapped in a Box with
+  pointerInput detectTapGestures(onLongPress) and an anchored DropdownMenu: Backup APK, Backup APK+
+  (N splits) when there are splits, divider, Uninstall (user apps only; absent for system apps).
+  AppsScreenState.appMenu holds the open row's package name; the trailing row buttons are only the
+  backup icon(s), and tapping the row does nothing (long press only).
+- User: "add also a permisions selection in settings, all the permissions we want in one place to set
+  and forget." SettingsScreen: new **Permissions** section right after Files, before Sync:
+  PermissionState(allFiles, usageAccess, installApps, notifications) remembered on (resumeTick,
+  permTick) → FsFactory.hasSharedAccess(), hasUsageAccess(context), canInstallPackages(context),
+  NotificationManager.areNotificationsEnabled(). PermissionRow: "Allowed" text when granted,
+  otherwise an "Allow" TextButton; tapping the row opens the system page
+  (FsFactory.openAllFilesSettings, ACTION_USAGE_ACCESS_SETTINGS, openInstallPermissionSettings,
+  ACTION_APP_NOTIFICATION_SETTINGS). Notifications: rememberLauncherForActivityResult
+  RequestPermission(POST_NOTIFICATIONS) on Android 13+; a refusal opens the app's notification
+  settings page (also used below 33).
+- Strings 0586-0595 ×5 (Permissions, All files access + desc, Usage access + desc, Install unknown
+  apps + desc, Notifications + desc, Allowed).
+- Unit tests 152 green. NOT built/installed yet ("don't build yet").
+
 ## 1.0.38 (code 40) — Apps state persistence, User apps default, review pass fixes, new launcher icon
 
 - `apps/AppInstaller.kt`: `prepareInstall` now reads the source once into `.incoming-src.tmp` (no

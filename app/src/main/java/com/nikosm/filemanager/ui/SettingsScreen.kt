@@ -3,6 +3,8 @@
 package com.nikosm.filemanager.ui
 import com.nikosm.filemanager.i18n.Tr
 
+import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -66,6 +68,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.nikosm.filemanager.apps.canInstallPackages
+import com.nikosm.filemanager.apps.hasUsageAccess
+import com.nikosm.filemanager.apps.openInstallPermissionSettings
 import com.nikosm.filemanager.data.AppStore
 import com.nikosm.filemanager.data.Prefs
 import com.nikosm.filemanager.data.PairConfig
@@ -141,6 +148,21 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
         value = withContext(Dispatchers.IO) { store.storages() }
     }
     var renaming by remember { mutableStateOf<BrowseTab?>(null) }
+    var permTick by remember { mutableIntStateOf(0) }
+    // Runtime notification permission (Android 13+): system dialog on Allow; if it has been
+    // refused for good (no dialog any more) the system notification page for this app opens.
+    val notificationPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permTick++
+        if (!granted) {
+            runCatching {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
     val tabList = tabs.tabs.toList()
     val sdkOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -206,6 +228,63 @@ fun SettingsScreen(tabs: BrowserTabs, onBack: () -> Unit, onOpenPair: (String) -
                     desc = Tr.t("Local storage / volumes only — remote storages always delete permanently."),
                     checked = useTrash,
                     onChange = { Prefs.setUseTrash(context, it) },
+                )
+            }
+
+            SectionTitle(Tr.t("Permissions"))
+            val perms = remember(resumeTick, permTick) {
+                PermissionState(
+                    allFiles = FsFactory.hasSharedAccess(),
+                    usageAccess = hasUsageAccess(context),
+                    installApps = canInstallPackages(context),
+                    notifications = context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() ?: true,
+                )
+            }
+            SettingsCard {
+                PermissionRow(
+                    title = Tr.t("All files access"),
+                    desc = Tr.t("Browse and change files on Internal storage, SD cards and USB drives."),
+                    granted = perms.allFiles,
+                    onAllow = { FsFactory.openAllFilesSettings(context) },
+                )
+                SettingsDivider()
+                PermissionRow(
+                    title = Tr.t("Usage access"),
+                    desc = Tr.t("Show app and data sizes in Installed apps."),
+                    granted = perms.usageAccess,
+                    onAllow = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+                SettingsDivider()
+                PermissionRow(
+                    title = Tr.t("Install unknown apps"),
+                    desc = Tr.t("Let the in-app installer hand APK files to Android."),
+                    granted = perms.installApps,
+                    onAllow = { openInstallPermissionSettings(context) },
+                )
+                SettingsDivider()
+                PermissionRow(
+                    title = Tr.t("Notifications"),
+                    desc = Tr.t("Transfer progress, finished installs and update checks."),
+                    granted = perms.notifications,
+                    onAllow = {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            notificationPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        }
+                    },
                 )
             }
 
@@ -542,4 +621,33 @@ private fun SettingsAccentRow(accent: String, onPick: (String) -> Unit) {
             }
         }
     }
+}
+
+/** Snapshot of the app's special-access states, re-read on resume and after a request. */
+private data class PermissionState(
+    val allFiles: Boolean,
+    val usageAccess: Boolean,
+    val installApps: Boolean,
+    val notifications: Boolean,
+)
+
+/** One permission row: "Allowed" when granted, otherwise an Allow button; tapping opens the system page. */
+@Composable
+private fun PermissionRow(title: String, desc: String, granted: Boolean, onAllow: () -> Unit) {
+    SettingsRow(
+        title = title,
+        desc = desc,
+        onClick = onAllow,
+        trailing = {
+            if (granted) {
+                Text(
+                    Tr.t("Allowed"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                TextButton(onClick = onAllow) { Text(Tr.t("Allow")) }
+            }
+        },
+    )
 }

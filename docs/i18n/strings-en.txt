@@ -582,3 +582,13 @@
 0583 = Share failed: 
 0584 = Backup APK+ (
 0585 =  splits)
+0586 = Permissions
+0587 = All files access
+0588 = Browse and change files on Internal storage, SD cards and USB drives.
+0589 = Usage access
+0590 = Show app and data sizes in Installed apps.
+0591 = Install unknown apps
+0592 = Let the in-app installer hand APK files to Android.
+0593 = Notifications
+0594 = Transfer progress, finished installs and update checks.
+0595 = Allowed

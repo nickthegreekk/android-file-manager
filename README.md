@@ -89,8 +89,8 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
 - **Apps**: opens as a tab in the tab strip like a folder (Home → Installed apps, or **+ → Apps**;
   it stays open next to folder tabs and comes back with the session), with the same top bar
   (search icon, refresh, ⋮ menu) and an "Apps" crumb chip. Inside, Installed / Backups tabs.
-  Installed lists every app with APK / APK+ (split) backup,
-  an **Uninstall** button for user apps and a dot before the name for its backup state: **gray** =
+  Installed lists every app with one-tap APK / APK+ (split) backup buttons and a dot before the
+  name for its backup state: **gray** =
   the installed version is backed up, **red** = a newer version was installed after the backup,
   **no dot** = no backup (legend on screen). Search is the top-bar search icon (same as the
   browser); filter (All / User / System apps), sort (name / size / installed date) and Reverse
@@ -99,7 +99,9 @@ folder-pair synchronisation over **SMB2/3 and SFTP** with scheduling and conflic
   long press opens a small menu (Install, Share, Delete — delete asks first and removes only the
   backup file). Backups has sort and **Install from another folder…** (pick a folder and an
   .apk / .apks / .apk+ file to open it in the installer; .apks and .apk+ are split bundles, or a
-  plain APK renamed). Uninstall asks the system's own confirmation dialog.
+  plain APK renamed). Long-press an installed-app row for its menu: **Backup APK**, **Backup APK+**
+  (with the split count) and, for user apps, **Uninstall** — kept away from the one-tap backup
+  button; Uninstall asks the system's own confirmation dialog.
   The installer screen for an APK shows the already-installed copy when the app is on the phone —
   "Installed version 1.0.1 · installed on 14 Dec 2026, 12:01 · updated on 23 Dec 2026, 09:40" (or
   "Not installed on this phone") — and refreshes after an install. If the APK is signed with a
@@ -250,6 +252,10 @@ navigation rows with a chevron.
 - Appearance: Language (System / English / Ελληνικά / Español / Português / Português (BR));
   Theme (System / Light / Dark); **Material You** wallpaper colours or eight accent colours.
 - Files: show hidden files, move deleted local items to Trash.
+- Permissions: all in one card — **All files access**, **Usage access**, **Install unknown apps**,
+  **Notifications** — each shows **Allowed** or an **Allow** button that opens the right system
+  page (the notification row uses the Android 13+ permission dialog, or the app's notification
+  settings when it can no longer ask).
 - Root: **Root access** switch (off by default) — System storage browses the real filesystem
   through su (Magisk); the confirmation dialog warns about banking apps / Play Integrity.
 - Sync: Wi-Fi-only sync. **Sync pairs**: your pairs (opens the pair screen).
