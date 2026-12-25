@@ -2944,7 +2944,7 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
-## Unreleased (next 1.0.38) — Apps state persistence, User apps default, review pass fixes, strings 0580-0585
+## 1.0.38 (code 40) — Apps state persistence, User apps default, review pass fixes, new launcher icon
 
 - `apps/AppInstaller.kt`: `prepareInstall` now reads the source once into `.incoming-src.tmp` (no
   double download/decryption on SMB/SFTP/Vault, no collision with a real `incoming.apk`), scans for a
@@ -2976,8 +2976,8 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
 - `ui/ApkPicker.kt`, `ui/AppsScreen.kt`, `i18n/Tr.kt`, `docs/i18n/strings-*.txt`: localized strings
   `0580`-`0585` (`Could not connect: `, `Could not list this folder: `, `Saved Download/AppBackups/`,
   `Share failed: `, `Backup APK+ (`, ` splits)`) across EN/GR/ES/PT/PT-BR.
-- Minor known cosmetic note: while typing a search query on the Backups tab, the `Installed · N`
-  tab label also shows the filtered count because it reads `shown.size` (shared `state.query`).
+- Fixed the cosmetic note: the `Installed · N` tab label now counts the apps the filter shows
+  (`installedCount`), so a search typed on the Backups tab no longer shrinks it.
 - Verified: `:app:testDebugUnitTest` 58 passed (1 new in `BackupStatusTest`). Device `99a06cb7`:
   default `Installed · 61` with `User apps ✓`; `Backups · 2` → search `"Verifier"` → open
   `Android Developer Verifier … .apks` (`base + 4 split(s) · 7.6 MB`) → Back returns to `Backups`

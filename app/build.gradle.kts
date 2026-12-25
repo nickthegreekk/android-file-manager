@@ -28,8 +28,8 @@ android {
         applicationId = "com.nikosm.filemanager"
         minSdk = 30
         targetSdk = 37
-        versionCode = 39
-        versionName = "1.0.37"
+        versionCode = 40
+        versionName = "1.0.38"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

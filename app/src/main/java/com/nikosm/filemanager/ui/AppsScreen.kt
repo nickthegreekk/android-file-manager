@@ -330,6 +330,17 @@ fun AppsScreen(
         }
         if (state.appDesc) sorted.reversed() else sorted
     }
+    // The Installed tab counts the apps its filter shows, not the search matches: a search typed
+    // on the Backups tab must not shrink the Installed count.
+    val installedCount = remember(state.apps, state.filter) {
+        state.apps.orEmpty().count { app ->
+            when (state.filter) {
+                AppFilter.ALL -> true
+                AppFilter.USER -> !app.isSystem
+                AppFilter.SYSTEM -> app.isSystem
+            }
+        }
+    }
     val shownBackups = remember(state.backups, state.query, state.backupSort, state.backupDesc) {
         val q = state.query.trim()
         val list = state.backups.filter { q.isEmpty() || it.file.name.contains(q, ignoreCase = true) }
@@ -487,7 +498,7 @@ fun AppsScreen(
                     onClick = { if (state.tab != 0) { state.tab = 0; state.query = "" } },
                     text = {
                         Text(
-                            Tr.t("Installed") + " · " + shown.size,
+                            Tr.t("Installed") + " · " + installedCount,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
