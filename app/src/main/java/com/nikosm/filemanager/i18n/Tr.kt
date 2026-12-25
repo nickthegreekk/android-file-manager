@@ -586,7 +586,6 @@ object Tr {
         "Saved Download/AppBackups/" to "Αποθηκεύτηκε Download/AppBackups/",
         "Share failed: " to "Αποτυχία κοινοποίησης: ",
         "Backup APK+ (" to "Αντίγραφο APK+ (",
-        " splits)" to " splits)",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1157,7 +1156,6 @@ object Tr {
         "Saved Download/AppBackups/" to "Guardado en Download/AppBackups/",
         "Share failed: " to "Error al compartir: ",
         "Backup APK+ (" to "Copia APK+ (",
-        " splits)" to " splits)",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1726,7 +1724,6 @@ object Tr {
         "Saved Download/AppBackups/" to "Guardado em Download/AppBackups/",
         "Share failed: " to "Falha ao partilhar: ",
         "Backup APK+ (" to "Cópia APK+ (",
-        " splits)" to " splits)",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2292,8 +2289,6 @@ object Tr {
         "Could not list this folder: " to "Não foi possível listar esta pasta: ",
         "Saved Download/AppBackups/" to "Salvo em Download/AppBackups/",
         "Share failed: " to "Falha ao compartilhar: ",
-        "Backup APK+ (" to "Backup APK+ (",
-        " splits)" to " splits)",
     )
 
     private fun current(): String {

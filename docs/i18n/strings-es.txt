@@ -576,9 +576,9 @@
 0577 = ¿Eliminar esta copia de seguridad?
 0578 = Solo se elimina el archivo de copia. La app sigue instalada.
 0579 = No se pudo abrir ese archivo
-0580 = No se pudo conectar:
-0581 = No se pudo listar esta carpeta:
+0580 = No se pudo conectar: 
+0581 = No se pudo listar esta carpeta: 
 0582 = Guardado en Download/AppBackups/
-0583 = Error al compartir:
+0583 = Error al compartir: 
 0584 = Copia APK+ (
 0585 =  splits)
