@@ -23,6 +23,7 @@ import com.nikosm.filemanager.i18n.Tr
 import android.util.Base64
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -107,6 +108,8 @@ fun FileManagerApp(
         }
         t
     }
+    val appsState = remember { AppsScreenState(context.applicationContext) }
+    DisposableEffect(appsState) { onDispose { appsState.dispose() } }
     val startDestination = remember { if (restoredTabs.isNotEmpty()) "browse" else "home" }
     // Items waiting for the vault to be unlocked before they are moved in ("Move to vault").
     val vaultMoveQueue = remember { mutableStateListOf<ClipEntry>() }
@@ -264,7 +267,10 @@ fun FileManagerApp(
             if (incoming.archive) {
                 val path = copyIncomingArchive(context, incoming.uris.first())
                 if (path != null) {
-                    val route = if (isApkPackage(path.name)) "install" else "archive"
+                    // The MIME type is authoritative: a package-archive opened from another app
+                    // goes to the installer even when its DISPLAY_NAME lacks .apk (e.g. "download"
+                    // or a hash). Fall back to the extension when the MIME type is missing.
+                    val route = if (incoming.mimeType?.equals("application/vnd.android.package-archive", ignoreCase = true) == true || isApkPackage(path.name)) "install" else "archive"
                     nav.navigate("$route?storage=$APP_FILES_ID&path=${encodePath(path)}")
                 } else {
                     Toast.makeText(context, Tr.t("Could not open that file"), Toast.LENGTH_LONG).show()
@@ -449,6 +455,7 @@ fun FileManagerApp(
                 } else if (tab.apps) {
                     // The Apps screen as a tab, with the same tab strip and top bar as a folder.
                     AppsScreen(
+                        state = appsState,
                         onBack = { leaveBrowser() },
                         onInstall = { sid, file -> nav.navigate("install?storage=$sid&path=${encodePath(file)}") },
                         tabStrip = { BrowserTabStrip(tabs, onMain = { openMain() }) },
@@ -606,6 +613,7 @@ fun FileManagerApp(
             }
             composable("apps") {
                 AppsScreen(
+                    state = appsState,
                     onBack = { nav.popBackStack() },
                     onInstall = { sid, file -> nav.navigate("install?storage=$sid&path=${encodePath(file)}") },
                 )

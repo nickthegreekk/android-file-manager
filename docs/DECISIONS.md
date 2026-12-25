@@ -2944,6 +2944,46 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
+## Unreleased (next 1.0.38) — Apps state persistence, User apps default, review pass fixes, strings 0580-0585
+
+- `apps/AppInstaller.kt`: `prepareInstall` now reads the source once into `.incoming-src.tmp` (no
+  double download/decryption on SMB/SFTP/Vault, no collision with a real `incoming.apk`), scans for a
+  root `AndroidManifest.xml` so a plain APK renamed to `.apks`/`.apk+` installs the outer app instead
+  of extracting an embedded APK inside `assets`, narrows zip fallback to `ZipException`/`EOFException`
+  with partial extract cleanup, adds same-path guard in `moveOrCopy`, removes unreachable empty check,
+  and avoids nested `/*` inside KDoc/block comments (`assets/*.apk`).
+- `apps/AppBackup.kt`: `backupStatusFor` compares `current` filenames case-insensitively (covers
+  `.APK+` / `.APKS`). Test added in `BackupStatusTest.extensionCaseDoesNotBreakBackedUpStatus`.
+- `ui/Incoming.kt` + `ui/FileManagerApp.kt`: `Incoming` carries `mimeType`; `ACTION_VIEW` with
+  `application/vnd.android.package-archive` (case-insensitive) routes to `"install"` even when
+  `DISPLAY_NAME` has no `.apk` extension. `copyIncomingArchive` writes `.part` then renames with
+  cleanup on error.
+- `ui/AppsScreen.kt` + `ui/FileManagerApp.kt`: extracted `AppsScreenState(context.applicationContext)`
+  remembered by `FileManagerApp` (with `DisposableEffect` → `dispose()` cancelling its scope):
+  - Default filter is now `AppFilter.USER` (User apps).
+  - Separate `installedListState` and `backupsListState` (`LazyListState`) preserve scroll position
+    across `Apps → Backups → tap backup → Back` and browser tab switches.
+  - Search `query` is cleared only on actual tab `onClick` switches (removed `LaunchedEffect(state.tab)`
+    which wiped `query` when returning from `InstallerScreen`).
+  - Split `refresh` (installed apps) and `backupRefresh` (backups + details); `last*` guards prevent
+    tab-switch reloads; `loadDetailsIfNeeded` snapshots state before `Dispatchers.IO`.
+  - `BackupItem(file, size, modified)` caches `length()`/`lastModified()` on IO (no main-thread stat).
+  - Observes `InstallBus` for uninstall finish (shows toast + refreshes on success) and
+    `InstallEvent.Confirm` with `InstallConfirm.needsContinue` (offers snackbar "Continue" action).
+  - Backup paths use `FsPath(listOf("Download", "AppBackups", f.name))` instead of `FsPath.of(...)`.
+  - Internal visibility on `AppFilter`, `AppSort`, `BackupSort`, `BackupItem`, `BackupDetails`, and
+    matching `AppsScreenState` properties.
+- `ui/ApkPicker.kt`, `ui/AppsScreen.kt`, `i18n/Tr.kt`, `docs/i18n/strings-*.txt`: localized strings
+  `0580`-`0585` (`Could not connect: `, `Could not list this folder: `, `Saved Download/AppBackups/`,
+  `Share failed: `, `Backup APK+ (`, ` splits)`) across EN/GR/ES/PT/PT-BR.
+- Minor known cosmetic note: while typing a search query on the Backups tab, the `Installed · N`
+  tab label also shows the filtered count because it reads `shown.size` (shared `state.query`).
+- Verified: `:app:testDebugUnitTest` 58 passed (1 new in `BackupStatusTest`). Device `99a06cb7`:
+  default `Installed · 61` with `User apps ✓`; `Backups · 2` → search `"Verifier"` → open
+  `Android Developer Verifier … .apks` (`base + 4 split(s) · 7.6 MB`) → Back returns to `Backups`
+  with `"Verifier"` preserved; switching tabs restores exact `Installed` scroll position (`Celeste`
+  / `Chrome` pixel bounds identical); switching `Backups → Installed` clears search; logcat clean.
+
 ## 1.0.37 (code 39) — .apk+ bundles, open APKs from other apps + Install menu, Apps as a browser tab
 
 - User: "files with extention .apk+ are not managed or hidden from the list inside the backups

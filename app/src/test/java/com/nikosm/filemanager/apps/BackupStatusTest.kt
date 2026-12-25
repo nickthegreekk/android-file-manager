@@ -41,4 +41,9 @@ class BackupStatusTest {
     @Test fun emptyVersionMatchesUnversionedBackup() {
         assertEquals(BackupStatus.BACKED_UP, backupStatusFor(app("Demo", ""), listOf("Demo (com.example.app).apk")))
     }
+
+    @Test fun extensionCaseDoesNotBreakBackedUpStatus() {
+        assertEquals(BackupStatus.BACKED_UP, backupStatusFor(app("Demo", "1.0"), listOf("Demo 1.0 (com.example.app).APK+")))
+        assertEquals(BackupStatus.BACKED_UP, backupStatusFor(app("Demo", "1.0"), listOf("Demo 1.0 (com.example.app).APKS")))
+    }
 }

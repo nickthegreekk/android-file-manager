@@ -12,12 +12,18 @@ import com.nikosm.filemanager.fs.WriteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * What another app handed us: files to save (ACTION_SEND / ACTION_SEND_MULTIPLE) or a file to
  * open (ACTION_VIEW on a zip/tar/gzip/7z/rar/apk mime type — the name decides archive or install).
  */
-data class Incoming(val uris: List<Uri>, val archive: Boolean)
+data class Incoming(
+    val uris: List<Uri>,
+    val archive: Boolean,
+    /** MIME type carried by the intent (e.g. application/vnd.android.package-archive). */
+    val mimeType: String? = null,
+)
 
 fun incomingFrom(intent: Intent?): Incoming? {
     val action = intent?.action ?: return null
@@ -36,7 +42,9 @@ fun incomingFrom(intent: Intent?): Incoming? {
             }
             if (list.isEmpty()) null else Incoming(list, archive = false)
         }
-        Intent.ACTION_VIEW -> intent.data?.let { Incoming(listOf(it), archive = true) }
+        Intent.ACTION_VIEW -> intent.data?.let {
+            Incoming(listOf(it), archive = true, mimeType = intent.type)
+        }
         else -> null
     }
 }
@@ -119,15 +127,21 @@ suspend fun saveIncoming(
  * there (null on failure), ready for the archive viewer.
  */
 suspend fun copyIncomingArchive(context: Context, uri: Uri): FsPath? = withContext(Dispatchers.IO) {
+    val app = context.applicationContext
+    val name = displayName(app, uri)
+    val dir = File(app.getExternalFilesDir(null), "incoming").apply { mkdirs() }
+    val part = File(dir, "$name.part")
+    val dest = File(dir, name)
     try {
-        val app = context.applicationContext
-        val name = displayName(app, uri)
-        val dir = File(app.getExternalFilesDir(null), "incoming").apply { mkdirs() }
-        val dest = File(dir, name)
         val input = app.contentResolver.openInputStream(uri) ?: return@withContext null
-        input.use { src -> dest.outputStream().use { src.copyTo(it) } }
+        input.use { src -> part.outputStream().use { src.copyTo(it) } }
+        if (!part.renameTo(dest)) {
+            dest.delete()
+            if (!part.renameTo(dest)) throw IOException("could not commit $name")
+        }
         FsPath.of("incoming/$name")
     } catch (e: Exception) {
+        runCatching { part.delete() }
         null
     }
 }

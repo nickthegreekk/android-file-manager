@@ -159,7 +159,7 @@ fun ApkPickerDialog(
                 when {
                     ce != null -> {
                         Text(
-                            "Could not connect: $ce",
+                            Tr.t("Could not connect: ") + ce,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -170,7 +170,7 @@ fun ApkPickerDialog(
                         contentAlignment = Alignment.Center,
                     ) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) }
                     listError != null -> ErrorState(
-                        message = "Could not list this folder: $listError",
+                        message = Tr.t("Could not list this folder: ") + listError,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         onRetry = { reload++ },
                     )

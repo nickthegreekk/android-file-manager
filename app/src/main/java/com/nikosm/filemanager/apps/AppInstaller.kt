@@ -183,53 +183,72 @@ fun uninstallApp(context: Context, packageName: String) {
 /**
  * Copies the source (.apk, or .apks/.apk+ zip with base + splits) into cacheDir/install and reads the
  * base APK's label/version/package. Blocks IO — call from a background dispatcher.
+ *
+ * The source is read exactly once into a local temp file: remote storages and Vault are never
+ * downloaded or decrypted twice. A .apks/.apk+ archive that carries a root AndroidManifest.xml is a
+ * plain APK in disguise (even a real APK renamed to .apk+) and is installed as the outer app — an
+ * embedded assets/&lt;name&gt;.apk is never extracted instead of it.
  */
 suspend fun prepareInstall(context: Context, name: String, open: suspend () -> InputStream): ApkFileInfo {
     val base = File(context.cacheDir, "install").apply { deleteRecursively(); mkdirs() }
     val apks = ArrayList<File>()
     val lower = name.lowercase()
+    val temp = File(base, ".incoming-src.tmp").apply { delete() }
+
+    // Read the source exactly once into a local temp file.
+    open().use { input -> temp.outputStream().use { input.copyTo(it) } }
+
     // Split bundles come as .apks (standard) or .apk+ (some backup tools); both are the same zip.
     if (lower.endsWith(".apks") || lower.endsWith(".apk+")) {
-        val zipFile = File(base, "bundle.apks")
         try {
-            open().use { input -> zipFile.outputStream().use { input.copyTo(it) } }
-            ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            // A real bundle has no root AndroidManifest.xml. If the archive carries one, it is a
+            // plain APK renamed to .apks/.apk+ (possibly with an embedded APK inside assets):
+            // install the outer app instead of extracting the embedded APK.
+            var hasRootManifest = false
+            ZipInputStream(temp.inputStream().buffered()).use { zis ->
                 var e = zis.nextEntry
                 while (e != null) {
-                    if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
-                        // Same basename in different subfolders must not overwrite each other.
-                        val fileName = File(e.name).name
-                        var f = File(base, fileName)
-                        var n = 2
-                        while (f.exists()) {
-                            f = File(base, "${n}_$fileName")
-                            n++
-                        }
-                        f.outputStream().use { zis.copyTo(it) }
-                        apks += f
-                    }
+                    if (e.name == "AndroidManifest.xml") { hasRootManifest = true; break }
                     e = zis.nextEntry
                 }
             }
-        } catch (e: java.io.IOException) {
-            // Not a zip after all — the plain-APK copy below gives it a proper chance.
-        } finally {
-            zipFile.delete()
+            if (hasRootManifest) {
+                // Plain APK in disguise: move the single local copy into place.
+                apks += moveOrCopy(temp, File(base, safeApkName(name)))
+            } else {
+                // Real bundle: extract base.apk and every split apk entry.
+                ZipInputStream(temp.inputStream().buffered()).use { zis ->
+                    var e = zis.nextEntry
+                    while (e != null) {
+                        if (!e.isDirectory && e.name.lowercase().endsWith(".apk")) {
+                            // Same basename in different subfolders must not overwrite each other.
+                            val fileName = File(e.name).name
+                            var f = File(base, fileName)
+                            var n = 2
+                            while (f.exists()) { f = File(base, "${n}_$fileName"); n++ }
+                            f.outputStream().use { zis.copyTo(it) }
+                            apks += f
+                        }
+                        e = zis.nextEntry
+                    }
+                }
+            }
+        } catch (e: java.util.zip.ZipException) {
+            // Corrupt or not a zip archive: drop any partial extracts and fall back to plain APK.
+            apks.forEach { runCatching { it.delete() } }
+            apks.clear()
+        } catch (e: java.io.EOFException) {
+            // Truncated zip stream: drop any partial extracts and fall back to plain APK.
+            apks.forEach { runCatching { it.delete() } }
+            apks.clear()
         }
     }
+
     if (apks.isEmpty()) {
         // A plain APK — also when a .apks / .apk+ file is really just one APK with a zip name.
-        val apkName = File(name).name.ifEmpty { "app.apk" }
-        val safe = when {
-            apkName.lowercase().endsWith(".apk") -> apkName
-            apkName.lowercase().endsWith(".apk+") -> apkName.dropLast(1)
-            else -> "$apkName.apk"
-        }
-        val apk = File(base, safe)
-        open().use { input -> apk.outputStream().use { input.copyTo(it) } }
-        apks += apk
+        apks += moveOrCopy(temp, File(base, safeApkName(name)))
     }
-    if (apks.isEmpty()) throw IllegalArgumentException("No .apk inside the file")
+    runCatching { temp.delete() }
     val baseApk = apks.firstOrNull { it.name == "base.apk" } ?: apks.first()
     val pm = context.packageManager
     @Suppress("DEPRECATION")
@@ -254,6 +273,26 @@ suspend fun prepareInstall(context: Context, name: String, open: suspend () -> I
         apks = apks,
         signerDigest = signerDigest,
     )
+}
+
+/** Moves [src] onto [dst], copying (and deleting [src]) when a cross-device rename is not possible. */
+private fun moveOrCopy(src: File, dst: File): File {
+    if (src.absolutePath == dst.absolutePath) return dst
+    if (!src.renameTo(dst)) {
+        src.copyTo(dst, overwrite = true)
+        src.delete()
+    }
+    return dst
+}
+
+/** The safe destination name for an APK copied out of the source (.apk+ → drop the trailing +). */
+private fun safeApkName(name: String): String {
+    val apkName = File(name).name.ifEmpty { "app.apk" }
+    return when {
+        apkName.lowercase().endsWith(".apk") -> apkName
+        apkName.lowercase().endsWith(".apk+") -> apkName.dropLast(1)
+        else -> "$apkName.apk"
+    }
 }
 
 /**

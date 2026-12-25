@@ -3,6 +3,7 @@
 package com.nikosm.filemanager.ui
 import com.nikosm.filemanager.i18n.Tr
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.provider.Settings
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -55,8 +57,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -68,7 +72,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +88,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nikosm.filemanager.apps.BackupStatus
+import com.nikosm.filemanager.apps.InstallBus
+import com.nikosm.filemanager.apps.InstallConfirm
+import com.nikosm.filemanager.apps.InstallEvent
 import com.nikosm.filemanager.apps.InstalledApp
 import com.nikosm.filemanager.apps.backupApk
 import com.nikosm.filemanager.apps.backupApkPlus
@@ -98,6 +104,10 @@ import com.nikosm.filemanager.data.FsFactory
 import com.nikosm.filemanager.fs.FsPath
 import androidx.compose.runtime.mutableStateListOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
@@ -111,173 +121,258 @@ import java.io.File
  * here with an Install button that opens [InstallerScreen].
  */
 /** Which installed apps are listed (chosen from the ⋮ menu). */
-private enum class AppFilter { ALL, USER, SYSTEM }
+internal enum class AppFilter { ALL, USER, SYSTEM }
 
 /** Sort order for the Installed tab. */
-private enum class AppSort { NAME, SIZE, INSTALLED }
+internal enum class AppSort { NAME, SIZE, INSTALLED }
 
 /** Sort order for the Backups tab. */
-private enum class BackupSort { NAME, SIZE, DATE }
+internal enum class BackupSort { NAME, SIZE, DATE }
+
+/** Backup file paired with metadata loaded on IO, avoiding main-thread stat() calls. */
+internal data class BackupItem(val file: File, val size: Long, val modified: Long)
+
+/**
+ * Holds all AppsScreen state so it survives switching browser tabs. AppsScreen is composed under
+ * the "browse" route and is removed from the composition whenever another tab is selected, which
+ * would otherwise cancel [scope] mid-backup and wipe tab, filter, sort, query and the loaded
+ * apps/backups caches. The state is remembered by FileManagerApp, which stays composed for the
+ * lifetime of the activity.
+ */
+class AppsScreenState(context: Context) {
+    private val appContext = context.applicationContext
+    /** Coroutine scope that outlives a single tab selection, so in-flight backups survive. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val snack = SnackbarHostState()
+    // Two tabs: the installed apps, and the backups in Download/AppBackups.
+    var tab by mutableIntStateOf(0)
+    internal var filter by mutableStateOf(AppFilter.USER)
+    internal var appSort by mutableStateOf(AppSort.NAME)
+    var appDesc by mutableStateOf(false)
+    internal var backupSort by mutableStateOf(BackupSort.NAME)
+    var backupDesc by mutableStateOf(false)
+    val installedListState = LazyListState()
+    val backupsListState = LazyListState()
+    var query by mutableStateOf("")
+    var usageOk by mutableStateOf(hasUsageAccess(appContext))
+    // `refresh` reloads the installed apps; `backupRefresh` reloads backups + details only.
+    var refresh by mutableIntStateOf(0)
+    var backupRefresh by mutableIntStateOf(0)
+    // Apps being backed up right now (several may run at once, at most 4 copies in parallel).
+    val busy = mutableStateListOf<String>()
+    val backupGate = Semaphore(4)
+    // Names of the backups finished in this run, for one summary snackbar when all are done.
+    val doneNames = mutableStateListOf<String>()
+    internal var backups by mutableStateOf<List<BackupItem>>(emptyList())
+    var pickingApk by mutableStateOf(false)
+    // Search field is toggled from the top-bar icon, like the browser.
+    var searchOpen by mutableStateOf(false)
+    // Long-press menu of a backup row (its absolute path), and the backup waiting for a delete OK.
+    var backupMenu by mutableStateOf<String?>(null)
+    var pendingDelete by mutableStateOf<File?>(null)
+    var apps by mutableStateOf<List<InstalledApp>?>(null)
+    internal var backupDetails by mutableStateOf<Map<String, BackupDetails>>(emptyMap())
+    private var lastAppsRefresh = -1
+    private var lastBackupRefresh = -1
+    private var lastDetailsApps: List<InstalledApp>? = null
+    private var lastDetailsBackups: List<BackupItem>? = null
+    private var appsJob: Job? = null
+    private var backupsJob: Job? = null
+    private var detailsJob: Job? = null
+
+    fun loadAppsIfNeeded() {
+        if (lastAppsRefresh == refresh) return
+        lastAppsRefresh = refresh
+        appsJob?.cancel()
+        appsJob = scope.launch {
+            apps = withContext(Dispatchers.IO) { loadInstalledApps(appContext, true) }
+        }
+    }
+
+    fun loadBackupsIfNeeded() {
+        if (lastBackupRefresh == backupRefresh) return
+        lastBackupRefresh = backupRefresh
+        backupsJob?.cancel()
+        backupsJob = scope.launch {
+            backups = withContext(Dispatchers.IO) {
+                val dir = backupDir()
+                dir.listFiles { f -> f.isFile && isApkPackage(f.name) }
+                    ?.map { BackupItem(it, it.length(), it.lastModified()) }
+                    ?.sortedByDescending { it.modified } ?: emptyList()
+            }
+        }
+    }
+
+    fun loadDetailsIfNeeded() {
+        val appsSnap = apps
+        val backupsSnap = backups
+        if (lastDetailsApps === appsSnap && lastDetailsBackups === backupsSnap) return
+        lastDetailsApps = appsSnap
+        lastDetailsBackups = backupsSnap
+        detailsJob?.cancel()
+        detailsJob = scope.launch {
+            backupDetails = withContext(Dispatchers.IO) {
+                val installed = appsSnap.orEmpty().associateBy { it.packageName }
+                val pm = appContext.packageManager
+                val out = HashMap<String, BackupDetails>()
+                for (item in backupsSnap) {
+                    val f = item.file
+                    var pkg: String? = null
+                    var icon: Bitmap? = null
+                    if (extensionOf(f.name) == "apk" || extensionOf(f.name) == "apk+") {
+                        try {
+                            val info = pm.getPackageArchiveInfo(f.absolutePath, 0)
+                            val ai = info?.applicationInfo
+                            if (info != null && ai != null) {
+                                pkg = info.packageName
+                                ai.sourceDir = f.absolutePath
+                                ai.publicSourceDir = f.absolutePath
+                                icon = ai.loadIcon(pm).toBitmap(96, 96)
+                            }
+                        } catch (e: Exception) {
+                        }
+                    }
+                    if (pkg == null) pkg = parseBackupName(f.name)?.packageName
+                    val inst = pkg?.let { installed[it] }
+                    if (inst?.icon != null) icon = inst.icon
+                    out[f.absolutePath] = BackupDetails(icon, inst?.versionName)
+                }
+                out
+            }
+        }
+    }
+
+    fun dispose() {
+        scope.cancel()
+    }
+}
 
 @Composable
 fun AppsScreen(
+    state: AppsScreenState,
     onBack: () -> Unit,
     onInstall: (storageId: String, path: FsPath) -> Unit,
     /** The browser tab strip, drawn above the top bar like on a folder tab. */
     tabStrip: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snack = remember { SnackbarHostState() }
-    // Two tabs: the installed apps, and the backups in Download/AppBackups.
-    var tab by remember { mutableIntStateOf(0) }
-    var filter by remember { mutableStateOf(AppFilter.ALL) }
-    var appSort by remember { mutableStateOf(AppSort.NAME) }
-    var appDesc by remember { mutableStateOf(false) }
-    var backupSort by remember { mutableStateOf(BackupSort.NAME) }
-    var backupDesc by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var usageOk by remember { mutableStateOf(hasUsageAccess(context)) }
-    var refresh by remember { mutableIntStateOf(0) }
-    // Apps being backed up right now (several may run at once, at most 4 copies in parallel).
-    val busy = remember { mutableStateListOf<String>() }
-    val backupGate = remember { Semaphore(4) }
-    // Names of the backups finished in this run, for one summary snackbar when all are done.
-    val doneNames = remember { mutableStateListOf<String>() }
-    var backups by remember { mutableStateOf<List<File>>(emptyList()) }
-    var pickingApk by remember { mutableStateOf(false) }
-    // Search field is toggled from the top-bar icon, like the browser.
-    var searchOpen by remember { mutableStateOf(false) }
-    // Long-press menu of a backup row (its absolute path), and the backup waiting for a delete OK.
-    var backupMenu by remember { mutableStateOf<String?>(null) }
-    var pendingDelete by remember { mutableStateOf<File?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val now = hasUsageAccess(context)
-                if (now != usageOk) usageOk = now
-                refresh++
+                if (now != state.usageOk) state.usageOk = now
+                state.refresh++
+                state.backupRefresh++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Both user and system apps are loaded once (icons, sizes, install dates off the main thread);
-    // the filter in the ⋮ menu just picks from this list.
-    val apps by produceState<List<InstalledApp>?>(initialValue = null, refresh) {
-        value = loadInstalledApps(context, true)
-    }
-    LaunchedEffect(refresh) {
-        backups = withContext(Dispatchers.IO) {
-            val dir = backupDir()
-            dir.listFiles { f ->
-                f.isFile && isApkPackage(f.name)
-            }?.sortedByDescending { it.lastModified() } ?: emptyList()
-        }
-    }
-    // A different tab searches a different list.
-    LaunchedEffect(tab) { query = "" }
-    val backupNames = remember(backups) { backups.map { it.name } }
-    // What the Backups tab shows besides the file name: the app's own icon, and which version
-    // (if any) is installed on the phone right now.
-    val backupDetails by produceState<Map<String, BackupDetails>>(emptyMap(), backups, apps) {
-        value = withContext(Dispatchers.IO) {
-            val installed = apps.orEmpty().associateBy { it.packageName }
-            val pm = context.packageManager
-            val out = HashMap<String, BackupDetails>()
-            for (f in backups) {
-                var pkg: String? = null
-                var icon: Bitmap? = null
-                if (extensionOf(f.name) == "apk" || extensionOf(f.name) == "apk+") {
-                    // A plain APK (or a .apk+ holding one) says which app it is itself, whatever
-                    // the file is called. A real .apk+ bundle has no manifest at the zip root, so
-                    // the lookup below falls back to the package in the backup's name.
-                    try {
-                        val info = pm.getPackageArchiveInfo(f.absolutePath, 0)
-                        val ai = info?.applicationInfo
-                        if (info != null && ai != null) {
-                            pkg = info.packageName
-                            ai.sourceDir = f.absolutePath
-                            ai.publicSourceDir = f.absolutePath
-                            icon = ai.loadIcon(pm).toBitmap(96, 96)
+    // Surface install/uninstall results posted to InstallBus by InstallResultReceiver. A background
+    // activity launch can be suppressed silently, so offer a Continue action when a confirmation
+    // intent is pending and report finished uninstalls.
+    LaunchedEffect(Unit) {
+        InstallBus.events.collect { ev ->
+            when (ev) {
+                is InstallEvent.Confirm -> {
+                    val pending = InstallConfirm.pending
+                    if (pending != null && InstallConfirm.needsContinue) {
+                        val res = state.snack.showSnackbar(
+                            message = Tr.t("Confirm the installation in the Android dialog…"),
+                            actionLabel = Tr.t("Continue"),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (res == SnackbarResult.ActionPerformed) {
+                            InstallConfirm.needsContinue = false
+                            runCatching { context.startActivity(pending) }
                         }
-                    } catch (e: Exception) {
                     }
                 }
-                if (pkg == null) pkg = parseBackupName(f.name)?.packageName
-                val inst = pkg?.let { installed[it] }
-                // The installed app's icon is sharper and also covers .apks (base.apk sits inside
-                // the zip, so it can't be read in place).
-                if (inst?.icon != null) icon = inst.icon
-                out[f.absolutePath] = BackupDetails(icon, inst?.versionName)
+                is InstallEvent.Finished -> if (ev.uninstall) {
+                    InstallBus.post(null)
+                    if (ev.ok) state.refresh++
+                    state.snack.showSnackbar(
+                        if (ev.ok) Tr.t("Uninstalled ✓")
+                        else Tr.t("Uninstall failed") + (if (ev.message.isNotEmpty()) ": ${ev.message}" else "")
+                    )
+                }
+                null -> {}
             }
-            out
         }
     }
 
-    val shown = remember(apps, query, filter, appSort, appDesc) {
-        val q = query.trim()
-        val list = apps.orEmpty().filter { app ->
-            (when (filter) {
+    // Installed apps load once (icons, sizes, install dates off the main thread) and reload on an
+    // explicit refresh/resume. Backups and their details reload independently, so backing up a
+    // batch of apps never throws away the loaded app list or icons.
+    val backupDetails = state.backupDetails
+    LaunchedEffect(state.refresh) { state.loadAppsIfNeeded() }
+    LaunchedEffect(state.backupRefresh) { state.loadBackupsIfNeeded() }
+    LaunchedEffect(state.apps, state.backups) { state.loadDetailsIfNeeded() }
+    val backupNames = remember(state.backups) { state.backups.map { it.file.name } }
+
+    val shown = remember(state.apps, state.query, state.filter, state.appSort, state.appDesc) {
+        val q = state.query.trim()
+        val list = state.apps.orEmpty().filter { app ->
+            (when (state.filter) {
                 AppFilter.ALL -> true
                 AppFilter.USER -> !app.isSystem
                 AppFilter.SYSTEM -> app.isSystem
             }) && (q.isEmpty() || app.label.contains(q, ignoreCase = true) ||
                 app.packageName.contains(q, ignoreCase = true))
         }
-        val sorted = when (appSort) {
+        val sorted = when (state.appSort) {
             AppSort.NAME -> list.sortedBy { it.label.lowercase() }
             AppSort.SIZE -> list.sortedBy { it.totalBytes ?: it.apkBytes }
             AppSort.INSTALLED -> list.sortedBy { it.installedAt }
         }
-        if (appDesc) sorted.reversed() else sorted
+        if (state.appDesc) sorted.reversed() else sorted
     }
-    val shownBackups = remember(backups, query, backupSort, backupDesc) {
-        val q = query.trim()
-        val list = backups.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
-        val sorted = when (backupSort) {
-            BackupSort.NAME -> list.sortedBy { it.name.lowercase() }
-            BackupSort.SIZE -> list.sortedBy { it.length() }
-            BackupSort.DATE -> list.sortedBy { it.lastModified() }
+    val shownBackups = remember(state.backups, state.query, state.backupSort, state.backupDesc) {
+        val q = state.query.trim()
+        val list = state.backups.filter { q.isEmpty() || it.file.name.contains(q, ignoreCase = true) }
+        val sorted = when (state.backupSort) {
+            BackupSort.NAME -> list.sortedBy { it.file.name.lowercase() }
+            BackupSort.SIZE -> list.sortedBy { it.size }
+            BackupSort.DATE -> list.sortedBy { it.modified }
         }
-        if (backupDesc) sorted.reversed() else sorted
+        if (state.backupDesc) sorted.reversed() else sorted
     }
 
     fun startBackup(app: InstalledApp, plus: Boolean) {
-        if (app.packageName in busy) return
+        if (app.packageName in state.busy) return
         if (!FsFactory.hasSharedAccess()) {
-            scope.launch { snack.showSnackbar(Tr.t("All files access is needed to write Download/AppBackups")) }
+            state.scope.launch { state.snack.showSnackbar(Tr.t("All files access is needed to write Download/AppBackups")) }
             return
         }
-        busy += app.packageName
+        state.busy += app.packageName
         // Each app is its own coroutine: backups run in parallel (the gate keeps at most four
         // copies running at once, the rest wait their turn).
-        scope.launch {
+        state.scope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    backupGate.withPermit {
+                    state.backupGate.withPermit {
                         if (plus) backupApkPlus(app, backupDir()) else backupApk(app, backupDir())
                     }
                 }
-                doneNames += file.name
-                refresh++
+                state.doneNames += file.name
+                state.backupRefresh++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                snack.showSnackbar(Tr.t("Backup failed") + " (${app.label}): ${e.message ?: e::class.simpleName}")
+                state.snack.showSnackbar(Tr.t("Backup failed") + " (${app.label}): ${e.message ?: e::class.simpleName}")
             } finally {
-                busy.remove(app.packageName)
+                state.busy.remove(app.packageName)
                 // One snackbar at the end instead of one per finished app.
-                if (busy.isEmpty() && doneNames.isNotEmpty()) {
-                    val names = doneNames.toList()
-                    doneNames.clear()
+                if (state.busy.isEmpty() && state.doneNames.isNotEmpty()) {
+                    val names = state.doneNames.toList()
+                    state.doneNames.clear()
                     if (names.size == 1) {
-                        snack.showSnackbar("Saved Download/AppBackups/${names[0]}")
+                        state.snack.showSnackbar(Tr.t("Saved Download/AppBackups/") + names[0])
                     } else {
-                        snack.showSnackbar(Tr.t("Saved backups to Download/AppBackups") + " (${names.size})")
+                        state.snack.showSnackbar(Tr.t("Saved backups to Download/AppBackups") + " (${names.size})")
                     }
                 }
             }
@@ -298,67 +393,67 @@ fun AppsScreen(
                     },
                     actions = {
                         IconButton({
-                            searchOpen = !searchOpen
-                            if (!searchOpen) query = ""
+                            state.searchOpen = !state.searchOpen
+                            if (!state.searchOpen) state.query = ""
                         }) { Icon(Icons.Filled.Search, Tr.t("Search")) }
-                        IconButton({ refresh++ }) { Icon(Icons.Filled.Refresh, Tr.t("Refresh")) }
+                        IconButton({ state.refresh++; state.backupRefresh++ }) { Icon(Icons.Filled.Refresh, Tr.t("Refresh")) }
                         MoreMenu { close ->
                         // The menu follows the open tab: which apps to show + sort for Installed,
                         // sort for Backups.
-                        if (tab == 0) {
+                        if (state.tab == 0) {
                             MenuHeading(Tr.t("Show"))
-                            CheckMenuItem(Tr.t("All apps"), filter == AppFilter.ALL) {
-                                filter = AppFilter.ALL
+                            CheckMenuItem(Tr.t("All apps"), state.filter == AppFilter.ALL) {
+                                state.filter = AppFilter.ALL
                                 close()
                             }
-                            CheckMenuItem(Tr.t("User apps"), filter == AppFilter.USER) {
-                                filter = AppFilter.USER
+                            CheckMenuItem(Tr.t("User apps"), state.filter == AppFilter.USER) {
+                                state.filter = AppFilter.USER
                                 close()
                             }
-                            CheckMenuItem(Tr.t("System apps"), filter == AppFilter.SYSTEM) {
-                                filter = AppFilter.SYSTEM
+                            CheckMenuItem(Tr.t("System apps"), state.filter == AppFilter.SYSTEM) {
+                                state.filter = AppFilter.SYSTEM
                                 close()
                             }
                             HorizontalDivider()
                             MenuHeading(Tr.t("Sort"))
-                            CheckMenuItem(Tr.t("Sorted by name"), appSort == AppSort.NAME) {
-                                appSort = AppSort.NAME
-                                appDesc = false
+                            CheckMenuItem(Tr.t("Sorted by name"), state.appSort == AppSort.NAME) {
+                                state.appSort = AppSort.NAME
+                                state.appDesc = false
                                 close()
                             }
-                            CheckMenuItem(Tr.t("Sorted by size"), appSort == AppSort.SIZE) {
-                                appSort = AppSort.SIZE
-                                appDesc = true
+                            CheckMenuItem(Tr.t("Sorted by size"), state.appSort == AppSort.SIZE) {
+                                state.appSort = AppSort.SIZE
+                                state.appDesc = true
                                 close()
                             }
-                            CheckMenuItem(Tr.t("Sorted by installed date"), appSort == AppSort.INSTALLED) {
-                                appSort = AppSort.INSTALLED
-                                appDesc = true
+                            CheckMenuItem(Tr.t("Sorted by installed date"), state.appSort == AppSort.INSTALLED) {
+                                state.appSort = AppSort.INSTALLED
+                                state.appDesc = true
                                 close()
                             }
-                            ToggleMenuItem(Tr.t("Reverse order"), appDesc) {
-                                appDesc = !appDesc
+                            ToggleMenuItem(Tr.t("Reverse order"), state.appDesc) {
+                                state.appDesc = !state.appDesc
                                 close()
                             }
                         } else {
                             MenuHeading(Tr.t("Sort"))
-                            CheckMenuItem(Tr.t("Sorted by name"), backupSort == BackupSort.NAME) {
-                                backupSort = BackupSort.NAME
-                                backupDesc = false
+                            CheckMenuItem(Tr.t("Sorted by name"), state.backupSort == BackupSort.NAME) {
+                                state.backupSort = BackupSort.NAME
+                                state.backupDesc = false
                                 close()
                             }
-                            CheckMenuItem(Tr.t("Sorted by size"), backupSort == BackupSort.SIZE) {
-                                backupSort = BackupSort.SIZE
-                                backupDesc = true
+                            CheckMenuItem(Tr.t("Sorted by size"), state.backupSort == BackupSort.SIZE) {
+                                state.backupSort = BackupSort.SIZE
+                                state.backupDesc = true
                                 close()
                             }
-                            CheckMenuItem(Tr.t("Sorted by date"), backupSort == BackupSort.DATE) {
-                                backupSort = BackupSort.DATE
-                                backupDesc = true
+                            CheckMenuItem(Tr.t("Sorted by date"), state.backupSort == BackupSort.DATE) {
+                                state.backupSort = BackupSort.DATE
+                                state.backupDesc = true
                                 close()
                             }
-                            ToggleMenuItem(Tr.t("Reverse order"), backupDesc) {
-                                backupDesc = !backupDesc
+                            ToggleMenuItem(Tr.t("Reverse order"), state.backupDesc) {
+                                state.backupDesc = !state.backupDesc
                                 close()
                             }
                         }
@@ -367,7 +462,7 @@ fun AppsScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snack) },
+        snackbarHost = { SnackbarHost(state.snack) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             // "Apps" crumb in the same chip style as the browser's storage crumb row below the bar.
@@ -386,45 +481,46 @@ fun AppsScreen(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
-            TabRow(selectedTabIndex = tab) {
+            TabRow(selectedTabIndex = state.tab) {
                 Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
+                    selected = state.tab == 0,
+                    onClick = { if (state.tab != 0) { state.tab = 0; state.query = "" } },
                     text = {
                         Text(
-                            Tr.t("Installed") + " · " + apps.orEmpty().size,
+                            Tr.t("Installed") + " · " + shown.size,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
                 )
                 Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
+                    selected = state.tab == 1,
+                    onClick = { if (state.tab != 1) { state.tab = 1; state.query = "" } },
                     text = {
                         Text(
-                            Tr.t("Backups") + " · " + backups.size,
+                            Tr.t("Backups") + " · " + state.backups.size,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
                 )
             }
-            if (searchOpen) {
+            if (state.searchOpen) {
                 OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(if (tab == 0) Tr.t("Search apps") else Tr.t("Search backups")) },
+                    value = state.query,
+                    onValueChange = { state.query = it },
+                    placeholder = { Text(if (state.tab == 0) Tr.t("Search apps") else Tr.t("Search backups")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
             LazyColumn(
-                Modifier.fillMaxSize(),
+                state = if (state.tab == 0) state.installedListState else state.backupsListState,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
-                if (tab == 0) {
-                    if (!usageOk) {
+                if (state.tab == 0) {
+                    if (!state.usageOk) {
                         item {
                             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -457,7 +553,7 @@ fun AppsScreen(
                         }
                     }
                     when {
-                        apps == null -> item { LoadingState(Modifier.fillMaxWidth().height(120.dp)) }
+                        state.apps == null -> item { LoadingState(Modifier.fillMaxWidth().height(120.dp)) }
                         shown.isEmpty() -> item {
                             EmptyState(
                                 Tr.t("No apps"),
@@ -469,8 +565,8 @@ fun AppsScreen(
                             AppRow(
                                 app = app,
                                 backup = backupStatusFor(app, backupNames),
-                                busy = app.packageName in busy,
-                                showDate = appSort == AppSort.INSTALLED,
+                                busy = app.packageName in state.busy,
+                                showDate = state.appSort == AppSort.INSTALLED,
                                 onBackup = { startBackup(app, plus = false) },
                                 onBackupPlus = { startBackup(app, plus = true) },
                                 // System apps can't be uninstalled by a normal user; the system
@@ -482,7 +578,7 @@ fun AppsScreen(
                 } else {
                     item {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
-                            TextButton(onClick = { pickingApk = true }) {
+                            TextButton(onClick = { state.pickingApk = true }) {
                                 Icon(Icons.Filled.FolderZip, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(Tr.t("Install from another folder…"))
@@ -490,7 +586,7 @@ fun AppsScreen(
                         }
                     }
                     when {
-                        backups.isEmpty() -> item {
+                        state.backups.isEmpty() -> item {
                             EmptyState(
                                 Tr.t("No backups yet. Back up an app from the Installed tab."),
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -504,30 +600,31 @@ fun AppsScreen(
                                 icon = Icons.Filled.SearchOff,
                             )
                         }
-                        else -> items(shownBackups, key = { it.absolutePath }) { f ->
+                        else -> items(shownBackups, key = { it.file.absolutePath }) { item ->
+                            val f = item.file
                             BackupRow(
-                                file = f,
+                                item = item,
                                 details = backupDetails[f.absolutePath],
-                                menuOpen = backupMenu == f.absolutePath,
+                                menuOpen = state.backupMenu == f.absolutePath,
                                 onInstall = {
-                                    backupMenu = null
-                                    onInstall(FsFactory.STORAGE_LOCAL, FsPath.of("/Download/AppBackups/" + f.name))
+                                    state.backupMenu = null
+                                    onInstall(FsFactory.STORAGE_LOCAL, FsPath(listOf("Download", "AppBackups", f.name)))
                                 },
-                                onLongPress = { backupMenu = f.absolutePath },
-                                onMenuDismiss = { if (backupMenu == f.absolutePath) backupMenu = null },
+                                onLongPress = { state.backupMenu = f.absolutePath },
+                                onMenuDismiss = { if (state.backupMenu == f.absolutePath) state.backupMenu = null },
                                 onShare = {
-                                    backupMenu = null
-                                    scope.launch {
+                                    state.backupMenu = null
+                                    state.scope.launch {
                                         launchShare(
                                             context,
                                             FsFactory.STORAGE_LOCAL,
-                                            listOf(FsPath.of("/Download/AppBackups/" + f.name)),
+                                            listOf(FsPath(listOf("Download", "AppBackups", f.name))),
                                         ).onFailure { e ->
-                                            snack.showSnackbar("Share failed: ${e.message ?: e::class.simpleName}")
+                                            state.snack.showSnackbar(Tr.t("Share failed: ") + (e.message ?: e::class.simpleName))
                                         }
                                     }
                                 },
-                                onDelete = { backupMenu = null; pendingDelete = f },
+                                onDelete = { state.backupMenu = null; state.pendingDelete = f },
                             )
                         }
                     }
@@ -535,32 +632,32 @@ fun AppsScreen(
             }
         }
     }
-    pendingDelete?.let { file ->
+    state.pendingDelete?.let { file ->
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { state.pendingDelete = null },
             title = { Text(Tr.t("Delete this backup?")) },
             text = { Text(Tr.t("Only the backup file is removed. The app stays installed.")) },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingDelete = null
-                    scope.launch {
+                    state.pendingDelete = null
+                    state.scope.launch {
                         val gone = withContext(Dispatchers.IO) { !file.exists() || file.delete() }
                         if (gone) {
-                            refresh++
+                            state.backupRefresh++
                         } else {
-                            snack.showSnackbar(Tr.t("Could not delete:") + " " + file.name)
+                            state.snack.showSnackbar(Tr.t("Could not delete:") + " " + file.name)
                         }
                     }
                 }) { Text(Tr.t("Delete")) }
             },
-            dismissButton = { TextButton({ pendingDelete = null }) { Text(Tr.t("Cancel")) } },
+            dismissButton = { TextButton({ state.pendingDelete = null }) { Text(Tr.t("Cancel")) } },
         )
     }
-    if (pickingApk) {
+    if (state.pickingApk) {
         ApkPickerDialog(
-            onDismiss = { pickingApk = false },
+            onDismiss = { state.pickingApk = false },
             onPick = { sid, path ->
-                pickingApk = false
+                state.pickingApk = false
                 onInstall(sid, path)
             },
         )
@@ -642,7 +739,7 @@ private fun AppRow(
             }
             if (app.apkPaths.size > 1) {
                 IconButton(onClick = onBackupPlus) {
-                    Icon(Icons.Filled.FolderZip, contentDescription = "Backup APK+ (${app.apkPaths.size - 1} splits)")
+                    Icon(Icons.Filled.FolderZip, contentDescription = Tr.t("Backup APK+ (") + (app.apkPaths.size - 1) + Tr.t(" splits)"))
                 }
             }
             if (onUninstall != null) {
@@ -670,7 +767,7 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 /** What the Backups tab knows about one backup file. */
-private data class BackupDetails(
+internal data class BackupDetails(
     val icon: Bitmap?,
     /** null when the app is not installed on this phone. */
     val installedVersion: String?,
@@ -679,7 +776,7 @@ private data class BackupDetails(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BackupRow(
-    file: File,
+    item: BackupItem,
     details: BackupDetails?,
     menuOpen: Boolean,
     onInstall: () -> Unit,
@@ -688,6 +785,7 @@ private fun BackupRow(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val file = item.file
     val icon = details?.icon
     Box {
         Row(
@@ -710,7 +808,7 @@ private fun BackupRow(
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    formatBytes(file.length()) + " · " + formatDate(file.lastModified()),
+                    formatBytes(item.size) + " · " + formatDate(item.modified),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

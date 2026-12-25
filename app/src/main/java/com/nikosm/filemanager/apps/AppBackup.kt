@@ -147,7 +147,8 @@ fun backupStatusFor(app: InstalledApp, backupNames: Collection<String>): BackupS
     }
     if (mine.isEmpty()) return BackupStatus.NONE
     val current = setOf(backupFileName(app, "apk"), backupFileName(app, "apks"), backupFileName(app, "apk+"))
-    return if (mine.any { it in current }) BackupStatus.BACKED_UP else BackupStatus.OUTDATED
+        .map { it.lowercase() }
+    return if (mine.any { it.lowercase() in current }) BackupStatus.BACKED_UP else BackupStatus.OUTDATED
 }
 
 /** Plain APK backup: the base .apk only. */

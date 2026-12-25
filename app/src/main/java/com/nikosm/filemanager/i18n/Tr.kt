@@ -581,6 +581,12 @@ object Tr {
         "Delete this backup?" to "Διαγραφή αυτού του αντιγράφου ασφαλείας;",
         "Only the backup file is removed. The app stays installed." to "Αφαιρείται μόνο το αρχείο αντιγράφου. Η εφαρμογή παραμένει εγκατεστημένη.",
         "Could not open that file" to "Δεν ήταν δυνατό το άνοιγμα αυτού του αρχείου",
+        "Could not connect: " to "Δεν ήταν δυνατή η σύνδεση: ",
+        "Could not list this folder: " to "Δεν ήταν δυνατή η εμφάνιση αυτού του φακέλου: ",
+        "Saved Download/AppBackups/" to "Αποθηκεύτηκε Download/AppBackups/",
+        "Share failed: " to "Αποτυχία κοινοποίησης: ",
+        "Backup APK+ (" to "Αντίγραφο APK+ (",
+        " splits)" to " splits)",
     )
 
     private val ES: Map<String, String> = mapOf(
@@ -1146,6 +1152,12 @@ object Tr {
         "Delete this backup?" to "¿Eliminar esta copia de seguridad?",
         "Only the backup file is removed. The app stays installed." to "Solo se elimina el archivo de copia. La app sigue instalada.",
         "Could not open that file" to "No se pudo abrir ese archivo",
+        "Could not connect: " to "No se pudo conectar: ",
+        "Could not list this folder: " to "No se pudo listar esta carpeta: ",
+        "Saved Download/AppBackups/" to "Guardado en Download/AppBackups/",
+        "Share failed: " to "Error al compartir: ",
+        "Backup APK+ (" to "Copia APK+ (",
+        " splits)" to " splits)",
     )
 
     private val PT: Map<String, String> = mapOf(
@@ -1709,6 +1721,12 @@ object Tr {
         "Delete this backup?" to "Eliminar esta cópia de segurança?",
         "Only the backup file is removed. The app stays installed." to "Só o ficheiro de cópia é removido. A app continua instalada.",
         "Could not open that file" to "Não foi possível abrir esse ficheiro",
+        "Could not connect: " to "Não foi possível ligar: ",
+        "Could not list this folder: " to "Não foi possível listar esta pasta: ",
+        "Saved Download/AppBackups/" to "Guardado em Download/AppBackups/",
+        "Share failed: " to "Falha ao partilhar: ",
+        "Backup APK+ (" to "Cópia APK+ (",
+        " splits)" to " splits)",
     )
 
     private val PT_BR: Map<String, String> = mapOf(
@@ -2270,6 +2288,12 @@ object Tr {
         "Delete this backup?" to "Excluir este backup?",
         "Only the backup file is removed. The app stays installed." to "Somente o arquivo de backup é removido. O app continua instalado.",
         "Could not open that file" to "Não foi possível abrir esse arquivo",
+        "Could not connect: " to "Não foi possível conectar: ",
+        "Could not list this folder: " to "Não foi possível listar esta pasta: ",
+        "Saved Download/AppBackups/" to "Salvo em Download/AppBackups/",
+        "Share failed: " to "Falha ao compartilhar: ",
+        "Backup APK+ (" to "Backup APK+ (",
+        " splits)" to " splits)",
     )
 
     private fun current(): String {

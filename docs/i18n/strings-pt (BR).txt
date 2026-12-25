@@ -576,3 +576,9 @@
 0577 = Excluir este backup?
 0578 = Somente o arquivo de backup é removido. O app continua instalado.
 0579 = Não foi possível abrir esse arquivo
+0580 = Não foi possível conectar:
+0581 = Não foi possível listar esta pasta:
+0582 = Salvo em Download/AppBackups/
+0583 = Falha ao compartilhar:
+0584 = Backup APK+ (
+0585 =  splits)
