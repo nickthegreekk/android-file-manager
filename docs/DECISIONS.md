@@ -2983,6 +2983,13 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   `Android Developer Verifier … .apks` (`base + 4 split(s) · 7.6 MB`) → Back returns to `Backups`
   with `"Verifier"` preserved; switching tabs restores exact `Installed` scroll position (`Celeste`
   / `Chrome` pixel bounds identical); switching `Backups → Installed` clears search; logcat clean.
+- Launcher icon replaced from `/home/nikos/Desktop/new icons/2.jpg` (full-bleed, no white corners):
+  432×432 seamless adaptive `drawable-nodpi/ic_launcher_foreground.png` (`0.69×` safe-zone scale with
+  edge-extended blending) + `ic_launcher_background.png`, removed placeholder
+  `drawable/ic_launcher_foreground.xml`, added `mipmap-anydpi-v26/ic_launcher_round.xml` and
+  `android:roundIcon` in `AndroidManifest.xml`, updated `ic_launcher_background` color to `#FF213C7A`,
+  and generated legacy rounded/round PNG mipmaps across `mdpi`–`xxxhdpi` (`48`–`192 px`). Verified on
+  Redmi Note 9 Pro (`99a06cb7`) home screen.
 
 ## 1.0.37 (code 39) — .apk+ bundles, open APKs from other apps + Install menu, Apps as a browser tab
 
