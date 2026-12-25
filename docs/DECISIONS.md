@@ -2944,7 +2944,7 @@ name/size/installed date, keep the color dots. A second tab with the backed-up a
   Redmi debug verified: tabs 277 / 2, filter User apps, installed-date sort shows the date line, Backups tab,
   picker Internal storage → Download lists only folders + .apk files → Magisk 31.1 → Installer screen.
 
-## Unreleased (after 1.0.38, next 1.0.39) — Uninstall moved to the app-row menu, Settings → Permissions
+## 1.0.39 (code 41) — Uninstall in the app-row menu, Settings → Permissions, i18n spacing fix
 
 - User: "one thing still open is the trash ( unistall icon ) next to back up icon in apps - installed"
   → the red Uninstall icon is gone from the Installed row. AppRow is wrapped in a Box with
